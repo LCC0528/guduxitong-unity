@@ -754,7 +754,6 @@ namespace GuduRehab.Farm
                                 string playerName = RehabDataManager.Instance != null ? RehabDataManager.Instance.ActiveNickname : "小奥";
                                 string line = $"快看呀{playerName}，小蝴蝶好喜欢你，特意飞过来绕着你打招呼呢！";
                                 _voiceChatController?.PresentAliAmbientLine(line, false, "butterfly_curio");
-                                OnSystemToast?.Invoke("彩翼小蝴蝶好奇地飞到你身边，轻轻绕着你转了一圈～");
                             }
                         }
                     }
@@ -1166,7 +1165,6 @@ namespace GuduRehab.Farm
             }
 
             _voiceChatController?.PresentAliAmbientLine(fact, true, "scenic_curio");
-            OnSystemToast?.Invoke($"发现农场小彩蛋【{displayName}】！阿狸为你讲了个小科普～");
         }
 
         public void RestartAllTasks()
@@ -1599,7 +1597,7 @@ namespace GuduRehab.Farm
 
             if (AllTasksCompleted)
             {
-                return "今天表现太棒啦！七项农场小任务全都完成啦，随时可以按住 V 键陪阿狸聊天，或者去敲敲陶瓷罐、找小蝴蝶玩哦！";
+                return "今天表现太棒啦！七项农场小任务全都完成啦，随时可以按住 V 键陪阿狸聊天，或者在农场里自由逛一逛哦！";
             }
 
             Vector3 p = playerTransform != null ? playerTransform.position : Vector3.zero;

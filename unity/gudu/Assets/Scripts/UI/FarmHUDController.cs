@@ -1282,7 +1282,7 @@ namespace GuduRehab.UI
                 {
                     toolState = taskManager.HasSeedBag ? "花种子袋" : "空手";
                 }
-                statsText.text = $"手持：{toolState}   ·   背包红苹果：{taskManager.ApplesInBag} 个   ·   求助：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 互动/分类/探索彩蛋   ·   按住 V 跟阿狸说话";
+                statsText.text = $"手持：{toolState}   ·   背包红苹果：{taskManager.ApplesInBag} 个   ·   求助：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 互动/分类   ·   按住 V 跟阿狸说话";
             }
         }
 
