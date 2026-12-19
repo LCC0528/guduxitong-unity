@@ -796,39 +796,74 @@ ${recentLogs || "暂无"}`;
     return content.trim();
   }
 
+  const demoReplyCounters = { negative: 0, difficult: 0, positive: 0, neutral: 0 };
+
+  function pickRotating(bucket, list) {
+    const idx = (demoReplyCounters[bucket] || 0) % list.length;
+    demoReplyCounters[bucket] = idx + 1;
+    return list[idx];
+  }
+
   function generateDemoReply(userText) {
     const text = userText.toLowerCase();
     const name = state.archive?.user?.nickname || "小奥";
     const s = summarizeArchive(state.archive);
 
-    if (/紧张|害怕|怕|难过|哭|累|焦虑|不想|烦/.test(text)) {
+    // 1. 优先识别否定词与负向情绪（避免“不开心”误命中“开心”）
+    const hasNegatedPositive = /不开心|不高兴|不喜欢|不好玩|不好看|不快乐|没意思|没劲|不舒服|不想/.test(text);
+    const hasNegativeMood = /难过|伤心|委屈|生气|讨厌|哭|低落|郁闷|孤单|无聊|紧张|害怕|怕|累|焦虑|烦/.test(text);
+
+    if (hasNegatedPositive || hasNegativeMood) {
+      const comfortReplies = [
+        `抱抱你呀${name}，听起来你现在心里有点不开心呢。没关系的，难过或者不想笑的时候不用勉强自己，阿狸会安安静静陪在你旁边。愿意告诉我发生什么事了吗？`,
+        `谢谢你愿意把不开心的心情告诉阿狸，这已经非常勇敢啦！我们可以先一起深吸一口气，慢慢吐出来～想不想聊一聊是什么让你觉得不舒服呀？`,
+        `阿狸听到了哦，${name}现在心情有点低落对不对？不管什么原因，你的感受都很重要。今天不需要着急完成任务，阿狸陪你慢慢休息一会儿好不好？`,
+      ];
       return {
         emotion: "comfort",
-        reply: `${name}愿意把有点紧张、累的感觉说出来，已经非常勇敢啦。我们深吸一口气，慢慢吐出来～不用着急做任何事，阿狸就在这里陪着你，想不想听我夸夸你在农场里的表现？`,
+        reply: pickRotating("negative", comfortReplies),
       };
     }
-    if (/难|着急|不会|求助|苹果|卡/.test(text)) {
-      const helpHint = s && s.totalHelp > 0 ? `刚才在农场里你主动向我求助了 ${s.totalHelp} 次，这说明你很懂得找帮手呢！` : "";
+
+    // 2. 遇到困难 / 着急 / 求助
+    if (/难|着急|不会|求助|苹果|卡|找不到|慢|失败/.test(text)) {
+      const helpHint = s && s.totalHelp > 0 ? `刚才在农场里你主动向我求助了 ${s.totalHelp} 次，说明你很懂得找帮手呢！` : "";
+      const encourageReplies = [
+        `觉得有点难是很正常的呀！${helpHint}遇到着急的时候，可以先停下来喘口气，再叫阿狸一起拆成一小步一小步来哦。`,
+        `没关系呀${name}，慢慢来一点都不丢人～就像在阳光农场里一样，卡住了随时问阿狸，我们一起想办法！`,
+      ];
       return {
         emotion: "encourage",
-        reply: `觉得有点难是很正常的呀！${helpHint}红苹果藏在果树下确实需要慢慢找，下次遇到着急的时候，也可以像今天一样先停一停，再叫阿狸一起想办法哦。`,
+        reply: pickRotating("difficult", encourageReplies),
       };
     }
-    if (/花|浇水|种子|开心|高兴|喜欢|风车|棒|好玩/.test(text)) {
+
+    // 3. 正向情绪 / 农场快乐体验
+    if (/花|浇水|种子|开心|高兴|喜欢|风车|棒|好玩|漂亮|好看|谢谢/.test(text)) {
+      const happyReplies = [
+        `哇，听到你这么说我也好开心呀！看到满园鲜花哗啦啦盛开、祈愿大风车转起来的时候，${name}一定很有成就感吧～`,
+        `太棒啦${name}！你今天笑起来的样子一定特别可爱，农场里还有哪一个小角落是你最想再逛一次的呀？`,
+        `阿狸给你鼓掌！把开心的事分享给好朋友，快乐就会变成双倍哦～`,
+      ];
       return {
         emotion: "happy",
-        reply: `哇，我也超级开心！看到满园鲜花哗啦啦盛开、祈愿大风车迎风转起来的时候，${name}一定很有成就感吧～你最喜欢农场里的哪一个角落呀？`,
+        reply: pickRotating("positive", happyReplies),
       };
     }
-    if (s) {
-      return {
-        emotion: "calm",
-        reply: `我认真听到了哦${name}！你今天在阳光农场完成了 ${Math.min(s.uniqueTaskCount, 6)} 项任务，真的很棒。接下来如果点击下面的「生成本次综合心理评估」，我还能帮你画一张专属成长雷达图呢！`,
-      };
-    }
+
+    // 4. 常规倾听与自然承接
+    const neutralReplies = s
+      ? [
+          `我认真听到你说的啦${name}！你今天在阳光农场完成了 ${Math.min(s.uniqueTaskCount, 6)} 项任务，真的很棒。现在还想跟阿狸多聊两句，还是点击下方生成专属心理评估雷达图呢？`,
+          `嗯嗯，阿狸一直在认真听呢～你可以随便说说今天心里的小想法，不管开心还是有点小烦恼都可以告诉我哦。`,
+        ]
+      : [
+          `阿狸认真听到啦，谢谢你愿意跟我说话～（提示：当前为演示模式，点击右上角「配置 Key」导入你的 secrets.json 就能让阿狸接入真实 DeepSeek 自由对话哦！）`,
+          `嗯嗯，我都在听着呢${name}！你今天的心情更像温暖的小太阳，还是有点小云朵呀？`,
+        ];
     return {
       emotion: "calm",
-      reply: `阿狸认真听到啦，谢谢你愿意跟我分享～你还可以告诉我今天最让你开心的一件小事，或者导入 Unity 农场档案让我看看你的精彩表现哦！`,
+      reply: pickRotating("neutral", neutralReplies),
     };
   }
 
@@ -993,17 +1028,23 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
       if (s.totalDuration > 160) calm -= 4;
     }
 
-    const hasPositive = /开心|高兴|喜欢|好看|棒|花|风车/.test(childMsgs);
-    const hasTension = /紧张|害怕|怕|累|难|着急|焦虑/.test(childMsgs);
+    const cleanedForPositive = childMsgs.replace(/不开心|不高兴|不喜欢|不好玩|不好看|不快乐/g, "");
+    const hasPositive = /开心|高兴|喜欢|好看|棒|好玩|花|风车/.test(cleanedForPositive);
+    const hasSadOrAngry = /不开心|不高兴|不喜欢|难过|伤心|委屈|生气|讨厌|哭|低落|郁闷|孤单/.test(childMsgs);
+    const hasTension = /紧张|害怕|怕|累|难|着急|焦虑|烦|不想/.test(childMsgs) || hasSadOrAngry;
 
     if (hasPositive) {
       joy += 8;
       safety += 5;
     }
-    if (hasTension) {
+    if (hasSadOrAngry) {
+      joy -= 22;
+      calm -= 14;
+      social += 5; // 愿意主动向伙伴倾诉负面情绪体现信任与表达意愿
+    } else if (hasTension) {
       calm -= 12;
       joy -= 6;
-      social += 5; // Willingness to express distress is positive social communication
+      social += 5;
     }
     if (childMsgs.length >= 20) {
       clarity += 6;
@@ -1022,7 +1063,11 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
     let emotion_state = "calm";
     const keywords = ["愿意互动", "阳光农场"];
 
-    if (hasTension && scores.calm < 68) {
+    if (hasSadOrAngry) {
+      mood_label = "情绪低落 · 需要安抚";
+      emotion_state = "comfort";
+      keywords.push("表达不开心", "渴望陪伴");
+    } else if (hasTension && scores.calm < 68) {
       mood_label = "轻度紧张 · 渴望陪伴";
       emotion_state = "comfort";
       keywords.push("情绪倾诉", "需要安抚");
@@ -1609,6 +1654,37 @@ ${transcript || "暂无额外对话"}
     $("btn-close-settings").addEventListener("click", closeModal);
     modal.addEventListener("click", (e) => {
       if (e.target === modal) closeModal();
+    });
+
+    $("secrets-file-input").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ""));
+          const ds = parsed.deepseek || parsed;
+          const key = (ds.api_key || ds.apiKey || "").trim();
+          const base = (ds.base_url || ds.apiBase || "https://api.deepseek.com").trim().replace(/\/+$/, "");
+          const model = (ds.model || "deepseek-chat").trim();
+          if (!key) {
+            $("settings-feedback").textContent = "未在该 JSON 中找到 deepseek.api_key 字段，请检查文件。";
+            return;
+          }
+          $("input-api-key").value = key;
+          $("input-api-base").value = base;
+          $("input-api-model").value = model;
+          state.apiConfig = { apiKey: key, apiBase: base, model };
+          safeSetStorage(STORAGE_KEYS.API, JSON.stringify(state.apiConfig));
+          renderApiStatus();
+          closeModal();
+          showToast("已从 secrets.json 读取 DeepSeek Key，已切至「DeepSeek 实时模式」！");
+        } catch (err) {
+          $("settings-feedback").textContent = `secrets.json 解析失败：${err.message}`;
+        }
+      };
+      reader.readAsText(file, "utf-8");
+      e.target.value = "";
     });
 
     $("btn-save-api-key").addEventListener("click", () => {

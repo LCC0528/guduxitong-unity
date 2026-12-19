@@ -632,10 +632,16 @@
       </div>
       <div class="modal-body">
         <div class="security-banner">
-          <strong>安全承诺：</strong>API Key 仅保存在您当前浏览器的 <code>localStorage</code> 中，<strong>绝不写入代码仓库或上传任何第三方中转服务器</strong>。不填写 Key 也可使用内置「智能演示模式」完整体验所有交互与评估图表。
+          <strong>安全承诺：</strong>API Key 仅保存在您当前浏览器的 <code>localStorage</code> 中，<strong>绝不写入代码仓库或上传任何第三方中转服务器</strong>。不填写 Key 也可使用内置「演示模式」体验所有交互与评估图表。
+        </div>
+        <div class="field">
+          <label class="btn btn-soft full-width file-trigger">
+            <span>📂 一键从本地 <code>secrets.json</code> 导入 DeepSeek Key</span>
+            <input type="file" id="secrets-file-input" accept=".json,application/json" hidden />
+          </label>
         </div>
         <label class="field">
-          <span>DeepSeek API Key（可选，以 <code>sk-</code> 开头）</span>
+          <span>或手动粘贴 DeepSeek API Key（以 <code>sk-</code> 开头）</span>
           <input type="password" id="input-api-key" placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
         </label>
         <div class="rx-row-2">
