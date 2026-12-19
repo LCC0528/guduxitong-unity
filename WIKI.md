@@ -8,14 +8,15 @@
 ## 1. 当前状态速览
 
 - **最后更新**：2026-12-19
-- **当前所处阶段**：**阶段 A（Unity 3D 农场康复端 + 美术升级与趣味交互联调）** → 即将进入 **阶段 B（GitHub Pages 静态心理评估网页）**
+- **当前所处阶段**：**阶段 A（Unity 3D 农场验收）与 阶段 B（GitHub Pages 静态心理评估网页）双端核心代码均已完成** → 待双端联合验收与 GitHub Pages 上线
 - **Unity 环境**：Unity 6 (`6000.6.4f1`) / URP (`17.6.0`) / New Input System Only (`activeInputHandler = 1`)
 - **Unity 项目路径**：`unity/gudu`（主场景：`Assets/Scenes/FarmRehabScene.unity`）
+- **Web 评估端路径**：`docs/`（`index.html`、`styles.css`、`app.js`，纯静态适配 GitHub Pages）
 - **核心角色与视角**：玩家 **小奥** + 唯一 AI 伙伴 **阿狸**；45° 动森风固定斜俯视角
 - **下一步最优先动作（Next Action）**：
   1. 在 Unity 中点击顶部菜单 **`孤独症康复平台 -> 一键生成农场演示场景`**，验证「LowPolyNaturePack 农舍/木栅栏/阔叶苹果树/路灯/指示牌/石板路/远景森林 + 农场 3D 物品（红谷仓/真苹果/手推车/南瓜/铲子）+ URP 暖阳后处理」与原有 6 项康复任务全流程。
   2. 解决百度语音识别 `3302` 权限：在百度智能云「语音技术 → 应用列表」新建同时勾选「语音识别 + 语音合成」的应用，更新 `secrets.json` 后点「重载密钥」实测。
-  3. 阶段 A 验收通过后，正式开启 **阶段 B：在 `docs/` 下搭建 GitHub Pages 心理评估网页并与 Unity 档案联动**。
+  3. 浏览器打开 [docs/index.html](file:///c:/UnityProjects/guduxitong2/docs/index.html) 实测导入 `database/rehab_archive.json`、五维雷达图、趋势折线图与导出 `farm_config.json`；确认后按需为 Unity 接入 `database/farm_config.json` 处方读取。
 
 ---
 
@@ -28,7 +29,7 @@
 | **阶段 A2** | 农场玩法、45° 视角、6 项独立任务、圆角治愈 HUD | ✅ 已完成 | `PlayerController.cs`、`FarmTaskManager.cs`、`FarmHUDController.cs`、`UIStyleHelper.cs` |
 | **阶段 A3** | AI 语音全链路（按住 `V` 录音 → 百度 STT（支持标准版/极速版自动兜底）→ DeepSeek → 百度 TTS + 文字兜底） | ✅ 代码完成 | `VoiceChatController.cs`、`WavUtility.cs`（TTS 已通；STT 需在百度应用列表为当前 Key 应用勾选短语音识别权限） |
 | **阶段 A4** | 9 套 3D 美术资产 + `LowPolyNaturePack` + `农场物品模型` 全面场景视觉升级 + URP 暖阳后处理 | ✅ 代码完成 | 待在 Unity 点击菜单重新生成场景并 Play 验收 |
-| **阶段 B** | GitHub Pages 静态心理评估网页（`docs/`）+ 导入 Unity 档案联动 | ⏳ 待开发 | 阶段 A 验收通过后立即启动 |
+| **阶段 B** | GitHub Pages 静态心理评估网页（`docs/`）+ 双端联动看板与处方导出 | ✅ 代码完成 | `docs/index.html`、`styles.css`、`app.js`（双视角 + 动态阿狸 + 五维雷达 + 趋势折线 + `farm_config.json` 处方导出），待浏览器验收 |
 | **阶段 C** | GitHub Pages 上线部署 + 汇报 PPT / 演示脚本整理 | ⏳ 待开发 | 阶段 B 完成后执行 `git push origin main` |
 
 ---
@@ -41,12 +42,13 @@
   - **交互闭环验收**：全部 3 座「大风车2.0」风叶持续转动、4 只蝴蝶自然扇翅；右侧木栅栏花田内部保持干净深色沃土（浇水前不提前开花）；拿种子袋按 `E` 播种出 36 颗嫩绿小芽 → 拿水壶浇水 36 朵繁花波浪盛开；采摘 3 个 3D 红苹果放入果篮、按 `E` 加速入口大风车，左上角 6 项任务 `0/6 → 6/6` 全部勾选。
 - [ ] **解决百度 STT 3302 权限并实测语音**：实测确认当前 `secrets.json` 的百度 Key 调用 `1537` / `1536` / `80001` 均返回 `3302: 6: No permission to access data`（账号有 5 万次免费额度，但当前 Key 所属应用未绑定短语音识别能力）。在百度「应用列表」新建同时勾选「语音识别 + 语音合成」的应用并更新 `secrets.json` 后点「重载密钥」即可畅通。
 
-### P1 — 下一阶段核心开发（阶段 B：Web 心理评估端）
-- [ ] 在 `docs/` 目录创建静态网站（`index.html`、`styles.css`、`app.js`），适配 GitHub Pages 零部署发布。
-- [ ] 实现交互式虚拟陪伴形象（SVG/Canvas 呼吸、眨眼、说话动嘴、5 种情绪表情切换）。
-- [ ] 接入 DeepSeek 多轮共情对话与结构化五维心理评估 JSON（Chart.js 五维雷达图、情绪标签、暖心建议、家长/教师建议）。
-- [ ] 实现前端密钥安全管理（仅存 `localStorage`，绝不硬编码入库）+ 无 Key 一键演示模式。
-- [ ] 实现一键导入 Unity 导出的 `database/rehab_archive.json`，合并展示农场任务耗时、求助次数、语音对话与心理评估报告。
+### P1 — 阶段 B：Web 心理评估端与双端联动
+- [x] 在 `docs/` 目录创建静态网站（`index.html`、`styles.css`、`app.js`），适配 GitHub Pages 零部署发布（儿童陪伴评估室 + 家长/康复师看板与处方中心双标签页）。
+- [x] 实现交互式虚拟陪伴形象（SVG 动态阿狸：呼吸、眨眼、摇尾、说话动嘴、5 种情绪表情切换 + 浏览器语音朗读开关）。
+- [x] 接入 DeepSeek 多轮共情对话与结构化五维心理评估 JSON（Chart.js 五维雷达图、情绪标签、暖心建议、家长/教师建议）+ 无 Key 智能演示模式与 `localStorage` 密钥安全管理。
+- [x] 实现一键导入 / 拖拽解析 Unity 导出的 `database/rehab_archive.json`（含内置完整样例档案），打通「阿狸记住农场经历」、任务耗时/求助复合柱状图、Unity 对话时间轴回放。
+- [x] 实现加分项 5（`localStorage` 多期情绪与适应力变化趋势折线图）与加分项 6（康复师任务处方配置与 `farm_config.json` 一键导出）。
+- [ ] 在浏览器本地验收 `docs/index.html` 全流程交互，并按需为 Unity 接入 `database/farm_config.json` 启动读取实现 Web ⇄ Unity 双向闭环。
 
 ### P2 — 体验打磨与加分项
 - [ ] 阶段 A 验收通过后，执行 `git push origin main` 备份最新 Unity 工程与美术资产到 GitHub。
@@ -109,6 +111,11 @@
 
 ## 6. 最近变更日志（Changelog）
 
+- **2026-12-19（阶段 B：完成 `docs/` 纯静态双视角心理评估与康复看板网页）**：
+  - 在 `docs/` 创建零构建静态单页应用（`index.html`、`styles.css`、`app.js`），采用治愈暖色系双标签页设计（儿童「阿狸心理陪伴与评估室」+ 家长/康复师「农场行为复盘看板与处方中心」）。
+  - 实现 2D 动态 SVG 阿狸（呼吸、眨眼、摇尾、说话动嘴、5 种情绪表情切换 + 可选浏览器语音朗读），以及导入 `rehab_archive.json` 后的「阿狸记住 Unity 农场经历」主动关怀开场。
+  - 实现 DeepSeek 实时共情对话与五维结构化心理评估（Chart.js 五维雷达图、情绪关键词、儿童鼓励卡与家长观察建议），Key 仅存浏览器 `localStorage` 并提供完整无 Key 智能演示模式。
+  - 实现家长看板（拖拽导入/样例加载、4 项 KPI、任务耗时与求助复合图、Unity 对话时间轴）、加分项 5（多期情绪变化趋势折线图与本地历史管理）及加分项 6（康复师任务处方配置与 `farm_config.json` 一键导出，预留 Web → Unity 反向联动接口）。
 - **2026-12-19（第 6 轮补充修复：苹果树冠贴挂 + 更换可爱种子袋）**：
   - 在 `FarmSceneBuilder.BuildAppleTree` 中新增 `FindAppleCanopyPositions`，通过临时 `MeshCollider` 沿南侧 3 个方位角向树冠做射线检测，将每棵果树的 3 颗红苹果（缩放至 `0.48m`）精准嵌挂在绿叶树冠表面（约 1/3 嵌入叶丛、2/3 探出），彻底解决苹果悬空在树冠下方的问题，并扩大水平采摘半径至 `3.2m`。
   - 将可拾取「花种子袋」（`Pickup_SeedBag`）由原先较暗沉的麻布袋替换为 `农场物品模型/24. fertilizer.fbx`（暖黄绿叶徽章立体种子袋，高度 `0.72m`，正面朝向镜头）。

@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小奥与阿狸 · 孤独症儿童智能评估与社会适应康复平台</title>
+  <meta name="description" content="Unity 3D 阳光农场康复训练端 × Web 智能心理评估与康复师处方看板双端协同平台" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🦊</div>
+        <div class="brand-text">
+          <h1>小奥与阿狸 · 智能评估与康复平台</h1>
+          <p>Unity 3D 阳光农场行为训练 ⇄ Web 心理陪伴、评估看板与处方中心</p>
+        </div>
+      </div>
+
+      <nav class="tab-switcher" role="tablist" aria-label="视角切换">
+        <button class="tab-btn active" id="tab-btn-child" role="tab" aria-selected="true" data-tab="child">
+          <span class="tab-icon">🌤️</span>
+          <span>阿狸心理陪伴与评估室</span>
+        </button>
+        <button class="tab-btn" id="tab-btn-caregiver" role="tab" aria-selected="false" data-tab="caregiver">
+          <span class="tab-icon">📊</span>
+          <span>家长 / 康复师看板与处方</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <label class="btn btn-soft file-trigger" title="导入 Unity 导出的 database/rehab_archive.json">
+          <span>📂 导入 Unity 档案</span>
+          <input type="file" id="archive-file-input" accept=".json,application/json" hidden />
+        </label>
+        <button class="btn btn-soft" id="btn-load-demo" type="button" title="加载内置阳光农场样例数据，无文件也能完整体验">
+          ✨ 加载演示档案
+        </button>
+        <button class="btn btn-key" id="btn-open-settings" type="button">
+          <span class="status-dot" id="api-status-dot"></span>
+          <span id="api-status-text">演示模式 · 配置 Key</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 闭环状态条 -->
+  <div class="loop-strip">
+    <div class="loop-strip-inner">
+      <div class="loop-badge" id="archive-status-badge">
+        <span class="pill-dot"></span>
+        <span id="archive-status-text">当前尚未导入 Unity 档案（点击上方「导入 Unity 档案」或「加载演示档案」即可打通双端记忆）</span>
+      </div>
+      <div class="loop-flow-hint" aria-label="双端数据闭环">
+        <span>Web 任务处方 <code>farm_config.json</code></span>
+        <span class="arrow">→</span>
+        <span>Unity 3D 阳光农场训练</span>
+        <span class="arrow">→</span>
+        <span>行为档案 <code>rehab_archive.json</code></span>
+        <span class="arrow">→</span>
+        <span>AI 心理评估与趋势追踪</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主体内容区 -->
+  <main class="main-container">
+    <!-- ==================== 视角一：儿童心理陪伴与评估室 ==================== -->
+    <section id="panel-child" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-child">
+      <div class="child-grid">
+        <!-- 左侧：动态虚拟伙伴阿狸 + 农场记忆卡片 -->
+        <aside class="child-left">
+          <article class="card avatar-card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="card-title">小伙伴 · 阿狸</h2>
+                <p class="card-subtitle" id="ali-mood-caption">温和陪伴中 · 随时准备听小奥说话</p>
+              </div>
+              <label class="tts-toggle" title="用浏览器语音轻声朗读阿狸的回复">
+                <input type="checkbox" id="toggle-tts" />
+                <span>🔊 朗读回复</span>
+              </label>
+            </div>
+
+            <!-- 2D 动态 SVG 阿狸舞台 -->
+            <div class="ali-stage" id="ali-stage" data-emotion="calm">
+              <div class="ali-aura"></div>
+              <div class="ali-floating-badge" id="ali-state-badge">🌤️ 平静陪伴</div>
+              <svg id="ali-svg" class="ali-svg" viewBox="0 0 280 260" role="img" aria-label="虚拟小伙伴阿狸动态形象">
+                <defs>
+                  <radialGradient id="bgGlow" cx="50%" cy="48%" r="52%">
+                    <stop offset="0%" stop-color="#FFF5E6" />
+                    <stop offset="100%" stop-color="#FDE9D2" stop-opacity="0" />
+                  </radialGradient>
+                  <linearGradient id="furOrange" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#FF9B5E" />
+                    <stop offset="100%" stop-color="#EC793B" />
+                  </linearGradient>
+                  <linearGradient id="furCream" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#FFFDF8" />
+                    <stop offset="100%" stop-color="#F9ECD9" />
+                  </linearGradient>
+                  <linearGradient id="scarfGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#69BA8B" />
+                    <stop offset="100%" stop-color="#4A996C" />
+                  </linearGradient>
+                </defs>
+
+                <!-- 柔和背景光晕与草坪投影 -->
+                <circle cx="140" cy="132" r="106" fill="url(#bgGlow)" />
+                <ellipse cx="140" cy="236" rx="72" ry="12" fill="#E6D8C5" opacity="0.7" />
+
+                <!-- 飘动装饰微粒（开心/鼓励时显现） -->
+                <g class="ali-sparkles">
+                  <path d="M46 66 L50 56 L54 66 L64 70 L54 74 L50 84 L46 74 L36 70 Z" fill="#F8C25C" />
+                  <path d="M228 54 L231 46 L234 54 L242 57 L234 60 L231 68 L228 60 L220 57 Z" fill="#F59B69" />
+                  <circle cx="238" cy="122" r="5" fill="#89C9A1" />
+                  <circle cx="42" cy="136" r="4" fill="#8CA8F2" />
+                </g>
+
+                <!-- 整个呼吸组 -->
+                <g class="ali-body-group">
+                  <!-- 摇摆蓬松尾巴 -->
+                  <g class="ali-tail">
+                    <path d="M188 198 C236 196, 250 152, 224 134 C205 122, 194 148, 188 172 Z" fill="url(#furOrange)" />
+                    <path d="M224 134 C236 142, 238 158, 226 168 C218 160, 214 146, 224 134 Z" fill="url(#furCream)" />
+                  </g>
+
+                  <!-- 身体与肚皮 -->
+                  <path d="M96 168 C94 218, 110 232, 140 232 C170 232, 186 218, 184 168 Z" fill="url(#furOrange)" />
+                  <ellipse cx="140" cy="198" rx="28" ry="26" fill="url(#furCream)" />
+
+                  <!-- 小手爪 -->
+                  <ellipse class="ali-paw-left" cx="102" cy="194" rx="13" ry="10" transform="rotate(-18 102 194)" fill="#F08346" />
+                  <ellipse class="ali-paw-right" cx="178" cy="194" rx="13" ry="10" transform="rotate(18 178 194)" fill="#F08346" />
+
+                  <!-- 阳光农场绿围巾 -->
+                  <path d="M100 162 Q140 180 180 162 Q184 176 176 182 Q140 196 104 182 Q96 176 100 162 Z" fill="url(#scarfGreen)" />
+                  <path d="M154 176 L170 172 L176 204 L158 206 Z" fill="#59AB7C" />
+
+                  <!-- 头部组 -->
+                  <g class="ali-head">
+                    <!-- 左耳 -->
+                    <g class="ali-ear-left">
+                      <path d="M84 102 L68 42 Q88 38 118 72 Z" fill="url(#furOrange)" />
+                      <path d="M88 94 L77 54 Q92 52 110 74 Z" fill="#FFD9BE" />
+                    </g>
+                    <!-- 右耳 -->
+                    <g class="ali-ear-right">
+                      <path d="M196 102 L212 42 Q192 38 162 72 Z" fill="url(#furOrange)" />
+                      <path d="M192 94 L203 54 Q188 52 170 74 Z" fill="#FFD9BE" />
+                    </g>
+
+                    <!-- 头部轮廓 -->
+                    <ellipse cx="140" cy="118" rx="64" ry="54" fill="url(#furOrange)" />
+                    <!-- 白色脸颊毛 -->
+                    <path d="M78 124 C78 156, 108 170, 140 170 C172 170, 202 156, 202 124 C184 134, 166 122, 140 132 C114 122, 96 134, 78 124 Z" fill="url(#furCream)" />
+                    <!-- 头顶绒毛 -->
+                    <path d="M132 66 Q140 52 148 66 Q156 58 158 70 Q140 72 124 70 Q126 58 132 66 Z" fill="#FFAA72" />
+
+                    <!-- 腮红 -->
+                    <ellipse class="ali-blush" cx="98" cy="134" rx="11" ry="6" fill="#FF8E8E" opacity="0.45" />
+                    <ellipse class="ali-blush" cx="182" cy="134" rx="11" ry="6" fill="#FF8E8E" opacity="0.45" />
+
+                    <!-- 眉毛（随情绪变化） -->
+                    <path class="ali-brow-left" d="M104 98 Q114 92 124 97" stroke="#6B3E26" stroke-width="3.2" stroke-linecap="round" fill="none" />
+                    <path class="ali-brow-right" d="M156 97 Q166 92 176 98" stroke="#6B3E26" stroke-width="3.2" stroke-linecap="round" fill="none" />
+
+                    <!-- 眼睛组：正常 / 开心弯弯眼 / 安慰柔和眼 -->
+                    <g class="ali-eyes-normal">
+                      <ellipse cx="114" cy="114" rx="8.5" ry="9.5" fill="#3B251B" />
+                      <circle cx="111" cy="110" r="3" fill="#FFFFFF" />
+                      <circle cx="117" cy="117" r="1.4" fill="#FFFFFF" />
+
+                      <ellipse cx="166" cy="114" rx="8.5" ry="9.5" fill="#3B251B" />
+                      <circle cx="163" cy="110" r="3" fill="#FFFFFF" />
+                      <circle cx="169" cy="117" r="1.4" fill="#FFFFFF" />
+                    </g>
+
+                    <g class="ali-eyes-happy">
+                      <path d="M103 116 Q114 103 125 116" stroke="#3B251B" stroke-width="4" stroke-linecap="round" fill="none" />
+                      <path d="M155 116 Q166 103 177 116" stroke="#3B251B" stroke-width="4" stroke-linecap="round" fill="none" />
+                    </g>
+
+                    <!-- 眨眼眼皮层 -->
+                    <g class="ali-eyelids">
+                      <rect x="103" y="102" width="22" height="24" rx="10" fill="#F68B4C" />
+                      <rect x="155" y="102" width="22" height="24" rx="10" fill="#F68B4C" />
+                    </g>
+
+                    <!-- 小鼻子 -->
+                    <ellipse cx="140" cy="128" rx="6" ry="4.5" fill="#4A2B1D" />
+                    <ellipse cx="138" cy="126.8" rx="1.8" ry="1.1" fill="#8B6350" />
+
+                    <!-- 嘴巴组：静态微笑 / 说话张合 / 安慰抿嘴 -->
+                    <g class="ali-mouth-smile">
+                      <path d="M130 137 Q140 146 150 137" stroke="#5B3322" stroke-width="3.2" stroke-linecap="round" fill="none" />
+                    </g>
+                    <g class="ali-mouth-open">
+                      <path d="M130 136 Q140 153 150 136 Z" fill="#D96859" stroke="#5B3322" stroke-width="2.5" stroke-linejoin="round" />
+                      <ellipse cx="140" cy="144" rx="5" ry="2.6" fill="#FF9E91" />
+                    </g>
+                    <g class="ali-mouth-comfort">
+                      <path d="M132 141 Q140 137 148 141" stroke="#5B3322" stroke-width="3" stroke-linecap="round" fill="none" />
+                    </g>
+                  </g>
+                </g>
+              </svg>
+            </div>
+
+            <!-- 5 种情绪状态快速切换条（兼作演示按钮） -->
+            <div class="emotion-pills" aria-label="阿狸情绪表情状态">
+              <button type="button" class="emotion-pill active" data-emotion="calm">🌤️ 平静</button>
+              <button type="button" class="emotion-pill" data-emotion="happy">☀️ 开心</button>
+              <button type="button" class="emotion-pill" data-emotion="listening">👂 倾听</button>
+              <button type="button" class="emotion-pill" data-emotion="comfort">💛 安慰</button>
+              <button type="button" class="emotion-pill" data-emotion="encourage">🌟 鼓励</button>
+            </div>
+          </article>
+
+          <!-- Unity 农场记忆联动卡片 -->
+          <article class="card memory-card">
+            <div class="card-header-row">
+              <div>
+                <h3 class="card-title">🌻 Unity 阳光农场记忆联动</h3>
+                <p class="card-subtitle">导入农场档案后，阿狸会记住小奥刚才的表现</p>
+              </div>
+              <span class="tag tag-green" id="memory-sync-tag">等待档案</span>
+            </div>
+
+            <div class="memory-body" id="farm-memory-body">
+              <p class="muted-note">
+                尚未加载 Unity 农场记录。点击右上角「导入 Unity 档案」选择 <code>database/rehab_archive.json</code>，或点击「加载演示档案」立即体验双端记忆联动。
+              </p>
+            </div>
+
+            <div class="memory-actions">
+              <button type="button" class="btn btn-primary full-width" id="btn-start-farm-chat">
+                💬 让阿狸结合农场经历主动开启对话
+              </button>
+            </div>
+          </article>
+        </aside>
+
+        <!-- 右侧：共情对话室 + 五维心理评估报告 -->
+        <div class="child-right">
+          <!-- 共情聊天室 -->
+          <article class="card chat-card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="card-title">温暖倾诉对话室</h2>
+                <p class="card-subtitle">支持打字或语音，阿狸会温柔倾听并记住农场里的点点滴滴</p>
+              </div>
+              <div class="header-mini-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-chat">清空对话</button>
+              </div>
+            </div>
+
+            <div class="chat-messages" id="chat-messages" aria-live="polite"></div>
+
+            <!-- 快捷表达气泡（降低孤独症儿童打字门槛） -->
+            <div class="quick-prompts" aria-label="快捷心情表达">
+              <button type="button" class="chip-btn" data-prompt="阿狸，刚才在农场给花田浇水开出好多花，我好开心！">🌼 浇水开花好开心</button>
+              <button type="button" class="chip-btn" data-prompt="摘红苹果的时候我有点着急，还好问了你才找到。">🍎 摘苹果有点难</button>
+              <button type="button" class="chip-btn" data-prompt="大风车转起来好好看，我还想再玩一会儿。">🎡 风车好好看</button>
+              <button type="button" class="chip-btn" data-prompt="今天有点累也有点紧张，想让你陪我聊聊天。">💛 有点紧张想聊聊</button>
+            </div>
+
+            <form class="chat-input-bar" id="chat-form">
+              <button type="button" class="btn-voice" id="btn-voice-input" title="点击开始浏览器语音输入（支持 Chrome / Edge）">
+                🎙️
+              </button>
+              <input
+                type="text"
+                id="chat-input"
+                placeholder="和小奥的小伙伴阿狸说点什么吧...（按 Enter 发送）"
+                autocomplete="off"
+              />
+              <button type="submit" class="btn btn-primary" id="btn-send-chat">发送</button>
+            </form>
+            <p class="voice-hint" id="voice-hint"></p>
+          </article>
+
+          <!-- AI 五维心理与社会适应评估报告 -->
+          <article class="card assessment-card">
+            <div class="card-header-row wrap-row">
+              <div>
+                <h2 class="card-title">🧠 双端综合心理与适应力评估</h2>
+                <p class="card-subtitle">融合「Unity 农场行为表现 + 网页情感对话」生成五维画像</p>
+              </div>
+              <button type="button" class="btn btn-accent" id="btn-run-assessment">
+                ✨ 生成本次综合心理评估
+              </button>
+            </div>
+
+            <div class="assessment-layout">
+              <div class="radar-box">
+                <canvas id="psych-radar-chart" aria-label="五维心理评估雷达图"></canvas>
+                <div class="chart-fallback hidden" id="radar-fallback">图表组件加载中或离线，下方已展示精确分值。</div>
+              </div>
+
+              <div class="assessment-details">
+                <div class="assessment-meta-row">
+                  <span class="mood-badge" id="assess-mood-label">平静积极</span>
+                  <span class="source-badge" id="assess-source-badge">待生成评估</span>
+                  <span class="time-badge" id="assess-time-label">--</span>
+                </div>
+
+                <div class="score-pills" id="assess-score-pills"></div>
+
+                <div class="keyword-row" id="assess-keywords"></div>
+
+                <div class="summary-box">
+                  <h4>综合状态解读</h4>
+                  <p id="assess-summary">
+                    与阿狸聊上几句，或先导入 Unity 阳光农场档案，点击右上角「生成本次综合心理评估」，系统将结合孩子在农场中的任务耗时、求助意愿与情绪表达，给出可视化五维评估与双视角建议。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="advice-grid">
+              <div class="advice-box advice-child">
+                <h4>🌟 给小奥的暖心鼓励卡</h4>
+                <p id="assess-child-advice">你今天很勇敢，愿意一步一步探索阳光农场，阿狸会一直陪着你慢慢来哦！</p>
+              </div>
+              <div class="advice-box advice-caregiver">
+                <h4>📋 给家长 / 康复师的观察建议</h4>
+                <p id="assess-caregiver-advice">建议先导入一次完整的 Unity 农场训练档案并进行 2～3 轮陪伴对话，以获得更具针对性的行为与情绪交叉观察参考。</p>
+                <span class="disclaimer">注：本评估由 AI 辅助生成，仅供家庭陪伴与康复训练观察参考，不构成医疗临床诊断。</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 视角二：家长 / 康复师看板与处方中心 ==================== -->
+    <section id="panel-caregiver" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-caregiver">
+      <!-- 1. Unity 农场行为复盘 -->
+      <article class="card dashboard-section">
+        <div class="card-header-row wrap-row">
+          <div>
+            <h2 class="card-title">🌾 Unity 3D 阳光农场康复行为复盘</h2>
+            <p class="card-subtitle">读取 Unity 端自动记录的 <code>database/rehab_archive.json</code>，还原任务耗时、求助频率与现场语音互动</p>
+          </div>
+          <div class="header-mini-actions">
+            <button type="button" class="btn btn-soft btn-sm" id="btn-load-demo-2">✨ 载入完整样例档案</button>
+          </div>
+        </div>
+
+        <!-- 拖拽上传区 -->
+        <div class="dropzone" id="archive-dropzone">
+          <div class="dropzone-content">
+            <span class="dropzone-icon">📥</span>
+            <div>
+              <strong>将 Unity 导出的 <code>rehab_archive.json</code> 拖到这里，或点击选择文件</strong>
+              <p id="dropzone-meta">支持实时合并多次训练记录，自动兼容 6 项农场康复任务与历史旧任务编码</p>
+            </div>
+          </div>
+          <label class="btn btn-primary btn-sm file-trigger">
+            选择 JSON 文件
+            <input type="file" id="archive-file-input-2" accept=".json,application/json" hidden />
+          </label>
+        </div>
+
+        <!-- 4 项核心 KPI -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">已达成任务类型</span>
+            <strong class="kpi-value" id="kpi-completed">0 / 6</strong>
+            <span class="kpi-sub" id="kpi-sessions">训练场次：0 次</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">累计任务耗时</span>
+            <strong class="kpi-value" id="kpi-duration">0.0 s</strong>
+            <span class="kpi-sub" id="kpi-avg-duration">单任务平均：--</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">按 V 主动求助阿狸</span>
+            <strong class="kpi-value" id="kpi-help">0 次</strong>
+            <span class="kpi-sub" id="kpi-help-note">求助是积极的社交信号</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">农场对话与交互</span>
+            <strong class="kpi-value" id="kpi-dialogues">0 条</strong>
+            <span class="kpi-sub" id="kpi-interactions">场景道具交互：0 次</span>
+          </div>
+        </div>
+
+        <!-- 图表 + 任务明细双栏 -->
+        <div class="dashboard-two-col">
+          <div class="subcard">
+            <div class="subcard-head">
+              <h3>各任务耗时（秒）与求助分布</h3>
+              <span class="tag tag-amber">定位薄弱环节</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="task-metrics-chart" aria-label="各任务耗时与求助分布图"></canvas>
+            </div>
+          </div>
+
+          <div class="subcard">
+            <div class="subcard-head">
+              <h3>农场康复任务执行明细</h3>
+              <span class="tag tag-green" id="task-count-tag">0 条记录</span>
+            </div>
+            <div class="task-list-scroll" id="unity-task-list">
+              <p class="muted-note">暂未导入 Unity 任务记录，请导入 <code>rehab_archive.json</code> 或点击载入样例。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unity 对话时间轴回放 -->
+        <div class="subcard timeline-subcard">
+          <div class="subcard-head">
+            <h3>🎙️ Unity 农场语音 / 文字对话时间轴回放</h3>
+            <span class="tag tag-blue" id="dialogue-count-tag">0 条对话</span>
+          </div>
+          <div class="dialogue-timeline" id="unity-dialogue-timeline">
+            <p class="muted-note">导入档案后，这里将按时间顺序回放小奥在农场里按 V 键或文字向阿狸求助的真实语境。</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. 加分项 5：情绪与社交适应力变化趋势折线图 -->
+      <article class="card dashboard-section">
+        <div class="card-header-row wrap-row">
+          <div>
+            <h2 class="card-title">📈 情绪与社会适应力变化趋势（多期追踪）</h2>
+            <p class="card-subtitle">本地持久保存历次心理评估结果，直观追踪孩子在持续训练后的情绪愉悦度、平稳度、社交意愿与安全感走势</p>
+          </div>
+          <div class="header-mini-actions">
+            <button type="button" class="btn btn-soft btn-sm" id="btn-seed-trend">🌱 恢复演示基线</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-trend">清空历史</button>
+          </div>
+        </div>
+
+        <div class="trend-layout">
+          <div class="trend-chart-wrap">
+            <canvas id="trend-line-chart" aria-label="历次情绪与社交变化趋势折线图"></canvas>
+          </div>
+
+          <div class="trend-history-box">
+            <div class="subcard-head">
+              <h3>历次评估档案</h3>
+              <span class="tag tag-blue" id="trend-count-tag">0 次记录</span>
+            </div>
+            <div class="history-list" id="assessment-history-list"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. 加分项 6：康复师任务处方配置与导出（Web -> Unity 反向联动） -->
+      <article class="card dashboard-section prescription-section">
+        <div class="card-header-row wrap-row">
+          <div>
+            <h2 class="card-title">📝 康复师「任务处方」配置中心（Web → Unity 反向联动）</h2>
+            <p class="card-subtitle">自定义下一轮 Unity 3D 农场的任务组合、采摘目标与阿狸 AI 引导策略，导出 <code>farm_config.json</code> 放至 <code>database/</code> 目录即可下发</p>
+          </div>
+          <div class="preset-group">
+            <button type="button" class="btn btn-soft btn-sm" data-preset="full">🌟 标准 6 项全流程</button>
+            <button type="button" class="btn btn-soft btn-sm" data-preset="gentle">🌱 低压力入门 3 项</button>
+            <button type="button" class="btn btn-soft btn-sm" data-preset="garden">🌻 花田专注模式</button>
+          </div>
+        </div>
+
+        <div class="prescription-grid">
+          <!-- 左侧表单配置 -->
+          <div class="rx-form">
+            <div class="rx-row-3">
+              <label class="field">
+                <span>儿童昵称</span>
+                <input type="text" id="rx-child-name" value="小奥" maxlength="16" />
+              </label>
+              <label class="field">
+                <span>年龄（岁）</span>
+                <input type="number" id="rx-child-age" value="7" min="3" max="18" />
+              </label>
+              <label class="field">
+                <span>AI 伙伴名称</span>
+                <input type="text" id="rx-companion-name" value="阿狸" maxlength="16" />
+              </label>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <span>本轮目标采摘红苹果数量（对应 Unity <code>targetAppleCount</code>）</span>
+                <strong class="slider-readout" id="rx-apple-readout">3 个</strong>
+              </div>
+              <input type="range" id="rx-apple-count" min="1" max="6" step="1" value="3" />
+              <div class="range-marks">
+                <span>1 个（极简）</span>
+                <span>3 个（标准）</span>
+                <span>6 个（进阶）</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <span>勾选本轮启用的农场康复任务</span>
+              <div class="rx-task-checks" id="rx-task-checks">
+                <label class="check-tile">
+                  <input type="checkbox" value="greet_ali" checked />
+                  <div>
+                    <strong>1. 向小伙伴阿狸打招呼</strong>
+                    <small>社交开启 · 按住 V 语音问候</small>
+                  </div>
+                </label>
+                <label class="check-tile">
+                  <input type="checkbox" value="sow_flower_field" checked />
+                  <div>
+                    <strong>2. 拿种子袋给花田播种</strong>
+                    <small>动作顺序 · 拾取与定向投放</small>
+                  </div>
+                </label>
+                <label class="check-tile">
+                  <input type="checkbox" value="water_bloom_field" checked />
+                  <div>
+                    <strong>3. 提水壶浇灌让鲜花盛开</strong>
+                    <small>因果反馈 · 36 朵繁花绽放奖励</small>
+                  </div>
+                </label>
+                <label class="check-tile">
+                  <input type="checkbox" value="pick_apples" checked />
+                  <div>
+                    <strong>4. 采摘成熟红苹果</strong>
+                    <small>计数与持续专注训练</small>
+                  </div>
+                </label>
+                <label class="check-tile">
+                  <input type="checkbox" value="deliver_basket" checked />
+                  <div>
+                    <strong>5. 将苹果放进果篮分享</strong>
+                    <small>归位习惯与分享行为强化</small>
+                  </div>
+                </label>
+                <label class="check-tile">
+                  <input type="checkbox" value="spin_windmill" checked />
+                  <div>
+                    <strong>6. 转动祈愿大风车</strong>
+                    <small>感官愉悦与放松收尾</small>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div class="field">
+              <span>阿狸 AI 引导语气风格（注入 Unity DeepSeek Prompt）</span>
+              <div class="style-cards">
+                <label class="style-card">
+                  <input type="radio" name="rx-ai-style" value="gentle_step" checked />
+                  <div>
+                    <strong>💛 超温柔分步拆解</strong>
+                    <small>每次只给 1 个极小动作提示，高频安抚与正向肯定</small>
+                  </div>
+                </label>
+                <label class="style-card">
+                  <input type="radio" name="rx-ai-style" value="clear_concise" />
+                  <div>
+                    <strong>🎯 清晰简洁短句</strong>
+                    <small>指令直白明确，减少多余修饰词，降低听觉认知负荷</small>
+                  </div>
+                </label>
+                <label class="style-card">
+                  <input type="radio" name="rx-ai-style" value="playful_praise" />
+                  <div>
+                    <strong>🌈 活泼童趣夸奖</strong>
+                    <small>多用生动比喻和鼓掌欢呼，激发探索欲与主动沟通</small>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div class="rx-row-2">
+              <label class="field">
+                <span>语音播报节奏偏好</span>
+                <select id="rx-speech-pace">
+                  <option value="slow">偏慢舒缓（推荐低龄/初学）</option>
+                  <option value="normal" selected>温和自然（标准）</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>AI 提示介入时机</span>
+                <select id="rx-hint-mode">
+                  <option value="on_demand" selected>孩子按 V 主动求助时提示</option>
+                  <option value="proactive_gentle">卡顿超 45 秒主动轻声引导</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>康复师 / 家长特别观察备注（自动写入 Prompt 上下文）</span>
+              <textarea id="rx-caregiver-note" rows="3" placeholder="例如：小奥今天对大风车和花朵很有兴趣，采摘苹果如果犹豫请多夸奖他愿意尝试，不要催促。">小奥对花田开花和大风车很感兴趣，遇到困难时请鼓励他按 V 键向阿狸求助，每次只引导一个小步骤。</textarea>
+            </label>
+          </div>
+
+          <!-- 右侧实时处方 JSON 预览与导出 -->
+          <div class="rx-preview">
+            <div class="subcard-head">
+              <h3>📄 处方文件预览（<code>farm_config.json</code>）</h3>
+              <span class="tag tag-green" id="rx-saved-tag">已实时生成</span>
+            </div>
+            <pre class="json-preview" id="rx-json-preview"></pre>
+            <div class="rx-actions">
+              <button type="button" class="btn btn-primary" id="btn-export-rx">⬇️ 导出 farm_config.json</button>
+              <button type="button" class="btn btn-soft" id="btn-copy-rx">📋 复制 JSON</button>
+              <button type="button" class="btn btn-ghost" id="btn-save-rx">💾 保存本地草稿</button>
+            </div>
+            <p class="rx-tip">
+              使用方式：将导出的 <code>farm_config.json</code> 放到仓库 <code>database/farm_config.json</code>，下一次启动 Unity 3D 农场时即可按本处方加载训练配置，形成 Web ⇄ Unity 双向闭环。
+            </p>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>孤独症儿童智能评估与社会适应康复平台 · 纯静态前端（适配 GitHub Pages）· 所有密钥与评估历史均仅保存于当前浏览器本地</p>
+  </footer>
+
+  <!-- DeepSeek API Key 安全设置弹窗 -->
+  <div class="modal-backdrop hidden" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="settings-modal-title">🔐 DeepSeek API 安全设置</h3>
+        <button type="button" class="icon-close" id="btn-close-settings" aria-label="关闭弹窗">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="security-banner">
+          <strong>安全承诺：</strong>API Key 仅保存在您当前浏览器的 <code>localStorage</code> 中，<strong>绝不写入代码仓库或上传任何第三方中转服务器</strong>。不填写 Key 也可使用内置「智能演示模式」完整体验所有交互与评估图表。
+        </div>
+        <label class="field">
+          <span>DeepSeek API Key（可选，以 <code>sk-</code> 开头）</span>
+          <input type="password" id="input-api-key" placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+        </label>
+        <div class="rx-row-2">
+          <label class="field">
+            <span>接口地址（OpenAI 兼容）</span>
+            <input type="text" id="input-api-base" value="https://api.deepseek.com" />
+          </label>
+          <label class="field">
+            <span>模型名称</span>
+            <input type="text" id="input-api-model" value="deepseek-chat" />
+          </label>
+        </div>
+        <p class="modal-feedback" id="settings-feedback"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btn-clear-api-key">清除 Key（切回演示模式）</button>
+        <button type="button" class="btn btn-primary" id="btn-save-api-key">保存并生效</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局轻提示 Toast -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
