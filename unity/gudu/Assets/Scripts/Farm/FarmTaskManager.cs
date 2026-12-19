@@ -59,6 +59,14 @@ namespace GuduRehab.Farm
         [Header("On-Demand Hint VFX (Idle Timeout or Ali Hint)")]
         public float idleHintDelaySeconds = 8f;
 
+        [Header("Cozy Farm BGM & Auto-Ducking")]
+        public float bgmBaseVolume = 0.28f;
+        public float bgmDuckingSpeechVolume = 0.09f;
+        public float bgmDuckingRecordVolume = 0.02f;
+
+        public bool IsBgmMuted { get; private set; }
+        public event Action<bool> OnBgmMuteChanged;
+
         private readonly List<Vector3> _butterflyCenters = new List<Vector3>();
         private readonly List<Transform> _butterflyLeftWings = new List<Transform>();
         private readonly List<Transform> _butterflyRightWings = new List<Transform>();
@@ -69,6 +77,9 @@ namespace GuduRehab.Farm
         private GuideTargetKind _aliExplicitHintKind = GuideTargetKind.None;
         private float _aliExplicitHintUntil;
         private bool _idleHintAnnounced;
+
+        private AudioSource _bgmSource;
+        private VoiceChatController _voiceChatController;
 
         public FarmInteractable HeldSeedBag { get; private set; }
         public FarmInteractable HeldWateringCan { get; private set; }
@@ -166,7 +177,59 @@ namespace GuduRehab.Farm
                 aliCompanion.OnGuideArrived += HandleAliGuideArrived;
             }
 
+            _voiceChatController = FindAnyObjectByType<VoiceChatController>();
+            InitFarmBgm();
+
             OnTaskStateChanged?.Invoke();
+        }
+
+        private void InitFarmBgm()
+        {
+            AudioClip bgmClip = Resources.Load<AudioClip>("Audio/farm_sunny_bgm");
+            if (bgmClip == null) return;
+
+            GameObject bgmObj = new GameObject("FarmBgmPlayer");
+            bgmObj.transform.SetParent(transform, false);
+            _bgmSource = bgmObj.AddComponent<AudioSource>();
+            _bgmSource.clip = bgmClip;
+            _bgmSource.loop = true;
+            _bgmSource.playOnAwake = false;
+            _bgmSource.spatialBlend = 0f;
+            _bgmSource.volume = 0f;
+            _bgmSource.Play();
+        }
+
+        public void ToggleBgmMute()
+        {
+            SetBgmMuted(!IsBgmMuted);
+        }
+
+        public void SetBgmMuted(bool muted)
+        {
+            IsBgmMuted = muted;
+            OnBgmMuteChanged?.Invoke(IsBgmMuted);
+        }
+
+        private void UpdateBgmVolume()
+        {
+            if (_bgmSource == null) return;
+
+            float targetVol = bgmBaseVolume;
+            if (IsBgmMuted)
+            {
+                targetVol = 0f;
+            }
+            else if (_voiceChatController != null && _voiceChatController.IsRecording)
+            {
+                targetVol = bgmDuckingRecordVolume;
+            }
+            else if (aliCompanion != null && aliCompanion.voiceAudioSource != null && aliCompanion.voiceAudioSource.isPlaying)
+            {
+                targetVol = bgmDuckingSpeechVolume;
+            }
+
+            float lerpSpeed = targetVol < _bgmSource.volume ? 7.5f : 2.2f;
+            _bgmSource.volume = Mathf.MoveTowards(_bgmSource.volume, targetVol, Time.deltaTime * lerpSpeed * Mathf.Max(0.25f, bgmBaseVolume));
         }
 
         private void OnDestroy()
@@ -383,6 +446,7 @@ namespace GuduRehab.Farm
             UpdateButterflies();
             UpdateWindmillBlades();
             UpdateOnDemandInteractableHints();
+            UpdateBgmVolume();
         }
 
         /// <summary>

@@ -122,6 +122,10 @@
 
 ## 6. 最近变更日志（Changelog）
 
+- **2026-12-19（第 11 轮：新增治愈田园无缝循环背景音乐 + 语音/播报智能闪避 + 音乐开关）**：
+  - 合成 40 秒 F 大调 96 BPM 治愈田园风立体声无缝循环背景音乐 [farm_sunny_bgm.wav](file:///c:/UnityProjects/guduxitong2/unity/gudu/Assets/Resources/Audio/farm_sunny_bgm.wav)（原声拨弦吉他/竖琴分解和弦 + 暖木马林巴主旋律 + B 段温柔陶笛复调 + 温暖低音 + 轻柔晨间远景鸟鸣 + 循环立体声房间混响，无缝衔接无咔哒声）。
+  - 在 `FarmTaskManager.cs` 中接入自动循环淡入播放与**智能闪避（Auto-Ducking）**：按住 `V` 录音时自动平滑压低至 `0.02` 防麦克风串音，阿狸 TTS 播报时压低至 `0.09` 保证人声清晰，结束后平滑回升至 `0.28`。
+  - 在 `FarmHUDController.cs` 中新增右上角 **`♪ 音乐开 / ♪ 静音 (M)`** 胶囊开关按钮及键盘 `M` 快捷键，支持一键静音与恢复。
 - **2026-12-19（第 10 轮：按需分级特效提示 + 三大 HUD 面板独立折叠与 Tab 一键全收 + 防裁切紧凑排版）**：
   - **按需分级提示特效（避免常态杂乱遮挡）**：改造 `FarmInteractable.cs`、`FarmTaskManager.cs` 与 `VoiceChatController.cs`，平时农场保持自然清爽无满地大光环；仅在 **① 小狸主动提示/带路指向某交互物** 或 **② 玩家超过 `8` 秒（`idleHintDelaySeconds` 可调）未完成新交互** 时，才为目标交互物体开启明显呼吸缩放 + 适度暖光自发光（大风车限幅防发白）+ 精致地面光环 + 升空微光星尘，交互完成即自动熄灭并重置计时。
   - **HUD 独立收起 + 一键全收（`Tab`）+ 防裁切排版**：在 `FarmHUDController.cs` 与 `FarmSceneBuilder.cs` 中为左上任务卡、右上状态卡、底部阿狸对话卡分别加入「收起」按钮与收起态迷你胶囊（对话卡收起时仍保留阿狸小头像与实时录音/最新简讯显示，并将 `InteractPrompt` 自动降至底部上方）；新增右上角「收起全部 / 展开界面（`Tab`）」一键切换；同时将 `CanvasScaler.matchWidthOrHeight` 调整为 `0` 并收紧三大卡片尺寸，彻底消除窄屏/小窗下边缘裁切与挡画面问题。

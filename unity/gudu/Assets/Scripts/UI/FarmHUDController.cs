@@ -84,6 +84,8 @@ namespace GuduRehab.UI
         public Image chatMiniAvatar;
         public Button toggleAllHudButton;
         public Text toggleAllHudText;
+        public Button bgmToggleButton;
+        public Text bgmToggleText;
 
         private float _toastHideAt;
         private float _toastPopTimer;
@@ -249,6 +251,7 @@ namespace GuduRehab.UI
             {
                 taskManager.OnTaskStateChanged += RefreshTaskPanel;
                 taskManager.OnSystemToast += ShowToast;
+                taskManager.OnBgmMuteChanged += RefreshBgmButtonVisual;
             }
             if (voiceChatController != null)
             {
@@ -281,6 +284,7 @@ namespace GuduRehab.UI
             EnsureCollapsibleControls();
             RefreshTaskPanel();
             RefreshCollapseVisuals();
+            RefreshBgmButtonVisual(taskManager != null && taskManager.IsBgmMuted);
         }
 
         private void EnsureCollapsibleControls()
@@ -383,15 +387,24 @@ namespace GuduRehab.UI
                 }
             }
 
-            // 4. 全局一键收起/展开按钮（右上角顶部小胶囊，同步支持 Tab 键）
+            // 4. 全局一键收起/展开按钮 + 温暖农场 BGM 音乐开关（同步支持 Tab / M 快捷键）
             if (toggleAllHudButton == null)
             {
                 toggleAllHudButton = CreateMiniPillButton(
-                    transform, "BtnToggleAllHud", "全收画面 (Tab)", font, 14,
+                    transform, "BtnToggleAllHud", "收起全部 (Tab)", font, 14,
                     new Color(0.20f, 0.42f, 0.34f, 0.90f), Color.white,
                     new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                    new Vector2(-154f, -16f), new Vector2(128f, 36f));
+                    new Vector2(-154f, -18f), new Vector2(126f, 36f));
                 toggleAllHudText = toggleAllHudButton.GetComponentInChildren<Text>();
+            }
+            if (bgmToggleButton == null)
+            {
+                bgmToggleButton = CreateMiniPillButton(
+                    transform, "BtnToggleBgm", "♪ 音乐开 (M)", font, 14,
+                    new Color(0.86f, 0.56f, 0.22f, 0.92f), Color.white,
+                    new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                    new Vector2(-288f, -18f), new Vector2(110f, 36f));
+                bgmToggleText = bgmToggleButton.GetComponentInChildren<Text>();
             }
 
             // 绑定点击事件
@@ -402,6 +415,25 @@ namespace GuduRehab.UI
             if (chatCollapseButton != null) chatCollapseButton.onClick.AddListener(() => SetChatCollapsed(true));
             if (chatMiniExpandButton != null) chatMiniExpandButton.onClick.AddListener(() => SetChatCollapsed(false));
             if (toggleAllHudButton != null) toggleAllHudButton.onClick.AddListener(ToggleAllPanelsCollapsed);
+            if (bgmToggleButton != null) bgmToggleButton.onClick.AddListener(() => taskManager?.ToggleBgmMute());
+        }
+
+        private void RefreshBgmButtonVisual(bool muted)
+        {
+            if (bgmToggleText != null)
+            {
+                bgmToggleText.text = muted ? "♪ 静音 (M)" : "♪ 音乐开 (M)";
+            }
+            if (bgmToggleButton != null)
+            {
+                Image img = bgmToggleButton.GetComponent<Image>();
+                if (img != null)
+                {
+                    img.color = muted
+                        ? new Color(0.50f, 0.54f, 0.52f, 0.88f)
+                        : new Color(0.86f, 0.56f, 0.22f, 0.92f);
+                }
+            }
         }
 
         private static Button CreateMiniPillButton(
@@ -480,20 +512,32 @@ namespace GuduRehab.UI
             if (chatPanelRoot != null) chatPanelRoot.SetActive(!_chatCollapsed);
             if (chatMiniExpandButton != null) chatMiniExpandButton.gameObject.SetActive(_chatCollapsed);
 
-            // 动态调整「全收画面 (Tab)」胶囊的位置，避免与展开态右上角面板重叠
+            // 动态调整「全收画面 (Tab)」与「音乐开关 (M)」胶囊的位置，避免与展开态右上角面板重叠
+            float statusW = 420f;
+            if (statusPanelRoot != null)
+            {
+                RectTransform srt = statusPanelRoot.GetComponent<RectTransform>();
+                if (srt != null && srt.sizeDelta.x > 100f) statusW = srt.sizeDelta.x;
+            }
+            float toggleOffsetX = _statusCollapsed ? -154f : -(statusW + 30f);
+
             if (toggleAllHudButton != null)
             {
                 RectTransform rt = toggleAllHudButton.GetComponent<RectTransform>();
                 if (rt != null)
                 {
-                    float statusW = 420f;
-                    if (statusPanelRoot != null)
-                    {
-                        RectTransform srt = statusPanelRoot.GetComponent<RectTransform>();
-                        if (srt != null && srt.sizeDelta.x > 100f) statusW = srt.sizeDelta.x;
-                    }
-                    float offsetX = _statusCollapsed ? -154f : -(statusW + 30f);
-                    rt.anchoredPosition = new Vector2(offsetX, -18f);
+                    rt.anchoredPosition = new Vector2(toggleOffsetX, -18f);
+                }
+            }
+            if (bgmToggleButton != null)
+            {
+                RectTransform brt = bgmToggleButton.GetComponent<RectTransform>();
+                if (brt != null)
+                {
+                    // 展开态下排在「收起全部」正下方，收起态下并排在「展开界面」左侧，绝不碰顶部 Toast
+                    brt.anchoredPosition = _statusCollapsed
+                        ? new Vector2(toggleOffsetX - 134f, -18f)
+                        : new Vector2(toggleOffsetX, -62f);
                 }
             }
             if (toggleAllHudText != null)
@@ -568,6 +612,10 @@ namespace GuduRehab.UI
                 else if (!typing && kb.tabKey.wasPressedThisFrame)
                 {
                     ToggleAllPanelsCollapsed();
+                }
+                else if (!typing && kb.mKey.wasPressedThisFrame)
+                {
+                    taskManager?.ToggleBgmMute();
                 }
             }
         }
