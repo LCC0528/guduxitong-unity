@@ -77,7 +77,7 @@
   - `Scripts/Farm/FarmTaskManager.cs`（3 项独立任务、AI 空间上下文、蝴蝶盘旋+双翼扇动动画、浇花计数）
   - `Scripts/Farm/FarmInteractable.cs`（可交互基类 + `WateringCan` 水壶浇水 + `GrowableFlower` 花朵分阶段成长与水花特效）
   - `Scripts/Farm/AppleItem.cs`、`Scripts/Farm/FruitBasket.cs`
-- **AI 伙伴与语音**：`Scripts/Companion/AliCompanion.cs`、`Scripts/AI/VoiceChatController.cs`、`Scripts/AI/WavUtility.cs`
+- **AI 伙伴与语音**：`Scripts/Companion/AliCompanion.cs`（含 3D 主动领路、绕障小跑、回头等小奥、目标地面金光信标）、`Scripts/AI/VoiceChatController.cs`（语音/文字/DeepSeek `[GUIDE:...]` 指令解析）、`Scripts/AI/WavUtility.cs`
 - **UI 与样式**：`Scripts/UI/FarmHUDController.cs`、`Scripts/Core/UIStyleHelper.cs`、`Scripts/Core/ChineseFontHelper.cs`、`Scripts/Core/WorldBillboard.cs`
 - **配置与数据**：`Scripts/Config/SecretsLoader.cs`、`Scripts/Data/RehabDataManager.cs`
 
@@ -129,6 +129,10 @@
   - 实现 2D 动态 SVG 阿狸（呼吸、眨眼、摇尾、说话动嘴、5 种情绪表情切换 + 可选浏览器语音朗读），以及导入 `rehab_archive.json` 后的「阿狸记住 Unity 农场经历」主动关怀开场。
   - 实现 DeepSeek 实时共情对话与五维结构化心理评估（Chart.js 五维雷达图、情绪关键词、儿童鼓励卡与家长观察建议），Key 仅存浏览器 `localStorage` 并提供完整无 Key 智能演示模式。
   - 实现家长看板（拖拽导入/样例加载、4 项 KPI、任务耗时与求助复合图、Unity 对话时间轴）、加分项 5（多期情绪变化趋势折线图与本地历史管理）及加分项 6（康复师任务处方配置与 `farm_config.json` 一键导出，预留 Web → Unity 反向联动接口）。
+- **2026-12-19（第 8 轮：新增「问路 → 小狸 3D 主动领路」全链路交互）**：
+  - 在 `AliCompanion.cs` 实现完整 3D 领路状态机（`StartGuidingTo` / `StopGuiding` / `ResetPositionToHome`）：支持球体检测平滑绕障小跑、领先超过 `4.6m` 自动停步回头呼唤并等小奥跟上（`<= 3.1m` 继续出发）、抵达目标侧前方留出交互空间、URP 发光地面光环 + 旋转金菱形指引信标，以及到达欢呼提示。
+  - 在 `FarmTaskManager.cs` 新增中文自然问路意图解析（`TryParseGuideIntent`）与全交互点路由（`TryStartAliGuide`）：支持「水壶 / 种子袋 / 阳光花田（精准带到西侧敞开入口）/ 最近未采红苹果 / 收获果篮 / 旋转大风车 / 不知道做什么（自动带去下一步任务）」，并自动处理已手持水壶/种子袋等边界状态；交互完成或重开本轮时自动关闭信标并复位。
+  - 在 `VoiceChatController.cs` 升级 DeepSeek System Prompt 接入隐藏指令标签 `[GUIDE:watering_can / seed_bag / flower_patch / apple / basket / windmill / next]`（展示与 TTS 朗读前自动清洗标签），并与本地意图解析双保险联动，无论语音、打字、快捷求助还是离线模式都能边回复边带路。
 - **2026-12-19（第 7 轮：1:1 对标概念效果图重排场景 + 手绘渐变草地与柔边弯曲泥土路）**：
   - 将目标场景效果图保存至 `docs/assets/farm_concept_art.jpg` 并同步嵌入 `WIKI.md` 与 `开发文档.md`。
   - 在 `FarmSceneBuilder.cs` 新增 `GetOrCreatePainterlyGroundMaterial()` 与 `EvaluatePathSignedDistance()`：程序化生成 `1024×1024` 手绘动森风草地与弯曲柔边泥土路贴图（`Assets/GeneratedMaterials/Tex_FarmGround.png`），包含多层暖阳嫩绿/春绿/苔绿渐变、笔触草纹、草缘波浪羽化泥土小径与地标脚下接触柔影，彻底取代原有的直角方块泥土盒。

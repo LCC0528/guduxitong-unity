@@ -296,6 +296,18 @@ namespace GuduRehab.AI
                 taskMgr?.NotifyPlayerAskedHelp();
             }
 
+            // 提前解析玩家口语中的寻路/带路意图（如“在哪里拿水壶”“种子袋在哪”“带我去摘苹果”）
+            GuideTargetKind localGuideKind = GuideTargetKind.None;
+            if (taskMgr != null)
+            {
+                taskMgr.TryParseGuideIntent(userText, out localGuideKind);
+            }
+
+            if (localGuideKind != GuideTargetKind.None)
+            {
+                liveContext += "\n特别说明：小奥正在询问某个交互点的位置或请求你带路！请温柔回答具体位置，并加上一句“跟着我走，我带你过去！”，并在回复末尾附带对应的领路指令标签（仅此一项，如 [GUIDE:watering_can] / [GUIDE:seed_bag] / [GUIDE:flower_patch] / [GUIDE:apple] / [GUIDE:basket] / [GUIDE:windmill] / [GUIDE:next]）。";
+            }
+
             aliCompanion?.SetStatusBubble("阿狸思考中...");
             OnVoiceStatusChanged?.Invoke("阿狸正在思考怎么回答你（DeepSeek）...", false);
 
@@ -331,6 +343,10 @@ namespace GuduRehab.AI
                 }
             }
 
+            // 提取并清洗 DeepSeek 返回的 [GUIDE:xxx] 标签，避免出现在对话卡或被 TTS 读出
+            GuideTargetKind llmGuideKind = ExtractAndStripGuideTag(ref replyText);
+            GuideTargetKind finalGuideKind = llmGuideKind != GuideTargetKind.None ? llmGuideKind : localGuideKind;
+
             // 记录历史对话（最多保留最近 6 条）
             _history.Add(new DeepSeekMessage { role = "user", content = userText });
             _history.Add(new DeepSeekMessage { role = "assistant", content = replyText });
@@ -341,7 +357,17 @@ namespace GuduRehab.AI
 
             OnDialogueReceived?.Invoke("阿狸", replyText);
             RehabDataManager.Instance?.RecordDialogue("阿狸", replyText, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
-            aliCompanion?.SetStatusBubble("阿狸回应中...");
+
+            // 若识别到寻路/带路意图，立即让小狸出发带路前往目标（边说边带路，体验最自然！）
+            bool startedGuiding = false;
+            if (taskMgr != null && finalGuideKind != GuideTargetKind.None)
+            {
+                startedGuiding = taskMgr.TryStartAliGuide(finalGuideKind, out _);
+            }
+            if (!startedGuiding)
+            {
+                aliCompanion?.SetStatusBubble("阿狸回应中...");
+            }
 
             // 尝试百度 TTS 播放语音
             bool hasBaidu = _secrets != null &&
@@ -364,13 +390,34 @@ namespace GuduRehab.AI
             }
             else
             {
-                aliCompanion?.PlayHappyHop();
+                if (!startedGuiding) aliCompanion?.PlayHappyHop();
                 yield return new WaitForSeconds(0.6f);
             }
 
             aliCompanion?.SetSpeakingState(false);
-            aliCompanion?.SetStatusBubble("阿狸（按住 V 跟我说话）");
-            OnVoiceStatusChanged?.Invoke("按住 V 键跟阿狸语音说话（不知道做什么随时问我哦）", false);
+            if (aliCompanion == null || !aliCompanion.IsGuiding)
+            {
+                aliCompanion?.SetStatusBubble("阿狸（按住 V 跟我说话）");
+            }
+            OnVoiceStatusChanged?.Invoke(
+                aliCompanion != null && aliCompanion.IsGuiding
+                    ? $"小狸正在带路前往「{aliCompanion.CurrentGuideTargetLabel}」，快跟上小狸吧！"
+                    : "按住 V 键跟阿狸语音说话（不知道在哪或怎么走随时问我，我会带你过去哦）",
+                false);
+        }
+
+        private static GuideTargetKind ExtractAndStripGuideTag(ref string replyText)
+        {
+            if (string.IsNullOrEmpty(replyText)) return GuideTargetKind.None;
+
+            Match match = Regex.Match(replyText, @"\[GUIDE\s*:\s*([a-zA-Z0-9_]+)\]", RegexOptions.IgnoreCase);
+            GuideTargetKind parsed = GuideTargetKind.None;
+            if (match.Success)
+            {
+                parsed = FarmTaskManager.ParseGuideTagName(match.Groups[1].Value);
+                replyText = Regex.Replace(replyText, @"\s*\[GUIDE\s*:\s*[a-zA-Z0-9_]+\]\s*", "", RegexOptions.IgnoreCase).Trim();
+            }
+            return parsed;
         }
 
         private IEnumerator EnsureBaiduTokenCoroutine(Action<string> onError)
@@ -512,11 +559,20 @@ namespace GuduRehab.AI
                 : _secrets.deepseek.model.Trim();
 
             string systemPrompt =
-                "你是3D阳光农场里唯一的AI陪伴小伙伴「阿狸」，正在陪伴小朋友「小奥」进行轻松的孤独症社会适应与生活技能小游戏。\n" +
+                "你是3D阳光农场里唯一的AI陪伴小伙伴「阿狸」（小朋友有时也叫你小狸），正在陪伴小朋友「小奥」进行轻松的孤独症社会适应与生活技能小游戏。\n" +
+                "你拥有真实的 3D 行动能力，可以亲自在农场里小跑带路把小奥领到任何交互点！\n" +
                 "说话要求：\n" +
                 "1. 语气非常温柔、耐心、鼓励式，绝不催促或责备；\n" +
                 "2. 回复简短清晰（1~2句话，不超过55个汉字），不要用Markdown符号或表情符号（方便语音合成朗读）；\n" +
-                "3. 如果小奥问现在要干什么、种子袋/水壶/花田/果子/风车在哪或表示迷茫，请严格根据下方【实时农场状态】给出具体、一步一步的方向和按键提示（WASD移动、E拿种子袋/播种/拿水壶/浇花/采摘/放篮子/转风车、按住V说话）。\n\n" +
+                "3. 如果小奥问水壶/种子袋/花田/苹果/果篮/风车在哪里、怎么走、不知道做什么或让你带路，请根据下方【实时农场状态】告诉他方位并说“跟着我走，我带你过去！”，同时务必在回复最后加上对应的隐藏指令标签之一（系统会自动驱动你 3D 走过去并隐藏该标签）：\n" +
+                "   - 带去拿小水壶：[GUIDE:watering_can]\n" +
+                "   - 带去拿花种子袋：[GUIDE:seed_bag]\n" +
+                "   - 带去右侧花田：[GUIDE:flower_patch]\n" +
+                "   - 带去摘红苹果：[GUIDE:apple]\n" +
+                "   - 带去收获果篮：[GUIDE:basket]\n" +
+                "   - 带去果园大风车：[GUIDE:windmill]\n" +
+                "   - 带去当前下一步任务：[GUIDE:next]\n" +
+                "4. 若小奥只是普通打招呼或闲聊，不要加 [GUIDE:...] 标签。\n\n" +
                 "【实时农场状态】\n" + liveContext;
 
             List<DeepSeekMessage> msgs = new List<DeepSeekMessage>

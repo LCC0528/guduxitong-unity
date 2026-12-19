@@ -19,6 +19,18 @@ namespace GuduRehab.Farm
         AllCompleted = 6
     }
 
+    public enum GuideTargetKind
+    {
+        None = 0,
+        WateringCan = 1,
+        SeedBag = 2,
+        FlowerPatch = 3,
+        NearestApple = 4,
+        FruitBasket = 5,
+        Windmill = 6,
+        NextTask = 7
+    }
+
     /// <summary>
     /// 农场六项结构化康复任务管理器（支持任意顺序独立实时勾选完成），
     /// 同步驱动蝴蝶振翅盘旋、大风车风叶持续迎风旋转与互动加速、种子袋播种→水壶浇水→36朵繁花盛开完整闭环，
@@ -134,7 +146,29 @@ namespace GuduRehab.Farm
                 _windmillBoostSpeeds.Add(0f);
             }
 
+            if (aliCompanion != null)
+            {
+                aliCompanion.OnGuideArrived += HandleAliGuideArrived;
+            }
+
             OnTaskStateChanged?.Invoke();
+        }
+
+        private void OnDestroy()
+        {
+            if (aliCompanion != null)
+            {
+                aliCompanion.OnGuideArrived -= HandleAliGuideArrived;
+            }
+        }
+
+        private void HandleAliGuideArrived(string msg)
+        {
+            PlaySfx(_pickClip);
+            if (!string.IsNullOrEmpty(msg))
+            {
+                OnSystemToast?.Invoke(msg);
+            }
         }
 
         private static void ResolveButterflyWingPivots(Transform bf, out Transform leftWing, out Transform rightWing)
@@ -289,6 +323,7 @@ namespace GuduRehab.Farm
         {
             HeldSeedBag = bag;
             _stageInteractions++;
+            aliCompanion?.StopGuiding(true);
             aliCompanion?.PlayHappyHop();
             OnSystemToast?.Invoke("小奥拿起了花种子袋！快走到右边栅栏花田口按 E 撒下花种子吧～");
             OnTaskStateChanged?.Invoke();
@@ -297,6 +332,7 @@ namespace GuduRehab.Farm
         public void NotifyFlowerPatchSeeded()
         {
             _stageInteractions++;
+            aliCompanion?.StopGuiding(true);
             if (!TaskSowPatchDone)
             {
                 TaskSowPatchDone = true;
@@ -318,6 +354,7 @@ namespace GuduRehab.Farm
         {
             HeldWateringCan = can;
             _stageInteractions++;
+            aliCompanion?.StopGuiding(true);
             aliCompanion?.PlayHappyHop();
 
             string msg = TaskSowPatchDone
@@ -330,6 +367,7 @@ namespace GuduRehab.Farm
         public void NotifyFlowerPatchBloomed()
         {
             _stageInteractions++;
+            aliCompanion?.StopGuiding(true);
             if (!TaskBloomPatchDone)
             {
                 TaskBloomPatchDone = true;
@@ -348,6 +386,7 @@ namespace GuduRehab.Farm
         {
             ApplesInBag++;
             _stageInteractions++;
+            aliCompanion?.StopGuiding(true);
             PlaySfx(_pickClip);
 
             if (!TaskPickDone && TotalPickedApples >= targetAppleCount)
@@ -380,6 +419,7 @@ namespace GuduRehab.Farm
             ApplesDelivered += ApplesInBag;
             ApplesInBag = 0;
             _stageInteractions++;
+            aliCompanion?.StopGuiding(true);
             PlaySfx(_pickClip);
 
             if (!TaskDeliverDone && ApplesDelivered >= targetAppleCount)
@@ -410,6 +450,7 @@ namespace GuduRehab.Farm
         public void NotifyWindmillSpun(Transform boostedBlade = null)
         {
             _stageInteractions++;
+            aliCompanion?.StopGuiding(true);
             aliCompanion?.PlayHappyHop();
 
             // 为被互动的大风车风叶施加 320°/s 加速，若未指定则全部微加速
@@ -481,6 +522,7 @@ namespace GuduRehab.Farm
             }
 
             fruitBasket?.ResetBasket();
+            aliCompanion?.ResetPositionToHome();
             OnSystemToast?.Invoke("已重新开始农场体验！可以按住 V 跟阿狸打招呼，或去拿种子袋播种哦～");
             OnTaskStateChanged?.Invoke();
         }
@@ -548,8 +590,272 @@ namespace GuduRehab.Farm
             return sb.ToString();
         }
 
+        /// <summary>
+        /// 解析玩家口语中是否询问了某个交互点位置或请求小狸带路（支持语音转文字、打字与快捷求助）。
+        /// </summary>
+        public bool TryParseGuideIntent(string userText, out GuideTargetKind kind)
+        {
+            kind = GuideTargetKind.None;
+            if (string.IsNullOrWhiteSpace(userText)) return false;
+
+            string t = userText.Trim();
+            bool hasLocationOrLeadCue =
+                ContainsAny(t, "哪", "找", "带", "怎么走", "怎么去", "在哪", "位置", "去哪", "看不见", "找不到", "拿", "去", "指引", "领路", "帮");
+
+            // 1. 优先匹配具体交互物体关键词
+            if (ContainsAny(t, "水壶", "浇水壶", "洒水壶", "喷壶"))
+            {
+                if (hasLocationOrLeadCue || ContainsAny(t, "浇水", "浇花", "给花", "需要", "要"))
+                {
+                    kind = GuideTargetKind.WateringCan;
+                    return true;
+                }
+            }
+            if (ContainsAny(t, "种子袋", "花种子", "种子", "菜籽", "花籽", "袋子"))
+            {
+                if (hasLocationOrLeadCue || ContainsAny(t, "播种", "撒种", "种花", "要"))
+                {
+                    kind = GuideTargetKind.SeedBag;
+                    return true;
+                }
+            }
+            if (ContainsAny(t, "花田", "花圃", "花丛", "花园", "种花", "浇花", "播种", "浇水", "沃土"))
+            {
+                if (hasLocationOrLeadCue)
+                {
+                    kind = GuideTargetKind.FlowerPatch;
+                    return true;
+                }
+            }
+            if (ContainsAny(t, "果篮", "篮子", "果筐", "筐子", "放苹果", "放果子", "交苹果"))
+            {
+                if (hasLocationOrLeadCue || ContainsAny(t, "放", "装"))
+                {
+                    kind = GuideTargetKind.FruitBasket;
+                    return true;
+                }
+            }
+            if (ContainsAny(t, "苹果", "果树", "果子", "摘果", "采摘"))
+            {
+                if (hasLocationOrLeadCue || ContainsAny(t, "摘", "采"))
+                {
+                    kind = GuideTargetKind.NearestApple;
+                    return true;
+                }
+            }
+            if (ContainsAny(t, "风车"))
+            {
+                if (hasLocationOrLeadCue || ContainsAny(t, "转", "加速"))
+                {
+                    kind = GuideTargetKind.Windmill;
+                    return true;
+                }
+            }
+
+            // 2. 泛化迷茫/求带路意图（如“不知道做什么了”“带我去吧”“下一步干什么”）
+            if (ContainsAny(t, "带我去", "带我走", "带路", "领我去", "不知道干什么", "不知道做什么", "不知道该做什么", "下一步", "帮帮我", "去哪里", "干什么"))
+            {
+                kind = GuideTargetKind.NextTask;
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 解析 DeepSeek 返回的领路指令标签（如 watering_can / seed_bag / flower_patch / apple / basket / windmill / next）。
+        /// </summary>
+        public static GuideTargetKind ParseGuideTagName(string tagValue)
+        {
+            if (string.IsNullOrWhiteSpace(tagValue)) return GuideTargetKind.None;
+            switch (tagValue.Trim().ToLowerInvariant())
+            {
+                case "watering_can":
+                case "wateringcan":
+                case "water":
+                    return GuideTargetKind.WateringCan;
+                case "seed_bag":
+                case "seedbag":
+                case "seed":
+                    return GuideTargetKind.SeedBag;
+                case "flower_patch":
+                case "flowerpatch":
+                case "flower":
+                    return GuideTargetKind.FlowerPatch;
+                case "apple":
+                case "apples":
+                case "nearest_apple":
+                    return GuideTargetKind.NearestApple;
+                case "basket":
+                case "fruit_basket":
+                case "fruitbasket":
+                    return GuideTargetKind.FruitBasket;
+                case "windmill":
+                    return GuideTargetKind.Windmill;
+                case "next":
+                case "next_task":
+                    return GuideTargetKind.NextTask;
+                default:
+                    return GuideTargetKind.None;
+            }
+        }
+
+        /// <summary>
+        /// 启动小狸 3D 领路前往指定交互点（自动处理已拿在手里/已完成等边缘情况，并返回适配离线语音的引导话术）。
+        /// </summary>
+        public bool TryStartAliGuide(GuideTargetKind requestedKind, out string offlineLeadReply)
+        {
+            offlineLeadReply = null;
+            if (requestedKind == GuideTargetKind.None || aliCompanion == null) return false;
+
+            Vector3 playerPos = playerTransform != null ? playerTransform.position : Vector3.zero;
+            GuideTargetKind resolved = requestedKind == GuideTargetKind.NextTask
+                ? ResolveNextTaskGuideKind()
+                : requestedKind;
+
+            // 智能处理“已经在手里”的情况，直接顺畅带去真正需要操作的目的地
+            if (resolved == GuideTargetKind.WateringCan && HasWateringCan)
+            {
+                resolved = GuideTargetKind.FlowerPatch;
+            }
+            else if (resolved == GuideTargetKind.SeedBag && HasSeedBag)
+            {
+                resolved = GuideTargetKind.FlowerPatch;
+            }
+            else if (resolved == GuideTargetKind.SeedBag && TaskSowPatchDone && !TaskBloomPatchDone)
+            {
+                resolved = HasWateringCan ? GuideTargetKind.FlowerPatch : GuideTargetKind.WateringCan;
+            }
+
+            switch (resolved)
+            {
+                case GuideTargetKind.WateringCan:
+                    if (wateringCanTransform != null)
+                    {
+                        aliCompanion.StartGuidingTo(wateringCanTransform, "小水壶", "按 E 拿起小水壶吧！", 1.35f, 2.9f);
+                        OnSystemToast?.Invoke("小狸正在带你去找「小水壶」，跟着小狸走吧～");
+                        offlineLeadReply = $"小水壶就在你的{DescribeRelativeDirection(playerPos, wateringCanTransform.position)}，跟着我走，我带你去拿小水壶吧！";
+                        return true;
+                    }
+                    break;
+
+                case GuideTargetKind.SeedBag:
+                    if (seedBagTransform != null)
+                    {
+                        aliCompanion.StartGuidingTo(seedBagTransform, "花种子袋", "按 E 拿起花种子袋吧！", 1.35f, 2.9f);
+                        OnSystemToast?.Invoke("小狸正在带你去找「花种子袋」，跟着小狸走吧～");
+                        offlineLeadReply = $"花种子袋就在你的{DescribeRelativeDirection(playerPos, seedBagTransform.position)}，跟着我走，我带你去拿花种子袋哦！";
+                        return true;
+                    }
+                    break;
+
+                case GuideTargetKind.FlowerPatch:
+                    if (flowerPatchTransform != null)
+                    {
+                        // 领路到右侧花田西侧敞开入口处，绝不撞栅栏
+                        Vector3 gatePos = flowerPatchTransform.position + new Vector3(-3.2f, 0f, 0f);
+                        string hint = !TaskSowPatchDone
+                            ? (HasSeedBag ? "按 E 撒下花种子吧！" : "先拿旁边的种子袋再按 E 播种哦！")
+                            : (!TaskBloomPatchDone
+                                ? (HasWateringCan ? "按 E 给花田浇水开花吧！" : "先拿旁边的小水壶再来浇水哦！")
+                                : "满园鲜花开得真好看呀！");
+                        aliCompanion.StartGuidingTo(gatePos, "阳光花田", hint, 1.35f, 3.6f);
+                        OnSystemToast?.Invoke("小狸正在带你去「阳光花田」，跟着小狸走吧～");
+                        offlineLeadReply = $"阳光花田就在你的{DescribeRelativeDirection(playerPos, gatePos)}，跟着我走，我带你去花田入口吧！";
+                        return true;
+                    }
+                    break;
+
+                case GuideTargetKind.NearestApple:
+                    AppleItem nearest = FindNearestUnpickedApple(playerPos);
+                    if (nearest != null)
+                    {
+                        Vector3 groundSpot = new Vector3(nearest.transform.position.x, 0f, nearest.transform.position.z);
+                        aliCompanion.StartGuidingTo(groundSpot, "红苹果树", "走到树下按 E 摘红苹果吧！", 1.55f, 3.2f);
+                        OnSystemToast?.Invoke("小狸正在带你去找「成熟红苹果」，跟着小狸走吧～");
+                        offlineLeadReply = $"成熟的红苹果就在你的{DescribeRelativeDirection(playerPos, groundSpot)}，跟着我走，我带你去果树下摘苹果吧！";
+                        return true;
+                    }
+                    break;
+
+                case GuideTargetKind.FruitBasket:
+                    if (fruitBasket != null)
+                    {
+                        aliCompanion.StartGuidingTo(fruitBasket.transform, "收获果篮", "按 E 把红苹果放进果篮吧！", 1.45f, 3.0f);
+                        OnSystemToast?.Invoke("小狸正在带你去找「收获果篮」，跟着小狸走吧～");
+                        offlineLeadReply = $"收获果篮就在你的{DescribeRelativeDirection(playerPos, fruitBasket.transform.position)}，跟着我走，我带你去果篮旁吧！";
+                        return true;
+                    }
+                    break;
+
+                case GuideTargetKind.Windmill:
+                    if (windmillTransform != null)
+                    {
+                        aliCompanion.StartGuidingTo(windmillTransform, "果园大风车", "按 E 让大风车加速转起来吧！", 2.0f, 3.5f);
+                        OnSystemToast?.Invoke("小狸正在带你去找「果园大风车」，跟着小狸走吧～");
+                        offlineLeadReply = $"果园大风车就在你的{DescribeRelativeDirection(playerPos, windmillTransform.position)}，跟着我走，我带你去看大风车吧！";
+                        return true;
+                    }
+                    break;
+            }
+
+            return false;
+        }
+
+        private GuideTargetKind ResolveNextTaskGuideKind()
+        {
+            if (!TaskSowPatchDone) return HasSeedBag ? GuideTargetKind.FlowerPatch : GuideTargetKind.SeedBag;
+            if (!TaskBloomPatchDone) return HasWateringCan ? GuideTargetKind.FlowerPatch : GuideTargetKind.WateringCan;
+            if (!TaskPickDone) return GuideTargetKind.NearestApple;
+            if (!TaskDeliverDone) return GuideTargetKind.FruitBasket;
+            if (!TaskWindmillDone) return GuideTargetKind.Windmill;
+            return GuideTargetKind.FlowerPatch;
+        }
+
+        private static bool ContainsAny(string source, params string[] keywords)
+        {
+            for (int i = 0; i < keywords.Length; i++)
+            {
+                if (source.Contains(keywords[i])) return true;
+            }
+            return false;
+        }
+
         public string GetOfflineContextHint(string userSpeech)
         {
+            // 若玩家明确询问了某个交互点位置或请求带路，优先围绕该具体地点作答
+            if (TryParseGuideIntent(userSpeech, out GuideTargetKind kind) && kind != GuideTargetKind.None)
+            {
+                Vector3 pos = playerTransform != null ? playerTransform.position : Vector3.zero;
+                if (kind == GuideTargetKind.WateringCan)
+                {
+                    if (HasWateringCan) return "小水壶已经拿在小奥手里啦！跟着我走，我带你去右边花田按 E 浇水吧！";
+                    if (wateringCanTransform != null) return $"小水壶就在你的{DescribeRelativeDirection(pos, wateringCanTransform.position)}，跟着我走，我带你去拿小水壶吧！";
+                }
+                else if (kind == GuideTargetKind.SeedBag)
+                {
+                    if (HasSeedBag) return "花种子袋已经在小奥手里啦！跟着我走，我带你去右边花田按 E 播种吧！";
+                    if (seedBagTransform != null) return $"花种子袋就在你的{DescribeRelativeDirection(pos, seedBagTransform.position)}，跟着我走，我带你去拿花种子袋吧！";
+                }
+                else if (kind == GuideTargetKind.FlowerPatch && flowerPatchTransform != null)
+                {
+                    return $"阳光花田就在你的{DescribeRelativeDirection(pos, flowerPatchTransform.position)}，跟着我走，我带你去花田入口吧！";
+                }
+                else if (kind == GuideTargetKind.NearestApple)
+                {
+                    AppleItem a = FindNearestUnpickedApple(pos);
+                    if (a != null) return $"成熟的红苹果就在你的{DescribeRelativeDirection(pos, a.transform.position)}，跟着我走，我带你去摘苹果吧！";
+                }
+                else if (kind == GuideTargetKind.FruitBasket && fruitBasket != null)
+                {
+                    return $"收获果篮就在你的{DescribeRelativeDirection(pos, fruitBasket.transform.position)}，跟着我走，我带你去放苹果吧！";
+                }
+                else if (kind == GuideTargetKind.Windmill && windmillTransform != null)
+                {
+                    return $"果园大风车就在你的{DescribeRelativeDirection(pos, windmillTransform.position)}，跟着我走，我带你去转风车吧！";
+                }
+            }
+
             if (AllTasksCompleted)
             {
                 return "小奥今天表现太棒啦！六项农场小任务全都完成啦，随时可以按住 V 键陪阿狸聊天哦！";
@@ -561,22 +867,22 @@ namespace GuduRehab.Farm
             {
                 if (!HasSeedBag && seedBagTransform != null)
                 {
-                    return $"小奥别着急，花种子袋就在你的{DescribeRelativeDirection(p, seedBagTransform.position)}，走过去按 E 拿起来就可以去花田播种啦！";
+                    return $"小奥别着急，花种子袋就在你的{DescribeRelativeDirection(p, seedBagTransform.position)}，跟着我走，我带你去拿种子袋吧！";
                 }
                 if (flowerPatchTransform != null)
                 {
-                    return $"小奥已经拿到花种子袋啦！栅栏花田就在你的{DescribeRelativeDirection(p, flowerPatchTransform.position)}，走过去按 E 撒下种子吧！";
+                    return $"小奥已经拿到花种子袋啦！栅栏花田就在你的{DescribeRelativeDirection(p, flowerPatchTransform.position)}，跟着我走，我带你去撒种子吧！";
                 }
             }
             if (!TaskBloomPatchDone)
             {
                 if (!HasWateringCan && wateringCanTransform != null)
                 {
-                    return $"种子播好啦！小水壶就在你的{DescribeRelativeDirection(p, wateringCanTransform.position)}，按 E 拿起来再去花田浇水就会开花哦！";
+                    return $"种子播好啦！小水壶就在你的{DescribeRelativeDirection(p, wateringCanTransform.position)}，跟着我走，我带你去拿小水壶吧！";
                 }
                 if (flowerPatchTransform != null)
                 {
-                    return $"快提着小水壶走到花田（在你的{DescribeRelativeDirection(p, flowerPatchTransform.position)}）按 E 浇水，满园鲜花就会盛开啦！";
+                    return $"快提着小水壶跟着我走，我带你去花田（在你的{DescribeRelativeDirection(p, flowerPatchTransform.position)}）按 E 浇水开花吧！";
                 }
             }
             if (!TaskPickDone)
@@ -584,15 +890,15 @@ namespace GuduRehab.Farm
                 int left = Mathf.Max(0, targetAppleCount - TotalPickedApples);
                 AppleItem nearest = FindNearestUnpickedApple(p);
                 string dirText = nearest != null ? DescribeRelativeDirection(p, nearest.transform.position) : "前面的果树下";
-                return $"我们还需要再摘 {left} 个红苹果，最近的一颗就在你的{dirText}，走过去按 E 键就能摘下来啦！";
+                return $"我们还需要再摘 {left} 个红苹果，最近的一颗就在你的{dirText}，跟着我走，我带你去摘苹果吧！";
             }
             if (!TaskDeliverDone && fruitBasket != null)
             {
-                return $"红苹果摘够啦！现在走到我身旁的果篮（在你的{DescribeRelativeDirection(p, fruitBasket.transform.position)}），按 E 键放进去吧！";
+                return $"红苹果摘够啦！收获果篮在你的{DescribeRelativeDirection(p, fruitBasket.transform.position)}，跟着我走，我带你把苹果放进果篮吧！";
             }
             if (!TaskWindmillDone && windmillTransform != null)
             {
-                return $"最后去果园入口的大风车（在你的{DescribeRelativeDirection(p, windmillTransform.position)}），按 E 键让风叶加速转起来就大功告成啦！";
+                return $"最后去果园入口的大风车（在你的{DescribeRelativeDirection(p, windmillTransform.position)}），跟着我走，按 E 让它加速转起来吧！";
             }
 
             return "你好呀小奥！阿狸一直陪着你，一步一步慢慢来就好哦！";
