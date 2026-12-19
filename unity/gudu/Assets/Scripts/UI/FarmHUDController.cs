@@ -237,22 +237,33 @@ namespace GuduRehab.UI
             int target = taskManager.targetAppleCount;
             int pickedShown = Mathf.Min(taskManager.TotalPickedApples, target);
             int deliveredShown = Mathf.Min(taskManager.ApplesDelivered, target);
-            int waterShown = Mathf.Min(taskManager.FlowerPatchStage, taskManager.targetWaterStages);
 
             string pickExtra = taskManager.TotalPickedApples > target ? $"（共采 {taskManager.TotalPickedApples}）" : "";
             string deliverExtra = taskManager.ApplesDelivered > target ? $"（共放 {taskManager.ApplesDelivered}）" : "";
 
+            string sowText = taskManager.TaskSowPatchDone
+                ? "2. 拿种子袋在右侧花田完成播种"
+                : (taskManager.HasSeedBag ? "2. 提种子袋去花田按 E 播种（已拿袋）" : "2. 拿种子袋去右侧花田按 E 播种");
+
+            string bloomText = taskManager.TaskBloomPatchDone
+                ? "3. 提水壶浇水让花田盛开"
+                : (!taskManager.TaskSowPatchDone
+                    ? "3. 播完种后拿水壶浇水开花"
+                    : (taskManager.HasWateringCan ? "3. 提水壶去花田按 E 浇水开花！" : "3. 去拿小水壶给花田浇水开花"));
+
             UpdateTaskRow(0, taskManager.TaskGreetDone, "1. 按住 V 键向阿狸打招呼");
-            UpdateTaskRow(1, taskManager.TaskPickupCanDone, "2. 去广场旁按 E 拿起小水壶");
-            UpdateTaskRow(2, taskManager.TaskWaterPatchDone, $"3. 提水壶给阳光花丛浇水开花  {waterShown}/{taskManager.targetWaterStages}");
+            UpdateTaskRow(1, taskManager.TaskSowPatchDone, sowText);
+            UpdateTaskRow(2, taskManager.TaskBloomPatchDone, bloomText);
             UpdateTaskRow(3, taskManager.TaskPickDone, $"4. 采摘成熟红苹果  {pickedShown}/{target}{pickExtra}");
             UpdateTaskRow(4, taskManager.TaskDeliverDone, $"5. 把苹果放进阿狸身旁的果篮  {deliveredShown}/{target}{deliverExtra}");
-            UpdateTaskRow(5, taskManager.TaskWindmillDone, "6. 转动果园入口的祈愿小风车");
+            UpdateTaskRow(5, taskManager.TaskWindmillDone, "6. 按 E 让果园入口大风车加速转动");
 
             if (statsText != null)
             {
-                string canState = taskManager.HasWateringCan ? "已拿小水壶" : "未拿水壶";
-                statsText.text = $"工具：{canState}   ·   背包红苹果：{taskManager.ApplesInBag} 个   ·   求助：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 拿水壶/浇花/采摘/转风车   ·   按住 V 说话";
+                string toolState = taskManager.HasWateringCan
+                    ? (taskManager.HasSeedBag ? "种子袋+水壶" : "小水壶")
+                    : (taskManager.HasSeedBag ? "花种子袋" : "空手");
+                statsText.text = $"手持：{toolState}   ·   背包红苹果：{taskManager.ApplesInBag} 个   ·   求助：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 拿道具/播种/浇花/采摘/转风车   ·   按住 V 说话";
             }
         }
 

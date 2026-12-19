@@ -11,13 +11,14 @@ namespace GuduRehab.Farm
         Default = 0,
         WateringCan = 1,
         FlowerPatch = 2,
-        Windmill = 3
+        Windmill = 3,
+        SeedBag = 4
     }
 
     /// <summary>
     /// 农场可交互物体基类：
     /// - 苹果、果篮继承此类；
-    /// - 直接支持「单水壶拾取随身携带」「大片花丛浇水波浪绽放」「祈愿小风车转动探索」交互。
+    /// - 直接支持「种子袋拾取与撒种」「唯一水壶拾取与浇水」「木栅栏 36 朵繁花花田（播种→浇水盛开）」「分体大风车风叶加速」。
     /// </summary>
     public class FarmInteractable : MonoBehaviour
     {
@@ -30,16 +31,19 @@ namespace GuduRehab.Farm
         public string bonusToastMessage = "";
         public AudioSource bonusSfxSource;
 
-        [Header("Flower Patch Settings")]
+        [Header("Flower Patch Settings (Stage 0=空土, 1=已播种小芽, 2=浇水盛开)")]
         public List<Transform> patchFlowers = new List<Transform>();
         public List<Vector3> flowerFullScales = new List<Vector3>();
+        public List<Transform> patchSprouts = new List<Transform>();
         public int maxGrowthStage = 2;
-        public Vector3 budScaleMultiplier = new Vector3(0.40f, 0.48f, 0.40f);
-        public Vector3 bloomScaleMultiplier = new Vector3(1.0f, 1.0f, 1.0f);
+
+        [Header("Windmill Blade Settings")]
+        public Transform windmillBladePivot;
 
         public bool IsPickedUp { get; private set; }
-        public int CurrentGrowthStage { get; private set; }
-        public bool IsFullyBloomed => propMode == FarmPropMode.FlowerPatch && CurrentGrowthStage >= maxGrowthStage;
+        public int CurrentGrowthStage { get; private set; } // 0=空沃土, 1=已播种出嫩芽, 2=浇水后全部盛开
+        public bool IsSeeded => propMode == FarmPropMode.FlowerPatch && CurrentGrowthStage >= 1;
+        public bool IsFullyBloomed => propMode == FarmPropMode.FlowerPatch && CurrentGrowthStage >= 2;
 
         private Transform _initialParent;
         private Vector3 _initialLocalPos;
@@ -49,37 +53,43 @@ namespace GuduRehab.Farm
         private bool _highlighted;
         private float _cooldownUntil;
         private bool _isPouring;
-        private bool _isSpinning;
-        private Quaternion _heldBaseLocalRot = Quaternion.Euler(0f, 18f, 0f);
+        private bool _isSowing;
+        private bool _isBoostingWindmill;
+
+        private readonly Quaternion _heldCanBaseLocalRot = Quaternion.Euler(0f, 18f, 0f);
+        private readonly Quaternion _heldSeedBaseLocalRot = Quaternion.Euler(0f, -15f, 0f);
 
         private readonly List<Vector3> _flowerBaseScales = new List<Vector3>();
         private readonly List<Quaternion> _flowerBaseRots = new List<Quaternion>();
         private readonly List<float> _flowerPopTimers = new List<float>();
         private readonly List<float> _flowerStartDelays = new List<float>();
         private readonly List<int> _flowerVisualStages = new List<int>();
+        private readonly List<Vector3> _sproutBaseScales = new List<Vector3>();
 
         private AudioClip _pickupChime;
+        private AudioClip _sowChime;
         private AudioClip _waterChime;
         private AudioClip _bloomChime;
         private AudioClip _windChime;
         private static Material _sharedDropletMat;
+        private static Material _sharedSeedMat;
         private static Material _sharedSparkleMat;
 
         public virtual bool CanInteract
         {
             get
             {
-                if (propMode == FarmPropMode.WateringCan)
+                if (propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag)
                 {
                     return !IsPickedUp && Time.time >= _cooldownUntil;
                 }
                 if (propMode == FarmPropMode.FlowerPatch)
                 {
-                    return CurrentGrowthStage < maxGrowthStage && Time.time >= _cooldownUntil;
+                    return CurrentGrowthStage < 2 && Time.time >= _cooldownUntil;
                 }
                 if (propMode == FarmPropMode.Windmill)
                 {
-                    return !_isSpinning && Time.time >= _cooldownUntil;
+                    return !_isBoostingWindmill && Time.time >= _cooldownUntil;
                 }
                 return string.IsNullOrEmpty(bonusToastMessage) || Time.time >= _cooldownUntil;
             }
@@ -97,14 +107,19 @@ namespace GuduRehab.Farm
             if (propMode != FarmPropMode.Default || !string.IsNullOrEmpty(bonusToastMessage))
             {
                 _pickupChime = WavUtility.CreateChimeClip(523.25f, 783.99f, 0.20f);
+                _sowChime = WavUtility.CreateChimeClip(493.88f, 739.99f, 0.24f);
                 _waterChime = WavUtility.CreateChimeClip(440f, 720f, 0.24f);
-                _bloomChime = WavUtility.CreateChimeClip(587.33f, 1046.5f, 0.34f);
+                _bloomChime = WavUtility.CreateChimeClip(587.33f, 1046.5f, 0.36f);
                 _windChime = WavUtility.CreateChimeClip(659.25f, 987.77f, 0.28f);
             }
 
             if (propMode == FarmPropMode.FlowerPatch)
             {
                 InitFlowerPatch();
+            }
+            else if (propMode == FarmPropMode.Windmill && windmillBladePivot == null)
+            {
+                windmillBladePivot = transform.Find("WindmillBladePivot");
             }
         }
 
@@ -115,6 +130,7 @@ namespace GuduRehab.Farm
             _flowerPopTimers.Clear();
             _flowerStartDelays.Clear();
             _flowerVisualStages.Clear();
+            _sproutBaseScales.Clear();
 
             for (int i = 0; i < patchFlowers.Count; i++)
             {
@@ -127,7 +143,6 @@ namespace GuduRehab.Farm
                 if (f != null)
                 {
                     _flowerBaseRots.Add(f.localRotation);
-                    // 浇水前完全隐藏收起，确保按 E 浇水前不会提前看到盛开的花朵
                     f.localScale = Vector3.zero;
                     f.gameObject.SetActive(false);
                 }
@@ -139,6 +154,23 @@ namespace GuduRehab.Farm
                 _flowerStartDelays.Add(0f);
                 _flowerVisualStages.Add(0);
             }
+
+            for (int i = 0; i < patchSprouts.Count; i++)
+            {
+                Transform s = patchSprouts[i];
+                if (s != null)
+                {
+                    Vector3 baseS = s.localScale.sqrMagnitude > 0.0001f ? s.localScale : Vector3.one;
+                    _sproutBaseScales.Add(baseS);
+                    s.localScale = Vector3.zero;
+                    s.gameObject.SetActive(false);
+                }
+                else
+                {
+                    _sproutBaseScales.Add(Vector3.one);
+                }
+            }
+
             CurrentGrowthStage = 0;
         }
 
@@ -150,13 +182,14 @@ namespace GuduRehab.Farm
                 return;
             }
 
-            if (propMode == FarmPropMode.WateringCan && IsPickedUp)
+            if ((propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag) && IsPickedUp)
             {
                 return;
             }
 
-            if (propMode == FarmPropMode.Windmill && _isSpinning)
+            if (propMode == FarmPropMode.Windmill)
             {
+                // 分体大风车不要缩放整体，保持塔身稳固，风叶由 FarmTaskManager 持续旋转驱动
                 return;
             }
 
@@ -180,24 +213,33 @@ namespace GuduRehab.Farm
         {
             FarmTaskManager mgr = FarmTaskManager.Instance;
 
+            if (propMode == FarmPropMode.SeedBag)
+            {
+                return "按 E 拿起花种子袋（准备去花田播种）";
+            }
+
             if (propMode == FarmPropMode.WateringCan)
             {
-                return "按 E 拿起小水壶（准备去给花丛浇水）";
+                return "按 E 拿起小水壶（准备去给花田浇水）";
             }
 
             if (propMode == FarmPropMode.FlowerPatch)
             {
-                if (mgr == null || !mgr.HasWateringCan)
-                {
-                    return "先去广场旁按 E 拿起小水壶，再来给栅栏花田浇水哦";
-                }
                 if (CurrentGrowthStage <= 0)
                 {
-                    return $"按 E 提水壶给这片花田浇水（花丛冒芽 0/{maxGrowthStage}）";
+                    if (mgr != null && mgr.HasSeedBag)
+                    {
+                        return "按 E 往花田里撒下花种子";
+                    }
+                    return "先去花田入口旁按 E 拿起「花种子袋」来播种哦";
                 }
-                if (CurrentGrowthStage < maxGrowthStage)
+                if (CurrentGrowthStage == 1)
                 {
-                    return $"按 E 再浇一次水，让整片花田灿烂盛开！（{CurrentGrowthStage}/{maxGrowthStage}）";
+                    if (mgr != null && mgr.HasWateringCan)
+                    {
+                        return "按 E 提小水壶给花田浇水，看满园鲜花盛开！";
+                    }
+                    return "种子已经播好啦！去花田入口旁按 E 拿起「小水壶」来浇水吧";
                 }
                 return "这片阳光花田已经繁花盛开啦";
             }
@@ -205,8 +247,8 @@ namespace GuduRehab.Farm
             if (propMode == FarmPropMode.Windmill)
             {
                 return (mgr != null && mgr.TaskWindmillDone)
-                    ? "按 E 再次转动祈愿小风车"
-                    : "按 E 转动果园入口的祈愿小风车";
+                    ? "按 E 让大风车再次加速转动"
+                    : "按 E 让果园入口的大风车欢快加速转动";
             }
 
             return defaultPrompt;
@@ -214,6 +256,12 @@ namespace GuduRehab.Farm
 
         public virtual void Interact(PlayerController player)
         {
+            if (propMode == FarmPropMode.SeedBag)
+            {
+                PickupSeedBag(player);
+                return;
+            }
+
             if (propMode == FarmPropMode.WateringCan)
             {
                 PickupWateringCan(player);
@@ -222,13 +270,13 @@ namespace GuduRehab.Farm
 
             if (propMode == FarmPropMode.FlowerPatch)
             {
-                WaterFlowerPatch(player);
+                InteractWithFlowerPatch(player);
                 return;
             }
 
             if (propMode == FarmPropMode.Windmill)
             {
-                SpinWindmill();
+                BoostWindmill();
                 return;
             }
 
@@ -240,6 +288,68 @@ namespace GuduRehab.Farm
             FarmTaskManager.Instance?.NotifyBonusInteraction(bonusToastMessage);
         }
 
+        private void PickupSeedBag(PlayerController player)
+        {
+            if (IsPickedUp || player == null) return;
+            IsPickedUp = true;
+            SetHighlighted(false);
+
+            Transform attachParent = player.visualRoot != null ? player.visualRoot : player.transform;
+            transform.SetParent(attachParent, false);
+            transform.localPosition = new Vector3(-0.48f, 0.54f, 0.26f);
+            transform.localRotation = _heldSeedBaseLocalRot;
+            transform.localScale = _baseScale * 0.58f;
+
+            PlayLocalClip(_pickupChime, 0.8f);
+            FarmTaskManager.Instance?.NotifySeedBagPicked(this);
+        }
+
+        public void PlayHeldSowAnimation(Vector3 targetWorldPos, bool consumeAfterSow)
+        {
+            if (!IsPickedUp || _isSowing || !gameObject.activeInHierarchy) return;
+            StartCoroutine(HeldSeedBagSowRoutine(targetWorldPos, consumeAfterSow));
+        }
+
+        private IEnumerator HeldSeedBagSowRoutine(Vector3 targetWorldPos, bool consumeAfterSow)
+        {
+            _isSowing = true;
+            Quaternion startRot = _heldSeedBaseLocalRot;
+            Quaternion tiltRot = _heldSeedBaseLocalRot * Quaternion.Euler(46f, 0f, 18f);
+
+            float t = 0f;
+            while (t < 0.20f)
+            {
+                t += Time.deltaTime;
+                transform.localRotation = Quaternion.Slerp(startRot, tiltRot, Mathf.Clamp01(t / 0.20f));
+                yield return null;
+            }
+
+            Vector3 origin = transform.position + transform.forward * 0.24f + Vector3.up * 0.10f;
+            Vector3 toPatch = targetWorldPos - origin;
+            toPatch.y = 0f;
+            Vector3 dir = toPatch.sqrMagnitude > 0.01f ? toPatch.normalized : transform.forward;
+            SpawnGoldenSeeds(origin, dir, 18);
+
+            yield return new WaitForSeconds(0.28f);
+
+            t = 0f;
+            while (t < 0.22f)
+            {
+                t += Time.deltaTime;
+                transform.localRotation = Quaternion.Slerp(tiltRot, startRot, Mathf.Clamp01(t / 0.22f));
+                yield return null;
+            }
+
+            transform.localRotation = startRot;
+            _isSowing = false;
+
+            if (consumeAfterSow)
+            {
+                // 种子全部播进花田后收起空袋，小奥可以更清爽地拿水壶浇水
+                gameObject.SetActive(false);
+            }
+        }
+
         private void PickupWateringCan(PlayerController player)
         {
             if (IsPickedUp || player == null) return;
@@ -249,7 +359,7 @@ namespace GuduRehab.Farm
             Transform attachParent = player.visualRoot != null ? player.visualRoot : player.transform;
             transform.SetParent(attachParent, false);
             transform.localPosition = new Vector3(0.50f, 0.56f, 0.28f);
-            transform.localRotation = _heldBaseLocalRot;
+            transform.localRotation = _heldCanBaseLocalRot;
             transform.localScale = _baseScale * 0.64f;
 
             PlayLocalClip(_pickupChime, 0.8f);
@@ -265,8 +375,8 @@ namespace GuduRehab.Farm
         private IEnumerator HeldWateringCanPourRoutine(Vector3 targetWorldPos)
         {
             _isPouring = true;
-            Quaternion startRot = _heldBaseLocalRot;
-            Quaternion tiltRot = _heldBaseLocalRot * Quaternion.Euler(44f, 0f, -12f);
+            Quaternion startRot = _heldCanBaseLocalRot;
+            Quaternion tiltRot = _heldCanBaseLocalRot * Quaternion.Euler(44f, 0f, -12f);
 
             float t = 0f;
             while (t < 0.22f)
@@ -277,10 +387,10 @@ namespace GuduRehab.Farm
             }
 
             Vector3 spoutOrigin = transform.position + transform.forward * 0.28f + Vector3.up * 0.12f;
-            Vector3 toPatch = (targetWorldPos - spoutOrigin);
+            Vector3 toPatch = targetWorldPos - spoutOrigin;
             toPatch.y = 0f;
             Vector3 sprayDir = toPatch.sqrMagnitude > 0.01f ? toPatch.normalized : transform.forward;
-            SpawnWaterDroplets(spoutOrigin, sprayDir, 14);
+            SpawnWaterDroplets(spoutOrigin, sprayDir, 18);
 
             yield return new WaitForSeconds(0.32f);
 
@@ -296,52 +406,84 @@ namespace GuduRehab.Farm
             _isPouring = false;
         }
 
-        private void WaterFlowerPatch(PlayerController player)
+        private void InteractWithFlowerPatch(PlayerController player)
         {
-            if (CurrentGrowthStage >= maxGrowthStage || Time.time < _cooldownUntil) return;
+            if (CurrentGrowthStage >= 2 || Time.time < _cooldownUntil) return;
             FarmTaskManager mgr = FarmTaskManager.Instance;
+            if (mgr == null) return;
 
-            if (mgr == null || !mgr.HasWateringCan)
+            // 第一步：尚未播种 -> 必须先拿种子袋来播种
+            if (CurrentGrowthStage == 0)
             {
-                _cooldownUntil = Time.time + 0.8f;
-                PlayLocalClip(_pickupChime, 0.45f);
-                mgr?.NotifyBonusInteraction("手里还没有水壶呢！先走去广场旁按 E 拿起小水壶再来浇花吧～");
+                if (!mgr.HasSeedBag)
+                {
+                    _cooldownUntil = Time.time + 0.8f;
+                    PlayLocalClip(_pickupChime, 0.45f);
+                    mgr.NotifyBonusInteraction("花田里还没有播种哦！先去花田入口旁按 E 拿起花种子袋吧～");
+                    return;
+                }
+
+                _cooldownUntil = Time.time + 0.9f;
+                CurrentGrowthStage = 1;
+
+                if (mgr.HeldSeedBag != null)
+                {
+                    mgr.HeldSeedBag.PlayHeldSowAnimation(transform.position + Vector3.up * 0.3f, true);
+                }
+                SpawnGoldenSeeds(transform.position + Vector3.up * 1.15f, Vector3.zero, 24);
+                PlayLocalClip(_sowChime, 0.8f);
+
+                // 让 36 颗嫩绿小芽从松软沃土里依次冒出
+                for (int i = 0; i < _flowerStartDelays.Count; i++)
+                {
+                    _flowerStartDelays[i] = i * 0.028f;
+                }
+
+                mgr.NotifyFlowerPatchSeeded();
                 return;
             }
 
-            _cooldownUntil = Time.time + 0.85f;
-            CurrentGrowthStage = Mathf.Min(maxGrowthStage, CurrentGrowthStage + 1);
-
-            // 触发小奥手里的水壶倾斜倒水动画 + 花田上空水花雨
-            if (mgr.HeldWateringCan != null)
+            // 第二步：已播种 -> 必须拿着小水壶来浇水，浇完水花田全部盛开！
+            if (CurrentGrowthStage == 1)
             {
-                mgr.HeldWateringCan.PlayHeldPourAnimation(transform.position + Vector3.up * 0.5f);
-            }
-            SpawnWaterDroplets(transform.position + Vector3.up * 1.25f, Vector3.zero, 20);
+                if (!mgr.HasWateringCan)
+                {
+                    _cooldownUntil = Time.time + 0.8f;
+                    PlayLocalClip(_pickupChime, 0.45f);
+                    mgr.NotifyBonusInteraction("花种子已经播好啦！快去花田入口旁按 E 拿起小水壶来浇水，花就会盛开哦～");
+                    return;
+                }
 
-            // 让整片花田里的全部花朵呈波浪式依次冒芽 / 盛放
-            for (int i = 0; i < _flowerStartDelays.Count; i++)
-            {
-                _flowerStartDelays[i] = i * 0.045f;
-            }
-
-            bool bloomedNow = CurrentGrowthStage >= maxGrowthStage;
-            PlayLocalClip(bloomedNow ? _bloomChime : _waterChime, bloomedNow ? 0.85f : 0.75f);
-            if (bloomedNow)
-            {
+                _cooldownUntil = Time.time + 1.0f;
+                CurrentGrowthStage = 2;
                 SetHighlighted(false);
-            }
 
-            mgr.NotifyFlowerPatchWatered(CurrentGrowthStage, maxGrowthStage);
+                if (mgr.HeldWateringCan != null)
+                {
+                    mgr.HeldWateringCan.PlayHeldPourAnimation(transform.position + Vector3.up * 0.5f);
+                }
+                SpawnWaterDroplets(transform.position + Vector3.up * 1.35f, Vector3.zero, 26);
+                PlayLocalClip(_bloomChime, 0.85f);
+
+                // 36 朵大小不一的鲜花呈由近及远波浪式盛开满整片花田！
+                for (int i = 0; i < _flowerStartDelays.Count; i++)
+                {
+                    _flowerStartDelays[i] = i * 0.035f;
+                }
+
+                mgr.NotifyFlowerPatchBloomed();
+            }
         }
 
         private void UpdateFlowerPatchVisuals()
         {
             float dt = Time.deltaTime;
-            for (int i = 0; i < patchFlowers.Count && i < _flowerBaseScales.Count; i++)
+            int count = patchFlowers.Count;
+
+            for (int i = 0; i < count && i < _flowerBaseScales.Count; i++)
             {
                 Transform f = patchFlowers[i];
-                if (f == null) continue;
+                Transform s = i < patchSprouts.Count ? patchSprouts[i] : null;
 
                 if (_flowerVisualStages[i] < CurrentGrowthStage)
                 {
@@ -349,96 +491,90 @@ namespace GuduRehab.Farm
                     if (_flowerStartDelays[i] <= 0f)
                     {
                         _flowerVisualStages[i] = CurrentGrowthStage;
-                        _flowerPopTimers[i] = 0.52f;
-                        if (!f.gameObject.activeSelf)
+                        _flowerPopTimers[i] = 0.55f;
+
+                        if (CurrentGrowthStage == 1)
                         {
-                            f.gameObject.SetActive(true);
-                            f.localScale = Vector3.zero;
+                            // 播种阶段：只冒出嫩绿小芽，不提前露出盛开的花瓣
+                            if (s != null)
+                            {
+                                s.gameObject.SetActive(true);
+                                s.localScale = Vector3.zero;
+                            }
+                        }
+                        else if (CurrentGrowthStage >= 2)
+                        {
+                            // 浇水盛开阶段：收起小芽，盛开鲜花！
+                            if (s != null) s.gameObject.SetActive(false);
+                            if (f != null)
+                            {
+                                f.gameObject.SetActive(true);
+                                f.localScale = Vector3.zero;
+                            }
                         }
                     }
                 }
 
                 int stage = _flowerVisualStages[i];
-                if (stage <= 0)
-                {
-                    continue;
-                }
-
-                Vector3 stageMult = GetStageScaleMultiplier(stage);
-                Vector3 targetScale = Vector3.Scale(_flowerBaseScales[i], stageMult);
+                if (stage <= 0) continue;
 
                 if (_flowerPopTimers[i] > 0f)
                 {
                     _flowerPopTimers[i] = Mathf.Max(0f, _flowerPopTimers[i] - dt);
-                    float p = _flowerPopTimers[i] / 0.52f;
-                    targetScale *= (1f + Mathf.Sin(p * Mathf.PI) * 0.26f);
                 }
+                float popBounce = _flowerPopTimers[i] > 0f
+                    ? (1f + Mathf.Sin((_flowerPopTimers[i] / 0.55f) * Mathf.PI) * 0.28f)
+                    : 1f;
 
-                if (_highlighted && CanInteract)
+                if (stage == 1 && s != null && i < _sproutBaseScales.Count)
                 {
-                    float pulse = 1f + 0.07f * (0.5f + 0.5f * Mathf.Sin(Time.time * 5.5f + i * 0.35f));
-                    targetScale *= pulse;
+                    Vector3 targetSprout = _sproutBaseScales[i] * popBounce;
+                    s.localScale = Vector3.Lerp(s.localScale, targetSprout, dt * 9f);
                 }
+                else if (stage >= 2 && f != null)
+                {
+                    Vector3 targetScale = _flowerBaseScales[i] * popBounce;
+                    f.localScale = Vector3.Lerp(f.localScale, targetScale, dt * 7.8f);
 
-                f.localScale = Vector3.Lerp(f.localScale, targetScale, dt * 8.0f);
-
-                // 盛开后随微风轻盈摇曳
-                float swayAmp = stage >= maxGrowthStage ? 5.2f : 2.2f;
-                float swaySpeed = stage >= maxGrowthStage ? 2.4f : 1.7f;
-                float phase = i * 0.73f;
-                float sx = Mathf.Sin(Time.time * swaySpeed + phase) * swayAmp;
-                float sz = Mathf.Cos(Time.time * (swaySpeed * 0.85f) + phase) * (swayAmp * 0.7f);
-                f.localRotation = _flowerBaseRots[i] * Quaternion.Euler(sx, 0f, sz);
+                    // 盛开后随微风轻盈摇曳
+                    float phase = i * 0.67f;
+                    float sx = Mathf.Sin(Time.time * 2.35f + phase) * 5.0f;
+                    float sz = Mathf.Cos(Time.time * 1.95f + phase) * 3.6f;
+                    f.localRotation = _flowerBaseRots[i] * Quaternion.Euler(sx, 0f, sz);
+                }
             }
         }
 
-        private void SpinWindmill()
+        private void BoostWindmill()
         {
-            if (_isSpinning || Time.time < _cooldownUntil) return;
-            _cooldownUntil = Time.time + 1.6f;
+            if (_isBoostingWindmill || Time.time < _cooldownUntil) return;
+            _cooldownUntil = Time.time + 2.0f;
             PlayLocalClip(_windChime, 0.8f);
-            StartCoroutine(WindmillJoySpinRoutine());
-            SpawnBreezeSparkles(transform.position + Vector3.up * 1.6f, 10);
-            FarmTaskManager.Instance?.NotifyWindmillSpun();
+            StartCoroutine(WindmillBoostCooldownRoutine());
+            SpawnBreezeSparkles(transform.position + Vector3.up * 1.85f, 12);
+            FarmTaskManager.Instance?.NotifyWindmillSpun(windmillBladePivot);
         }
 
-        private IEnumerator WindmillJoySpinRoutine()
+        private IEnumerator WindmillBoostCooldownRoutine()
         {
-            _isSpinning = true;
-            Quaternion startRot = _initialLocalRot;
-            float elapsed = 0f;
-            const float duration = 1.25f;
-
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float decay = 1f - t;
-                // 欢快地旋转一圈并带轻微弹性摇摆
-                float spinY = Mathf.SmoothStep(0f, 360f, t);
-                float wobbleZ = Mathf.Sin(t * Mathf.PI * 5f) * 8f * decay;
-                float bounce = 1f + Mathf.Sin(t * Mathf.PI) * 0.10f;
-                transform.localRotation = startRot * Quaternion.Euler(0f, spinY, wobbleZ);
-                transform.localScale = _baseScale * bounce;
-                yield return null;
-            }
-
-            transform.localRotation = startRot;
-            transform.localScale = _baseScale;
-            _isSpinning = false;
+            _isBoostingWindmill = true;
+            yield return new WaitForSeconds(1.8f);
+            _isBoostingWindmill = false;
         }
 
         public void ResetProp()
         {
             StopAllCoroutines();
             _isPouring = false;
-            _isSpinning = false;
+            _isSowing = false;
+            _isBoostingWindmill = false;
             _cooldownUntil = 0f;
             SetHighlighted(false);
 
-            if (propMode == FarmPropMode.WateringCan)
+            if (propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag)
             {
                 IsPickedUp = false;
+                gameObject.SetActive(true);
                 transform.SetParent(_initialParent, false);
                 transform.localPosition = _initialLocalPos;
                 transform.localRotation = _initialLocalRot;
@@ -455,6 +591,11 @@ namespace GuduRehab.Farm
                         patchFlowers[i].localRotation = _flowerBaseRots[i];
                         patchFlowers[i].gameObject.SetActive(false);
                     }
+                    if (i < patchSprouts.Count && patchSprouts[i] != null)
+                    {
+                        patchSprouts[i].localScale = Vector3.zero;
+                        patchSprouts[i].gameObject.SetActive(false);
+                    }
                     _flowerPopTimers[i] = 0f;
                     _flowerStartDelays[i] = 0f;
                     _flowerVisualStages[i] = 0;
@@ -465,13 +606,6 @@ namespace GuduRehab.Farm
                 transform.localRotation = _initialLocalRot;
                 transform.localScale = _baseScale;
             }
-        }
-
-        private Vector3 GetStageScaleMultiplier(int stage)
-        {
-            if (stage <= 0) return Vector3.zero;
-            if (stage == 1) return budScaleMultiplier;
-            return bloomScaleMultiplier;
         }
 
         private void PlayLocalClip(AudioClip clip, float volume)
@@ -487,13 +621,19 @@ namespace GuduRehab.Farm
         private void SpawnWaterDroplets(Vector3 origin, Vector3 forwardBias, int count)
         {
             if (!gameObject.activeInHierarchy) return;
-            StartCoroutine(FxBurstRoutine(origin, forwardBias, count, GetWaterDropletMaterial(), 0.65f, 7.2f, 0.11f));
+            StartCoroutine(FxBurstRoutine(origin, forwardBias, count, GetWaterDropletMaterial(), 0.68f, 7.2f, 0.11f));
+        }
+
+        private void SpawnGoldenSeeds(Vector3 origin, Vector3 forwardBias, int count)
+        {
+            if (!gameObject.activeInHierarchy) return;
+            StartCoroutine(FxBurstRoutine(origin, forwardBias, count, GetSeedParticleMaterial(), 0.62f, 8.2f, 0.085f));
         }
 
         private void SpawnBreezeSparkles(Vector3 origin, int count)
         {
             if (!gameObject.activeInHierarchy) return;
-            StartCoroutine(FxBurstRoutine(origin, Vector3.zero, count, GetSparkleMaterial(), 0.78f, 1.8f, 0.12f));
+            StartCoroutine(FxBurstRoutine(origin, Vector3.zero, count, GetSparkleMaterial(), 0.80f, 1.6f, 0.12f));
         }
 
         private IEnumerator FxBurstRoutine(
@@ -514,13 +654,13 @@ namespace GuduRehab.Farm
                 if (r != null && mat != null) r.sharedMaterial = mat;
 
                 float angle = (Mathf.PI * 2f * i) / count + Random.Range(-0.25f, 0.25f);
-                float speed = Random.Range(0.75f, 1.75f);
-                d.transform.position = origin + new Vector3(Mathf.Cos(angle) * 0.22f, Random.Range(-0.08f, 0.16f), Mathf.Sin(angle) * 0.22f);
+                float speed = Random.Range(0.75f, 1.95f);
+                d.transform.position = origin + new Vector3(Mathf.Cos(angle) * 0.25f, Random.Range(-0.08f, 0.16f), Mathf.Sin(angle) * 0.25f);
                 d.transform.localScale = Vector3.one * Random.Range(baseRadius * 0.8f, baseRadius * 1.25f);
 
                 drops[i] = d;
-                velocities[i] = new Vector3(Mathf.Cos(angle) * speed, Random.Range(1.3f, 2.3f), Mathf.Sin(angle) * speed)
-                                + forwardBias * Random.Range(1.4f, 2.4f);
+                velocities[i] = new Vector3(Mathf.Cos(angle) * speed, Random.Range(1.3f, 2.4f), Mathf.Sin(angle) * speed)
+                                + forwardBias * Random.Range(1.4f, 2.5f);
             }
 
             float elapsed = 0f;
@@ -551,6 +691,13 @@ namespace GuduRehab.Farm
             if (_sharedDropletMat != null) return _sharedDropletMat;
             _sharedDropletMat = CreateSimpleUrpMat(new Color(0.34f, 0.78f, 0.99f, 1f), 0.8f);
             return _sharedDropletMat;
+        }
+
+        private static Material GetSeedParticleMaterial()
+        {
+            if (_sharedSeedMat != null) return _sharedSeedMat;
+            _sharedSeedMat = CreateSimpleUrpMat(new Color(0.88f, 0.68f, 0.26f, 1f), 0.35f);
+            return _sharedSeedMat;
         }
 
         private static Material GetSparkleMaterial()
