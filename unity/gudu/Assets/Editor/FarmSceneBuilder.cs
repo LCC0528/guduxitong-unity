@@ -11,6 +11,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -24,6 +26,9 @@ namespace GuduRehab.EditorTools
     {
         private const string ScenePath = "Assets/Scenes/FarmRehabScene.unity";
         private const string MaterialDir = "Assets/GeneratedMaterials";
+        private const string VolumeProfilePath = "Assets/Settings/FarmVolumeProfile.asset";
+        private const string LowPolyPrefabRoot = "Assets/LowPolyNaturePack/Prefabs";
+        private const string FarmPropModelRoot = "Assets/Art/Models/农场物品模型";
 
         [MenuItem("孤独症康复平台/一键生成农场演示场景", false, 1)]
         public static void BuildFarmScene()
@@ -54,23 +59,35 @@ namespace GuduRehab.EditorTools
             Material matAliCream = GetOrCreateMat("Mat_AliCream", new Color(0.99f, 0.94f, 0.84f), 0.18f);
             Material matDark = GetOrCreateMat("Mat_DarkEyes", new Color(0.14f, 0.12f, 0.12f), 0.4f);
 
-            // 2. 光照与环境
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.62f, 0.66f, 0.64f);
+            // 2. 光照、大气雾与 URP 全局后处理（动森治愈系暖阳三段环境光）
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.68f, 0.84f, 0.96f);
+            RenderSettings.ambientEquatorColor = new Color(0.87f, 0.86f, 0.77f);
+            RenderSettings.ambientGroundColor = new Color(0.36f, 0.45f, 0.30f);
+
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.75f, 0.90f, 0.96f);
+            RenderSettings.fogStartDistance = 30f;
+            RenderSettings.fogEndDistance = 72f;
 
             GameObject lightObj = new GameObject("Directional Light");
             Light dirLight = lightObj.AddComponent<Light>();
             dirLight.type = LightType.Directional;
-            dirLight.color = new Color(1f, 0.96f, 0.88f);
-            dirLight.intensity = 1.25f;
+            dirLight.color = new Color(1f, 0.95f, 0.84f);
+            dirLight.intensity = 1.30f;
             dirLight.shadows = LightShadows.Soft;
-            lightObj.transform.rotation = Quaternion.Euler(50f, -32f, 0f);
+            dirLight.shadowStrength = 0.72f;
+            lightObj.transform.rotation = Quaternion.Euler(46f, -34f, 0f);
 
-            // 3. 搭建农场环境
+            BuildGlobalPostProcessVolume();
+
+            // 3. 搭建农场环境（扩展草地 + 石板小径 + LowPoly 木栅栏 + 温馨木屋/红谷仓 + 丰收农具角）
             GameObject envRoot = new GameObject("FarmEnvironment");
             BuildGroundAndPaths(envRoot.transform, matGrass, matDirt);
             BuildFences(envRoot.transform, matWood, matWoodLight);
-            BuildCozyCottage(envRoot.transform, new Vector3(-9.5f, 0f, -6.5f), matWall, matRoof, matWood);
+            BuildCozyCottage(envRoot.transform, new Vector3(-10.4f, 0f, -7.2f), matWall, matRoof, matWood);
+            BuildLowPolyNatureEnvironment(envRoot.transform);
 
             // 4. 创建 4 棵果树与 8 颗可采摘红苹果
             GameObject orchardRoot = new GameObject("AppleOrchard");
@@ -99,13 +116,17 @@ namespace GuduRehab.EditorTools
             // 7. 创建收获果篮（优先使用 Assets/Art/Models/篮子 真实 3D 模型）
             FruitBasket basket = BuildFruitBasket(new Vector3(1.65f, 0f, -1.35f), matWood, matWoodLight, matApple);
 
-            // 8. 创建 45° 斜俯跟随主摄像机
+            // 8. 创建 45° 斜俯跟随主摄像机（开启 URP 后处理与抗锯齿）
             GameObject camObj = new GameObject("Main Camera");
             camObj.tag = "MainCamera";
             Camera cam = camObj.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.68f, 0.88f, 0.96f);
+            cam.backgroundColor = new Color(0.72f, 0.89f, 0.97f);
             cam.fieldOfView = 42f;
+            UniversalAdditionalCameraData camData = camObj.AddComponent<UniversalAdditionalCameraData>();
+            camData.renderPostProcessing = true;
+            camData.renderShadows = true;
+            camData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
             camObj.AddComponent<AudioListener>();
             IsometricCameraFollow camFollow = camObj.AddComponent<IsometricCameraFollow>();
             camFollow.target = player.transform;
@@ -164,12 +185,13 @@ namespace GuduRehab.EditorTools
 
             EditorUtility.DisplayDialog(
                 "场景更新成功",
-                "已完成「种子袋播种 → 水壶浇水 36 朵繁花盛开 + 分体大风车风叶转动」全面升级！\n\n" +
-                "本次升级亮点：\n" +
-                "• 花田入口旁放置 1 个花种子袋 + 1 个小水壶，均可按 E 拿在手里\n" +
-                "• 右侧栅栏花田已清空绿花丛，仅保留沃土与 36 朵大小不一待开花朵（浇水前不提前开花）\n" +
-                "• 完整园艺闭环：拿种子袋按 E 播种冒出 36 颗嫩绿小芽 → 拿水壶按 E 浇水 → 36 朵繁花波浪盛开\n" +
-                "• 全部 3 座风车换装「大风车2.0」，风叶持续迎风转动，靠近入口大风车按 E 可加速旋转\n\n" +
+                "已完成「LowPolyNaturePack + 农场 3D 物品 + URP 暖阳氛围」全面场景视觉升级！\n\n" +
+                "本次视觉与资产升级亮点：\n" +
+                "• 建筑与围栏升级：温馨小屋（House_01）、红顶谷仓（farm barn）、木栅栏（Fence_01/05）、指示牌与 4 盏暖光路灯\n" +
+                "• 果园升级：4 棵 LowPoly 绿叶阔叶果树 + 真实 3D 红苹果模型（含果篮内苹果）\n" +
+                "• 农家丰收角与植被：手推木车、南瓜/西瓜/橙子、园艺铲、石板小径、木桩蘑菇、野花草丛与外围远景森林（含 3 棵粉色花树）\n" +
+                "• URP 暖阳光照与后处理：三段环境光 + 柔和远景雾 + ACES 色调映射与轻柔 Bloom\n" +
+                "• 原有 6 项康复任务、播种浇水 36 朵繁花、3 座旋转大风车与 4 只蝴蝶交互完整保留！\n\n" +
                 "现在可以直接点击顶部 ▶ Play 按钮体验！",
                 "好的，马上体验");
         }
@@ -207,19 +229,109 @@ namespace GuduRehab.EditorTools
             return mat;
         }
 
+        private static void BuildGlobalPostProcessVolume()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Settings"))
+            {
+                AssetDatabase.CreateFolder("Assets", "Settings");
+            }
+
+            VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfilePath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, VolumeProfilePath);
+            }
+
+            Tonemapping tonemapping = GetOrAddVolumeOverride<Tonemapping>(profile);
+            tonemapping.mode.Override(TonemappingMode.ACES);
+
+            Bloom bloom = GetOrAddVolumeOverride<Bloom>(profile);
+            bloom.threshold.Override(1.08f);
+            bloom.intensity.Override(0.24f);
+            bloom.scatter.Override(0.55f);
+
+            Vignette vignette = GetOrAddVolumeOverride<Vignette>(profile);
+            vignette.intensity.Override(0.16f);
+            vignette.smoothness.Override(0.35f);
+
+            ColorAdjustments colorAdj = GetOrAddVolumeOverride<ColorAdjustments>(profile);
+            colorAdj.saturation.Override(10f);
+            colorAdj.contrast.Override(6f);
+
+            WhiteBalance whiteBalance = GetOrAddVolumeOverride<WhiteBalance>(profile);
+            whiteBalance.temperature.Override(6f);
+
+            EditorUtility.SetDirty(profile);
+
+            GameObject volObj = new GameObject("GlobalPostVolume");
+            Volume volume = volObj.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 1f;
+            volume.sharedProfile = profile;
+        }
+
+        private static T GetOrAddVolumeOverride<T>(VolumeProfile profile) where T : VolumeComponent
+        {
+            if (profile.TryGet(out T existing))
+            {
+                existing.active = true;
+                return existing;
+            }
+
+            T created = profile.Add<T>(true);
+            created.name = typeof(T).Name;
+            AssetDatabase.AddObjectToAsset(created, profile);
+            return created;
+        }
+
         private static void BuildGroundAndPaths(Transform parent, Material matGrass, Material matDirt)
         {
+            // 扩展辽阔草地，避免 45° 镜头在边缘看到悬浮方块边界
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ground.name = "FarmGround";
             ground.transform.SetParent(parent);
             ground.transform.position = new Vector3(0f, -0.5f, 0f);
-            ground.transform.localScale = new Vector3(34f, 1f, 30f);
+            ground.transform.localScale = new Vector3(78f, 1f, 70f);
             ground.GetComponent<Renderer>().sharedMaterial = matGrass;
 
-            CreateDecorativeBox("Path_Center", parent, new Vector3(0f, 0.01f, -2.5f), new Vector3(6.5f, 0.04f, 6.2f), matDirt);
+            CreateDecorativeBox("Path_Center", parent, new Vector3(0f, 0.01f, -2.5f), new Vector3(6.6f, 0.04f, 6.2f), matDirt);
             CreateDecorativeBox("Path_North", parent, new Vector3(0f, 0.01f, 3.2f), new Vector3(2.4f, 0.04f, 6.5f), matDirt);
             CreateDecorativeBox("Path_West", parent, new Vector3(-3.8f, 0.01f, 4.4f), new Vector3(5.6f, 0.04f, 2.0f), matDirt);
             CreateDecorativeBox("Path_East", parent, new Vector3(4.2f, 0.01f, 3.4f), new Vector3(6.8f, 0.04f, 2.0f), matDirt);
+            CreateDecorativeBox("Path_FlowerField", parent, new Vector3(4.4f, 0.01f, -4.6f), new Vector3(3.6f, 0.04f, 2.0f), matDirt);
+            CreateDecorativeBox("Path_Cottage", parent, new Vector3(-4.9f, 0.01f, -4.8f), new Vector3(4.2f, 0.04f, 1.8f), matDirt);
+
+            // 使用 LowPolyNaturePack 石板铺设自然庭院汀步小路（无碰撞体，不绊脚）
+            GameObject tileRoot = new GameObject("SteppingStoneTiles");
+            tileRoot.transform.SetParent(parent, false);
+            string[] tileNames = { "Tile_01", "Tile_02", "Tile_03", "Tile_04", "Tile_05", "Tile_06", "Tile_07" };
+            Vector3[] stonePositions =
+            {
+                // 中央广场环边
+                new Vector3(-2.3f, 0.02f, -4.7f), new Vector3(-0.9f, 0.02f, -5.0f), new Vector3(0.8f, 0.02f, -5.1f),
+                new Vector3(2.3f, 0.02f, -4.6f), new Vector3(-2.6f, 0.02f, -2.2f), new Vector3(2.7f, 0.02f, -2.4f),
+                // 通向花田小径
+                new Vector3(3.6f, 0.02f, -4.5f), new Vector3(4.7f, 0.02f, -4.7f), new Vector3(5.6f, 0.02f, -4.6f),
+                // 通向小屋小径
+                new Vector3(-3.8f, 0.02f, -4.6f), new Vector3(-5.1f, 0.02f, -5.0f), new Vector3(-6.4f, 0.02f, -5.5f),
+                // 通向果园北径
+                new Vector3(-0.2f, 0.02f, 0.9f), new Vector3(0.2f, 0.02f, 2.2f), new Vector3(-0.1f, 0.02f, 3.6f),
+                new Vector3(0.2f, 0.02f, 4.9f),
+                // 东西分支小径
+                new Vector3(-2.1f, 0.02f, 4.3f), new Vector3(-3.8f, 0.02f, 4.5f), new Vector3(-5.3f, 0.02f, 4.4f),
+                new Vector3(2.1f, 0.02f, 3.3f), new Vector3(3.9f, 0.02f, 3.5f), new Vector3(5.6f, 0.02f, 3.3f)
+            };
+
+            for (int i = 0; i < stonePositions.Length; i++)
+            {
+                string tileName = tileNames[i % tileNames.Length];
+                float targetSpan = (i % 3 == 0) ? 0.95f : 0.72f;
+                float yaw = (i * 47f) % 360f;
+                InstantiateLowPolyPrefab(
+                    $"Props/{tileName}", tileRoot.transform, stonePositions[i],
+                    targetSpan, yaw, false, true, true);
+            }
         }
 
         private static void BuildFences(Transform parent, Material matWood, Material matWoodLight)
@@ -230,6 +342,44 @@ namespace GuduRehab.EditorTools
             const float xBound = 14.5f;
             const float zBound = 12.5f;
 
+            GameObject fencePrefab = LoadLowPolyPrefab("Props/Fence_01");
+            if (fencePrefab != null)
+            {
+                // 使用 LowPolyNaturePack 精致木栅栏无缝围合农场四周
+                const int xSegs = 9;
+                float xStep = (xBound * 2f) / xSegs;
+                for (int i = 0; i < xSegs; i++)
+                {
+                    float x = -xBound + xStep * (i + 0.5f);
+                    InstantiateLowPolyFenceSegment("Props/Fence_01", fenceRoot.transform, new Vector3(x, 0f, zBound), xStep + 0.14f, 1.15f, 0f, true);
+                    InstantiateLowPolyFenceSegment("Props/Fence_01", fenceRoot.transform, new Vector3(x, 0f, -zBound), xStep + 0.14f, 1.15f, 180f, true);
+                }
+
+                const int zSegs = 8;
+                float zStep = (zBound * 2f) / zSegs;
+                for (int i = 0; i < zSegs; i++)
+                {
+                    float z = -zBound + zStep * (i + 0.5f);
+                    InstantiateLowPolyFenceSegment("Props/Fence_01", fenceRoot.transform, new Vector3(-xBound, 0f, z), zStep + 0.14f, 1.15f, 90f, true);
+                    InstantiateLowPolyFenceSegment("Props/Fence_01", fenceRoot.transform, new Vector3(xBound, 0f, z), zStep + 0.14f, 1.15f, -90f, true);
+                }
+
+                // 四角立柱收口
+                Vector3[] corners =
+                {
+                    new Vector3(-xBound, 0f, zBound),
+                    new Vector3(xBound, 0f, zBound),
+                    new Vector3(-xBound, 0f, -zBound),
+                    new Vector3(xBound, 0f, -zBound)
+                };
+                for (int i = 0; i < corners.Length; i++)
+                {
+                    InstantiateLowPolyPrefab("Props/Fence_02", fenceRoot.transform, corners[i], 1.28f, i * 90f, false, true, false);
+                }
+                return;
+            }
+
+            // 回退方案：基础几何木栅栏
             for (float x = -xBound; x <= xBound; x += 2.9f)
             {
                 CreateFencePost(fenceRoot.transform, new Vector3(x, 0f, zBound), matWood);
@@ -263,14 +413,50 @@ namespace GuduRehab.EditorTools
 
         private static void BuildCozyCottage(Transform parent, Vector3 pos, Material matWall, Material matRoof, Material matWood)
         {
-            GameObject house = new GameObject("CozyFarmhouse");
-            house.transform.SetParent(parent);
-            house.transform.position = pos;
-            house.transform.rotation = Quaternion.Euler(0f, 22f, 0f);
+            // 1. 西南角温馨田园木屋（优先使用 LowPolyNaturePack/Props/House_01）
+            GameObject cottage = InstantiateLowPolyPrefab("Props/House_01", parent, pos, 5.0f, 42f, true, true, false);
+            if (cottage != null)
+            {
+                cottage.name = "CozyFarmhouse";
+            }
+            else
+            {
+                GameObject house = new GameObject("CozyFarmhouse");
+                house.transform.SetParent(parent);
+                house.transform.position = pos;
+                house.transform.rotation = Quaternion.Euler(0f, 22f, 0f);
 
-            CreatePart(PrimitiveType.Cube, "Body", house.transform, new Vector3(0f, 1.5f, 0f), new Vector3(4.2f, 3f, 3.4f), matWall, true);
-            CreatePart(PrimitiveType.Cube, "Roof", house.transform, new Vector3(0f, 3.55f, 0f), new Vector3(4.8f, 1.1f, 4.0f), matRoof, false);
-            CreatePart(PrimitiveType.Cube, "Door", house.transform, new Vector3(0f, 0.9f, 1.72f), new Vector3(1.0f, 1.8f, 0.15f), matWood, false);
+                CreatePart(PrimitiveType.Cube, "Body", house.transform, new Vector3(0f, 1.5f, 0f), new Vector3(4.2f, 3f, 3.4f), matWall, true);
+                CreatePart(PrimitiveType.Cube, "Roof", house.transform, new Vector3(0f, 3.55f, 0f), new Vector3(4.8f, 1.1f, 4.0f), matRoof, false);
+                CreatePart(PrimitiveType.Cube, "Door", house.transform, new Vector3(0f, 0.9f, 1.72f), new Vector3(1.0f, 1.8f, 0.15f), matWood, false);
+            }
+
+            // 2. 西北角精致红顶谷仓（来自 农场物品模型/16. farm barn.fbx，已自动清除内置 Camera/Light）
+            GameObject barn = InstantiateFarmPropModel("16. farm barn.fbx", parent, new Vector3(-11.2f, 0f, 8.6f), 4.6f, 138f, true, true);
+            if (barn != null) barn.name = "CozyFarmBarn";
+
+            // 3. 西侧农家丰收角：木制小推车 + 南瓜/西瓜/橙子 + 花田旁园艺铲
+            GameObject harvestRoot = new GameObject("FarmHarvestCorner");
+            harvestRoot.transform.SetParent(parent, false);
+
+            GameObject cart = InstantiateFarmPropModel("14. cart.fbx", harvestRoot.transform, new Vector3(-8.2f, 0f, -1.6f), 1.15f, 34f, true, true);
+            if (cart != null) cart.name = "FarmCart";
+
+            GameObject pumpkin1 = InstantiateFarmPropModel("2. Pumpkin.fbx", harvestRoot.transform, new Vector3(-7.3f, 0f, -2.5f), 0.56f, 18f, false, true);
+            if (pumpkin1 != null) pumpkin1.name = "Decor_Pumpkin_Large";
+
+            GameObject pumpkin2 = InstantiateFarmPropModel("2. Pumpkin.fbx", harvestRoot.transform, new Vector3(-6.7f, 0f, -2.1f), 0.42f, -40f, false, true);
+            if (pumpkin2 != null) pumpkin2.name = "Decor_Pumpkin_Small";
+
+            GameObject watermelon = InstantiateFarmPropModel("9. watermelom.fbx", harvestRoot.transform, new Vector3(-8.8f, 0f, -2.8f), 0.46f, 25f, false, true);
+            if (watermelon != null) watermelon.name = "Decor_Watermelon";
+
+            GameObject orange = InstantiateFarmPropModel("8. Orange.fbx", harvestRoot.transform, new Vector3(-7.9f, 0f, -3.1f), 0.32f, 10f, false, true);
+            if (orange != null) orange.name = "Decor_Orange";
+
+            // 右侧花田外侧摆一把园艺小铲子，强化园艺区视觉引导
+            GameObject shovel = InstantiateFarmPropModel("13. shovel.fbx", harvestRoot.transform, new Vector3(6.2f, 0f, -2.0f), 1.18f, -28f, false, true);
+            if (shovel != null) shovel.name = "Decor_GardenShovel";
         }
 
         private static void BuildAppleTree(
@@ -281,15 +467,35 @@ namespace GuduRehab.EditorTools
             tree.transform.SetParent(parent);
             tree.transform.position = pos;
 
-            CreatePart(PrimitiveType.Cylinder, "Trunk", tree.transform, new Vector3(0f, 1.25f, 0f), new Vector3(0.7f, 1.25f, 0.7f), matWood, true);
-            CreatePart(PrimitiveType.Sphere, "CanopyMain", tree.transform, new Vector3(0f, 3.1f, 0f), new Vector3(3.3f, 2.7f, 3.3f), matLeaves, false);
-            CreatePart(PrimitiveType.Sphere, "CanopyTop", tree.transform, new Vector3(0.3f, 4.1f, -0.2f), new Vector3(2.2f, 1.8f, 2.2f), matLeavesLight, false);
-            CreatePart(PrimitiveType.Sphere, "CanopySide", tree.transform, new Vector3(-1.0f, 2.7f, 0.5f), new Vector3(1.9f, 1.6f, 1.9f), matLeavesLight, false);
+            // 优先选用 LowPolyNaturePack 翠绿圆润阔叶树（Tree_12/10/11/06），避免枯树/针叶树
+            string[] orchardTrees = { "Nature/Tree_12", "Nature/Tree_10", "Nature/Tree_11", "Nature/Tree_06" };
+            float[] treeHeights = { 5.2f, 5.5f, 5.1f, 5.3f };
+            float treeYaw = index * 73f + 15f;
+            GameObject treeVisual = InstantiateLowPolyPrefab(
+                orchardTrees[index % orchardTrees.Length], tree.transform, pos,
+                treeHeights[index % treeHeights.Length], treeYaw, false, true, false);
+
+            if (treeVisual != null)
+            {
+                treeVisual.name = "TreeModel";
+                // 仅在树干添加细圆柱碰撞体，方便小奥走到树冠下轻松采摘苹果
+                CapsuleCollider trunkCol = tree.AddComponent<CapsuleCollider>();
+                trunkCol.center = new Vector3(0f, 1.25f, 0f);
+                trunkCol.radius = 0.52f;
+                trunkCol.height = 2.5f;
+            }
+            else
+            {
+                CreatePart(PrimitiveType.Cylinder, "Trunk", tree.transform, new Vector3(0f, 1.25f, 0f), new Vector3(0.7f, 1.25f, 0.7f), matWood, true);
+                CreatePart(PrimitiveType.Sphere, "CanopyMain", tree.transform, new Vector3(0f, 3.1f, 0f), new Vector3(3.3f, 2.7f, 3.3f), matLeaves, false);
+                CreatePart(PrimitiveType.Sphere, "CanopyTop", tree.transform, new Vector3(0.3f, 4.1f, -0.2f), new Vector3(2.2f, 1.8f, 2.2f), matLeavesLight, false);
+                CreatePart(PrimitiveType.Sphere, "CanopySide", tree.transform, new Vector3(-1.0f, 2.7f, 0.5f), new Vector3(1.9f, 1.6f, 1.9f), matLeavesLight, false);
+            }
 
             Vector3[] appleOffsets =
             {
-                new Vector3(-1.15f, 1.55f, -0.95f),
-                new Vector3(1.1f, 1.48f, -0.85f)
+                new Vector3(-1.22f, 1.62f, -1.05f),
+                new Vector3(1.18f, 1.54f, -0.95f)
             };
 
             for (int a = 0; a < appleOffsets.Length; a++)
@@ -298,9 +504,16 @@ namespace GuduRehab.EditorTools
                 appleObj.transform.SetParent(tree.transform);
                 appleObj.transform.localPosition = appleOffsets[a];
 
-                CreatePart(PrimitiveType.Sphere, "FruitBody", appleObj.transform, Vector3.zero, new Vector3(0.55f, 0.52f, 0.55f), matApple, false);
-                CreatePart(PrimitiveType.Cylinder, "Stem", appleObj.transform, new Vector3(0f, 0.30f, 0f), new Vector3(0.06f, 0.14f, 0.06f), matWood, false);
-                CreatePart(PrimitiveType.Sphere, "Leaf", appleObj.transform, new Vector3(0.14f, 0.32f, 0f), new Vector3(0.22f, 0.08f, 0.12f), matLeavesLight, false);
+                // 优先使用真实 3D 苹果模型（农场物品模型/6. aple.fbx），否则回退基础球体
+                GameObject appleModel = InstantiateFarmPropModel(
+                    "6. aple.fbx", appleObj.transform, appleObj.transform.position,
+                    0.56f, (index * 45f + a * 110f), false, false);
+                if (appleModel == null)
+                {
+                    CreatePart(PrimitiveType.Sphere, "FruitBody", appleObj.transform, Vector3.zero, new Vector3(0.55f, 0.52f, 0.55f), matApple, false);
+                    CreatePart(PrimitiveType.Cylinder, "Stem", appleObj.transform, new Vector3(0f, 0.30f, 0f), new Vector3(0.06f, 0.14f, 0.06f), matWood, false);
+                    CreatePart(PrimitiveType.Sphere, "Leaf", appleObj.transform, new Vector3(0.14f, 0.32f, 0f), new Vector3(0.22f, 0.08f, 0.12f), matLeavesLight, false);
+                }
 
                 AppleItem appleItem = appleObj.AddComponent<AppleItem>();
                 appleItem.appleLabel = "成熟红苹果";
@@ -417,8 +630,18 @@ namespace GuduRehab.EditorTools
 
             for (int i = 0; i < slotOffsets.Length; i++)
             {
-                GameObject visApple = CreatePart(PrimitiveType.Sphere, $"BasketApple_{i + 1}", basketObj.transform,
-                    slotOffsets[i], new Vector3(0.38f, 0.36f, 0.38f), matApple, false);
+                GameObject visApple = InstantiateFarmPropModel(
+                    "6. aple.fbx", basketObj.transform, pos + slotOffsets[i],
+                    0.38f, i * 115f, false, false);
+                if (visApple != null)
+                {
+                    visApple.name = $"BasketApple_{i + 1}";
+                }
+                else
+                {
+                    visApple = CreatePart(PrimitiveType.Sphere, $"BasketApple_{i + 1}", basketObj.transform,
+                        slotOffsets[i], new Vector3(0.38f, 0.36f, 0.38f), matApple, false);
+                }
                 visApple.SetActive(false);
                 basket.visualApplesInBasket.Add(visApple);
             }
@@ -504,14 +727,10 @@ namespace GuduRehab.EditorTools
                 true, true, null, false, false, true, out Transform blade3);
             if (blade3 != null) windmillBlades.Add(blade3);
 
-            // 5. 陶瓷罐（小屋门口与广场角落，直立摆放）
+            // 6. 陶瓷罐（小屋门口与花田外侧装饰，直立摆放）
             InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-6.4f, 0f, -5.2f), 0.78f, 15f, true, true);
             InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-5.5f, 0f, -5.9f), 0.58f, 60f, false, true);
             InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(3.2f, 0f, -6.9f), 0.70f, -25f, true, true);
-
-            // 6. 远景装饰麻布袋/草坪点缀（避开右侧花田与入口）
-            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(-9.2f, 0f, 1.2f), 0.62f, 25f, true, true);
-            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(2.4f, 0f, 8.6f), 0.58f, 110f, true, true);
 
             // 7. 围栏外缘绿意花丛点缀（仅在农场外圈围栏旁，花田内部不放）
             Vector3[] bushPositions =
@@ -573,37 +792,72 @@ namespace GuduRehab.EditorTools
             CreatePart(PrimitiveType.Cube, "FlowerSoilBed", patchRoot.transform,
                 new Vector3(0f, 0.02f, 0f), new Vector3(halfW * 2f - 0.22f, 0.06f, halfD * 2f - 0.22f), matSoil, false);
 
-            // 2. 低矮木栅栏围栏（高 0.64m，不遮挡 45° 斜俯视线）
+            // 2. 低矮木栅栏围栏（优先使用 LowPolyNaturePack Fence_05 + Fence_02 门柱，高 0.66m 不遮挡 45° 视线）
             GameObject fenceGroup = new GameObject("FlowerFieldFence");
             fenceGroup.transform.SetParent(patchRoot.transform, false);
 
-            for (int i = 0; i <= 4; i++)
+            if (LoadLowPolyPrefab("Props/Fence_05") != null)
             {
-                float x = Mathf.Lerp(-halfW, halfW, i / 4f);
-                CreatePart(PrimitiveType.Cube, $"Post_N_{i}", fenceGroup.transform, new Vector3(x, 0.32f, halfD), new Vector3(0.16f, 0.64f, 0.16f), matWood, false);
-                CreatePart(PrimitiveType.Cube, $"Post_S_{i}", fenceGroup.transform, new Vector3(x, 0.32f, -halfD), new Vector3(0.16f, 0.64f, 0.16f), matWood, false);
-            }
-            CreatePart(PrimitiveType.Cube, "Rail_N_Top", fenceGroup.transform, new Vector3(0f, 0.50f, halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, true);
-            CreatePart(PrimitiveType.Cube, "Rail_N_Mid", fenceGroup.transform, new Vector3(0f, 0.26f, halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, false);
-            CreatePart(PrimitiveType.Cube, "Rail_S_Top", fenceGroup.transform, new Vector3(0f, 0.50f, -halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, true);
-            CreatePart(PrimitiveType.Cube, "Rail_S_Mid", fenceGroup.transform, new Vector3(0f, 0.26f, -halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, false);
+                float wingLen = halfD - gateHalf;
+                float wingCenterZ = gateHalf + wingLen * 0.5f;
 
-            for (int i = 1; i <= 2; i++)
+                // 北侧 & 南侧（各 2 段拼接，总宽 5.6m）
+                for (int i = 0; i < 2; i++)
+                {
+                    float x = (i == 0) ? -halfW * 0.5f : halfW * 0.5f;
+                    InstantiateLowPolyFenceSegment("Props/Fence_05", fenceGroup.transform, center + new Vector3(x, 0f, halfD), halfW + 0.08f, 0.66f, 0f, true);
+                    InstantiateLowPolyFenceSegment("Props/Fence_05", fenceGroup.transform, center + new Vector3(x, 0f, -halfD), halfW + 0.08f, 0.66f, 180f, true);
+                }
+
+                // 东侧（2 段拼接，总深 4.8m）
+                for (int i = 0; i < 2; i++)
+                {
+                    float z = (i == 0) ? -halfD * 0.5f : halfD * 0.5f;
+                    InstantiateLowPolyFenceSegment("Props/Fence_05", fenceGroup.transform, center + new Vector3(halfW, 0f, z), halfD + 0.08f, 0.66f, -90f, true);
+                }
+
+                // 西侧两翼（中间留 2.0m 敞开入口）
+                InstantiateLowPolyFenceSegment("Props/Fence_05", fenceGroup.transform, center + new Vector3(-halfW, 0f, wingCenterZ), wingLen + 0.08f, 0.66f, 90f, true);
+                InstantiateLowPolyFenceSegment("Props/Fence_05", fenceGroup.transform, center + new Vector3(-halfW, 0f, -wingCenterZ), wingLen + 0.08f, 0.66f, 90f, true);
+
+                // 西侧入口双门柱与四角立柱
+                InstantiateLowPolyPrefab("Props/Fence_02", fenceGroup.transform, center + new Vector3(-halfW, 0f, gateHalf), 0.84f, 0f, true, true, false);
+                InstantiateLowPolyPrefab("Props/Fence_02", fenceGroup.transform, center + new Vector3(-halfW, 0f, -gateHalf), 0.84f, 0f, true, true, false);
+                InstantiateLowPolyPrefab("Props/Fence_02", fenceGroup.transform, center + new Vector3(halfW, 0f, halfD), 0.76f, 0f, false, true, false);
+                InstantiateLowPolyPrefab("Props/Fence_02", fenceGroup.transform, center + new Vector3(halfW, 0f, -halfD), 0.76f, 0f, false, true, false);
+                InstantiateLowPolyPrefab("Props/Fence_02", fenceGroup.transform, center + new Vector3(-halfW, 0f, halfD), 0.76f, 0f, false, true, false);
+                InstantiateLowPolyPrefab("Props/Fence_02", fenceGroup.transform, center + new Vector3(-halfW, 0f, -halfD), 0.76f, 0f, false, true, false);
+            }
+            else
             {
-                float z = Mathf.Lerp(-halfD, halfD, i / 3f);
-                CreatePart(PrimitiveType.Cube, $"Post_E_{i}", fenceGroup.transform, new Vector3(halfW, 0.32f, z), new Vector3(0.16f, 0.64f, 0.16f), matWood, false);
-            }
-            CreatePart(PrimitiveType.Cube, "Rail_E_Top", fenceGroup.transform, new Vector3(halfW, 0.50f, 0f), new Vector3(0.09f, 0.09f, halfD * 2f), matWoodLight, true);
-            CreatePart(PrimitiveType.Cube, "Rail_E_Mid", fenceGroup.transform, new Vector3(halfW, 0.26f, 0f), new Vector3(0.09f, 0.09f, halfD * 2f), matWoodLight, false);
+                for (int i = 0; i <= 4; i++)
+                {
+                    float x = Mathf.Lerp(-halfW, halfW, i / 4f);
+                    CreatePart(PrimitiveType.Cube, $"Post_N_{i}", fenceGroup.transform, new Vector3(x, 0.32f, halfD), new Vector3(0.16f, 0.64f, 0.16f), matWood, false);
+                    CreatePart(PrimitiveType.Cube, $"Post_S_{i}", fenceGroup.transform, new Vector3(x, 0.32f, -halfD), new Vector3(0.16f, 0.64f, 0.16f), matWood, false);
+                }
+                CreatePart(PrimitiveType.Cube, "Rail_N_Top", fenceGroup.transform, new Vector3(0f, 0.50f, halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, true);
+                CreatePart(PrimitiveType.Cube, "Rail_N_Mid", fenceGroup.transform, new Vector3(0f, 0.26f, halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, false);
+                CreatePart(PrimitiveType.Cube, "Rail_S_Top", fenceGroup.transform, new Vector3(0f, 0.50f, -halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, true);
+                CreatePart(PrimitiveType.Cube, "Rail_S_Mid", fenceGroup.transform, new Vector3(0f, 0.26f, -halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, false);
 
-            float wingLen = halfD - gateHalf;
-            float wingCenterZ = gateHalf + wingLen * 0.5f;
-            CreatePart(PrimitiveType.Cube, "GatePost_N", fenceGroup.transform, new Vector3(-halfW, 0.38f, gateHalf), new Vector3(0.20f, 0.76f, 0.20f), matWood, true);
-            CreatePart(PrimitiveType.Cube, "GatePost_S", fenceGroup.transform, new Vector3(-halfW, 0.38f, -gateHalf), new Vector3(0.20f, 0.76f, 0.20f), matWood, true);
-            CreatePart(PrimitiveType.Cube, "Rail_WN_Top", fenceGroup.transform, new Vector3(-halfW, 0.50f, wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, true);
-            CreatePart(PrimitiveType.Cube, "Rail_WN_Mid", fenceGroup.transform, new Vector3(-halfW, 0.26f, wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, false);
-            CreatePart(PrimitiveType.Cube, "Rail_WS_Top", fenceGroup.transform, new Vector3(-halfW, 0.50f, -wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, true);
-            CreatePart(PrimitiveType.Cube, "Rail_WS_Mid", fenceGroup.transform, new Vector3(-halfW, 0.26f, -wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, false);
+                for (int i = 1; i <= 2; i++)
+                {
+                    float z = Mathf.Lerp(-halfD, halfD, i / 3f);
+                    CreatePart(PrimitiveType.Cube, $"Post_E_{i}", fenceGroup.transform, new Vector3(halfW, 0.32f, z), new Vector3(0.16f, 0.64f, 0.16f), matWood, false);
+                }
+                CreatePart(PrimitiveType.Cube, "Rail_E_Top", fenceGroup.transform, new Vector3(halfW, 0.50f, 0f), new Vector3(0.09f, 0.09f, halfD * 2f), matWoodLight, true);
+                CreatePart(PrimitiveType.Cube, "Rail_E_Mid", fenceGroup.transform, new Vector3(halfW, 0.26f, 0f), new Vector3(0.09f, 0.09f, halfD * 2f), matWoodLight, false);
+
+                float wingLen = halfD - gateHalf;
+                float wingCenterZ = gateHalf + wingLen * 0.5f;
+                CreatePart(PrimitiveType.Cube, "GatePost_N", fenceGroup.transform, new Vector3(-halfW, 0.38f, gateHalf), new Vector3(0.20f, 0.76f, 0.20f), matWood, true);
+                CreatePart(PrimitiveType.Cube, "GatePost_S", fenceGroup.transform, new Vector3(-halfW, 0.38f, -gateHalf), new Vector3(0.20f, 0.76f, 0.20f), matWood, true);
+                CreatePart(PrimitiveType.Cube, "Rail_WN_Top", fenceGroup.transform, new Vector3(-halfW, 0.50f, wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, true);
+                CreatePart(PrimitiveType.Cube, "Rail_WN_Mid", fenceGroup.transform, new Vector3(-halfW, 0.26f, wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, false);
+                CreatePart(PrimitiveType.Cube, "Rail_WS_Top", fenceGroup.transform, new Vector3(-halfW, 0.50f, -wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, true);
+                CreatePart(PrimitiveType.Cube, "Rail_WS_Mid", fenceGroup.transform, new Vector3(-halfW, 0.26f, -wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, false);
+            }
 
             // 3. 生成 36 朵茂密、大小不一（0.48m ~ 1.18m）的花朵与对应的 36 颗播种嫩绿小芽
             // 按列（从西侧入口向东）有序排列，播种与浇水绽放时形成漂亮的由近及远波浪动画！
@@ -672,6 +926,443 @@ namespace GuduRehab.EditorTools
             patchInteract.customRange = 4.8f;
 
             return patchRoot;
+        }
+
+        /// <summary>
+        /// 使用 LowPolyNaturePack 布置村落路牌、暖光路灯、真实木桩与蘑菇、灌木草丛、
+        /// 围栏外围远景森林（含 3 棵粉色花树）及零星野花与山石（严格避开花田内部与南侧镜头视线）。
+        /// </summary>
+        private static void BuildLowPolyNatureEnvironment(Transform envParent)
+        {
+            if (!AssetDatabase.IsValidFolder(LowPolyPrefabRoot)) return;
+
+            GameObject lpRoot = new GameObject("LowPolyNatureEnvironment");
+            lpRoot.transform.SetParent(envParent, false);
+
+            // 1. 十字路口木质指示牌（引导果园与花田方向）
+            GameObject pointer = InstantiateLowPolyPrefab(
+                "Props/Pointer_01", lpRoot.transform, new Vector3(2.9f, 0f, 0.35f),
+                2.20f, -24f, true, true, false);
+            if (pointer != null) pointer.name = "VillageSignpost";
+
+            // 2. 四盏温馨木质路灯（带轻柔暖黄色点光源，点亮广场、小屋前、花田口与果园口）
+            Vector3[] lanternPositions =
+            {
+                new Vector3(-3.8f, 0f, -3.9f),
+                new Vector3(-6.3f, 0f, -5.1f),
+                new Vector3(5.3f, 0f, -2.2f),
+                new Vector3(2.5f, 0f, 3.8f)
+            };
+            float[] lanternYaws = { 35f, 15f, -125f, -60f };
+            for (int i = 0; i < lanternPositions.Length; i++)
+            {
+                GameObject lantern = InstantiateLowPolyPrefab(
+                    "Props/Lantern_01", lpRoot.transform, lanternPositions[i],
+                    2.65f, lanternYaws[i], true, true, false);
+                if (lantern != null)
+                {
+                    lantern.name = $"FarmLantern_{i + 1}";
+                    GameObject glowObj = new GameObject("WarmGlow");
+                    glowObj.transform.SetParent(lantern.transform, false);
+                    glowObj.transform.localPosition = new Vector3(0.45f, 2.25f, 0f);
+                    Light pt = glowObj.AddComponent<Light>();
+                    pt.type = LightType.Point;
+                    pt.color = new Color(1f, 0.85f, 0.56f);
+                    pt.intensity = 1.45f;
+                    pt.range = 5.5f;
+                    pt.shadows = LightShadows.None;
+                }
+            }
+
+            // 3. 真实木质树桩 + 可爱红顶/奶油小蘑菇（替代旧的草坪麻布袋）
+            Vector3[] stumpPositions =
+            {
+                new Vector3(-9.4f, 0f, 1.6f),
+                new Vector3(2.4f, 0f, 9.2f),
+                new Vector3(-5.5f, 0f, 9.4f),
+                new Vector3(11.8f, 0f, -0.5f)
+            };
+            string[] stumpPrefabs = { "Nature/Stump_01", "Nature/Stump_02", "Nature/Stump_03", "Nature/Stump_04" };
+            string[] mushroomPrefabs = { "Nature/Mushroom_06", "Nature/Mushroom_01", "Nature/Mushroom_02", "Nature/Mushroom_03" };
+            for (int i = 0; i < stumpPositions.Length; i++)
+            {
+                InstantiateLowPolyPrefab(stumpPrefabs[i % stumpPrefabs.Length], lpRoot.transform, stumpPositions[i], 0.65f, i * 67f, true, true, false);
+                // 每个树桩旁点缀 2 簇小蘑菇
+                InstantiateLowPolyPrefab(mushroomPrefabs[i % mushroomPrefabs.Length], lpRoot.transform,
+                    stumpPositions[i] + new Vector3(0.65f, 0f, -0.35f), 0.36f, i * 40f, false, true, false);
+                InstantiateLowPolyPrefab(mushroomPrefabs[(i + 1) % mushroomPrefabs.Length], lpRoot.transform,
+                    stumpPositions[i] + new Vector3(-0.55f, 0f, 0.45f), 0.28f, i * 85f, false, true, false);
+            }
+
+            // 苹果树脚下点缀红蘑菇
+            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-6.2f, 0f, 4.1f), 0.34f, 20f, false, true, false);
+            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-0.2f, 0f, 6.6f), 0.32f, 110f, false, true, false);
+            InstantiateLowPolyPrefab("Nature/Mushroom_01", lpRoot.transform, new Vector3(6.1f, 0f, 5.5f), 0.30f, 55f, false, true, false);
+
+            // 4. 翠绿灌木丛（点缀小屋、谷仓、广场外缘与围栏角落，避开花田内部）
+            GameObject bushRoot = new GameObject("MeadowBushes");
+            bushRoot.transform.SetParent(lpRoot.transform, false);
+            string[] bushPrefabs = { "Nature/Bush_01", "Nature/Bush_02", "Nature/Bush_03", "Nature/Bush_04" };
+            Vector3[] bushCoords =
+            {
+                new Vector3(-12.6f, 0f, -4.6f), new Vector3(-8.2f, 0f, -9.8f),
+                new Vector3(-13.1f, 0f, 5.5f),  new Vector3(-8.5f, 0f, 10.9f),
+                new Vector3(0.6f, 0f, 11.2f),   new Vector3(7.6f, 0f, 10.8f),
+                new Vector3(12.8f, 0f, 8.6f),   new Vector3(13.1f, 0f, 2.6f),
+                new Vector3(13.0f, 0f, -9.6f),  new Vector3(-2.6f, 0f, -10.8f),
+                new Vector3(3.4f, 0f, -10.9f),  new Vector3(-12.8f, 0f, -10.4f)
+            };
+            for (int i = 0; i < bushCoords.Length; i++)
+            {
+                float h = 0.85f + (i % 3) * 0.22f;
+                InstantiateLowPolyPrefab(bushPrefabs[i % bushPrefabs.Length], bushRoot.transform, bushCoords[i], h, i * 51f, false, true, false);
+            }
+
+            // 5. 低矮青草簇（打破纯色地面单调感，全部去碰撞体，严格避开花田沃土与主路中心）
+            GameObject grassRoot = new GameObject("MeadowGrassTufts");
+            grassRoot.transform.SetParent(lpRoot.transform, false);
+            string[] grassPrefabs = { "Nature/Grass_01", "Nature/Grass_02", "Nature/Grass_03", "Nature/Grass_04", "Nature/Grass_05", "Nature/Grass_06" };
+            Vector3[] grassCoords =
+            {
+                new Vector3(-5.8f, 0f, -1.1f), new Vector3(-3.9f, 0f, -0.5f), new Vector3(-6.8f, 0f, 1.8f),
+                new Vector3(-10.5f, 0f, 3.6f), new Vector3(-8.6f, 0f, 6.8f),  new Vector3(-4.6f, 0f, 7.6f),
+                new Vector3(-2.6f, 0f, 9.6f),  new Vector3(1.2f, 0f, 9.5f),   new Vector3(4.2f, 0f, 9.1f),
+                new Vector3(7.8f, 0f, 8.8f),   new Vector3(12.2f, 0f, 4.8f),  new Vector3(11.6f, 0f, 1.2f),
+                new Vector3(5.6f, 0f, 1.4f),   new Vector3(2.8f, 0f, -0.6f),  new Vector3(1.9f, 0f, -6.6f),
+                new Vector3(-1.8f, 0f, -7.8f), new Vector3(-4.6f, 0f, -8.8f), new Vector3(-7.4f, 0f, -9.2f),
+                new Vector3(5.2f, 0f, -9.5f),  new Vector3(8.8f, 0f, -9.6f),  new Vector3(12.1f, 0f, -8.4f),
+                new Vector3(12.6f, 0f, -4.5f), new Vector3(-12.2f, 0f, -2.4f),new Vector3(-12.4f, 0f, 2.2f),
+                new Vector3(-3.2f, 0f, 5.8f),  new Vector3(2.4f, 0f, 6.2f),   new Vector3(9.6f, 0f, 3.8f),
+                new Vector3(-1.2f, 0f, -9.8f), new Vector3(1.6f, 0f, -10.4f), new Vector3(6.8f, 0f, -10.8f),
+                new Vector3(10.4f, 0f, -10.6f),new Vector3(-9.8f, 0f, -11.0f),new Vector3(-6.2f, 0f, 11.2f),
+                new Vector3(4.6f, 0f, 11.1f),  new Vector3(10.8f, 0f, 10.6f), new Vector3(-13.2f, 0f, 0.2f)
+            };
+            for (int i = 0; i < grassCoords.Length; i++)
+            {
+                float h = 0.34f + (i % 3) * 0.11f;
+                InstantiateLowPolyPrefab(grassPrefabs[i % grassPrefabs.Length], grassRoot.transform, grassCoords[i], h, i * 37f, false, true, false);
+            }
+
+            // 6. 围栏周边与小屋旁野花点缀（严格在互动花田外部，绝不干扰花田播种/浇水视觉）
+            GameObject wildFlowerRoot = new GameObject("PerimeterWildflowers");
+            wildFlowerRoot.transform.SetParent(lpRoot.transform, false);
+            string[] wildFlowerPrefabs =
+            {
+                "Nature/Flower_01", "Nature/Flower_02", "Nature/Flower_04", "Nature/Flower_06",
+                "Nature/Flower_08", "Nature/Flower_09", "Nature/Flower_10"
+            };
+            Vector3[] wildFlowerCoords =
+            {
+                new Vector3(-7.4f, 0f, -6.2f), new Vector3(-6.1f, 0f, -7.8f), new Vector3(-11.8f, 0f, -4.2f),
+                new Vector3(-4.2f, 0f, -3.1f), new Vector3(-5.8f, 0f, -2.7f), new Vector3(3.3f, 0f, 0.9f),
+                new Vector3(-9.2f, 0f, 7.2f),  new Vector3(-7.6f, 0f, 10.4f), new Vector3(-2.8f, 0f, 10.8f),
+                new Vector3(3.6f, 0f, 10.6f),  new Vector3(9.4f, 0f, 9.8f),   new Vector3(12.4f, 0f, 7.2f),
+                new Vector3(12.8f, 0f, -1.4f), new Vector3(12.9f, 0f, -8.8f), new Vector3(7.4f, 0f, -10.2f),
+                new Vector3(1.2f, 0f, -9.6f),  new Vector3(-3.2f, 0f, -9.8f), new Vector3(-11.6f, 0f, 4.4f)
+            };
+            for (int i = 0; i < wildFlowerCoords.Length; i++)
+            {
+                float h = 0.40f + (i % 3) * 0.12f;
+                InstantiateLowPolyPrefab(wildFlowerPrefabs[i % wildFlowerPrefabs.Length], wildFlowerRoot.transform, wildFlowerCoords[i], h, i * 63f, false, true, false);
+            }
+
+            // 7. 山石与圆石点缀（农场角落与外圈）
+            GameObject rockRoot = new GameObject("ScenicRocks");
+            rockRoot.transform.SetParent(lpRoot.transform, false);
+            string[] rockPrefabs = { "Nature/Rock_01", "Nature/Rock_02", "Nature/Rock_03", "Nature/Rock_04", "Nature/Rock_05" };
+            Vector3[] rockCoords =
+            {
+                new Vector3(-13.2f, 0f, 10.6f), new Vector3(-12.6f, 0f, 11.4f),
+                new Vector3(12.8f, 0f, 10.8f),  new Vector3(13.5f, 0f, 9.8f),
+                new Vector3(13.4f, 0f, -10.9f), new Vector3(-13.4f, 0f, -11.2f),
+                new Vector3(-16.5f, 0f, 6.2f),  new Vector3(16.8f, 0f, 4.4f),
+                new Vector3(0.8f, 0f, 14.6f),   new Vector3(-7.4f, 0f, 14.8f)
+            };
+            for (int i = 0; i < rockCoords.Length; i++)
+            {
+                float h = 0.65f + (i % 3) * 0.35f;
+                InstantiateLowPolyPrefab(rockPrefabs[i % rockPrefabs.Length], rockRoot.transform, rockCoords[i], h, i * 79f, false, true, false);
+            }
+            InstantiateLowPolyPrefab("Nature/BigRock_01", rockRoot.transform, new Vector3(-17.8f, 0f, 12.6f), 3.2f, 25f, false, true, false);
+            InstantiateLowPolyPrefab("Nature/BigRock_02", rockRoot.transform, new Vector3(18.2f, 0f, 11.8f), 3.0f, -45f, false, true, false);
+            InstantiateLowPolyPrefab("Nature/BigRock_03", rockRoot.transform, new Vector3(17.6f, 0f, -5.8f), 2.2f, 60f, false, true, false);
+
+            // 8. 农场围栏外围远景森林（北、西、东三面环抱，严禁在南侧放高树以免遮挡 45° 俯视镜头）
+            GameObject forestRoot = new GameObject("OuterWoodlandBackdrop");
+            forestRoot.transform.SetParent(lpRoot.transform, false);
+
+            // 仅挑选翠绿、深绿、橄榄绿的健康树木，彻底排除枯树
+            string[] greenTrees =
+            {
+                "Nature/Tree_01", "Nature/Tree_02", "Nature/Tree_06", "Nature/Tree_07",
+                "Nature/Tree_10", "Nature/Tree_11", "Nature/Tree_18", "Nature/Tree_19",
+                "Nature/Tree_20", "Nature/Tree_22", "Nature/Tree_23"
+            };
+            Vector3[] backdropTreeCoords =
+            {
+                // 北侧山林天际线（z = 15 ~ 21）
+                new Vector3(-16.5f, 0f, 15.2f), new Vector3(-12.2f, 0f, 16.4f), new Vector3(-7.8f, 0f, 15.8f),
+                new Vector3(-3.2f, 0f, 16.8f),  new Vector3(1.8f, 0f, 15.6f),   new Vector3(6.4f, 0f, 16.5f),
+                new Vector3(11.2f, 0f, 15.4f),  new Vector3(16.0f, 0f, 15.8f),
+                new Vector3(-14.5f, 0f, 20.2f), new Vector3(-5.4f, 0f, 20.8f),  new Vector3(4.2f, 0f, 20.5f),
+                new Vector3(13.8f, 0f, 20.0f),
+                // 西侧林带（x = -17 ~ -21）
+                new Vector3(-17.4f, 0f, 10.4f), new Vector3(-18.2f, 0f, 5.2f),  new Vector3(-17.6f, 0f, -0.4f),
+                new Vector3(-18.4f, 0f, -5.8f), new Vector3(-17.5f, 0f, -10.8f),
+                new Vector3(-21.2f, 0f, 7.8f),  new Vector3(-21.5f, 0f, -2.8f),
+                // 东侧林带（x = 17 ~ 21）
+                new Vector3(17.4f, 0f, 10.2f),  new Vector3(18.0f, 0f, 4.8f),   new Vector3(17.6f, 0f, -0.8f),
+                new Vector3(18.2f, 0f, -6.2f),  new Vector3(17.4f, 0f, -11.0f),
+                new Vector3(21.4f, 0f, 7.2f),   new Vector3(21.2f, 0f, -3.5f)
+            };
+            for (int i = 0; i < backdropTreeCoords.Length; i++)
+            {
+                float h = 5.6f + (i % 4) * 1.15f;
+                InstantiateLowPolyPrefab(greenTrees[i % greenTrees.Length], forestRoot.transform, backdropTreeCoords[i], h, i * 47f, false, true, false);
+            }
+
+            // 3 棵浪漫粉色花树（点缀小屋后方、谷仓旁与右侧花田东侧围栏外，营造童话治愈感）
+            InstantiateLowPolyPrefab("Nature/Tree_04", forestRoot.transform, new Vector3(-16.2f, 0f, -8.2f), 6.2f, 30f, false, true, false);
+            InstantiateLowPolyPrefab("Nature/Tree_05", forestRoot.transform, new Vector3(-15.8f, 0f, 12.6f), 5.4f, 125f, false, true, false);
+            InstantiateLowPolyPrefab("Nature/Tree_04", forestRoot.transform, new Vector3(16.6f, 0f, -3.6f), 6.0f, -55f, false, true, false);
+        }
+
+        private static GameObject LoadLowPolyPrefab(string relativePathNoExt)
+        {
+            string fullPath = $"{LowPolyPrefabRoot}/{relativePathNoExt}.prefab";
+            return AssetDatabase.LoadAssetAtPath<GameObject>(fullPath);
+        }
+
+        /// <summary>
+        /// 实例化 LowPolyNaturePack 预制体：自动剥离自带 MeshCollider（防卡脚），
+        /// 按目标高度或水平跨度均匀缩放并精准落地，按需生成简洁 BoxCollider。
+        /// </summary>
+        private static GameObject InstantiateLowPolyPrefab(
+            string relativePathNoExt, Transform parent, Vector3 pos, float targetSize,
+            float yawDegrees, bool addBoxCollider, bool alignToGround, bool scaleByHorizontalSpan)
+        {
+            GameObject prefab = LoadLowPolyPrefab(relativePathNoExt);
+            if (prefab == null) return null;
+
+            string shortName = System.IO.Path.GetFileName(relativePathNoExt);
+            GameObject wrapper = new GameObject($"LP_{shortName}");
+            wrapper.transform.SetParent(parent, false);
+            wrapper.transform.position = pos;
+            wrapper.transform.rotation = Quaternion.identity;
+
+            GameObject inst = PrefabUtility.InstantiatePrefab(prefab, wrapper.transform) as GameObject;
+            if (inst == null)
+            {
+                Object.DestroyImmediate(wrapper);
+                return null;
+            }
+
+            // 解包并移除低模自带的 MeshCollider，避免草丛/石板/树冠绊脚
+            if (PrefabUtility.IsAnyPrefabInstanceRoot(inst))
+            {
+                PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            }
+            Collider[] existingCols = inst.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < existingCols.Length; i++)
+            {
+                Object.DestroyImmediate(existingCols[i]);
+            }
+
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = prefab.transform.localRotation;
+            inst.transform.localScale = prefab.transform.localScale;
+
+            Renderer[] renderers = inst.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length > 0)
+            {
+                Bounds bounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+
+                float refDim = scaleByHorizontalSpan
+                    ? Mathf.Max(bounds.size.x, bounds.size.z, 0.001f)
+                    : Mathf.Max(bounds.size.y, 0.001f);
+                float scaleFactor = targetSize / refDim;
+                inst.transform.localScale = prefab.transform.localScale * scaleFactor;
+
+                Bounds scaledBounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) scaledBounds.Encapsulate(renderers[i].bounds);
+
+                Vector3 delta = new Vector3(
+                    pos.x - scaledBounds.center.x,
+                    alignToGround ? (pos.y - scaledBounds.min.y) : (pos.y - scaledBounds.center.y),
+                    pos.z - scaledBounds.center.z);
+                inst.transform.position += delta;
+
+                if (addBoxCollider)
+                {
+                    BoxCollider box = wrapper.AddComponent<BoxCollider>();
+                    box.size = new Vector3(
+                        Mathf.Max(0.45f, scaledBounds.size.x * 0.82f),
+                        Mathf.Max(0.5f, scaledBounds.size.y),
+                        Mathf.Max(0.45f, scaledBounds.size.z * 0.82f));
+                    box.center = new Vector3(0f, box.size.y * 0.5f, 0f);
+                }
+            }
+
+            wrapper.transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            return wrapper;
+        }
+
+        /// <summary>
+        /// 实例化 LowPolyNaturePack 木栅栏段：分别精准匹配 X 长度与 Y 高度，保证围栏无缝衔接。
+        /// </summary>
+        private static GameObject InstantiateLowPolyFenceSegment(
+            string relativePathNoExt, Transform parent, Vector3 pos, float targetLengthX,
+            float targetHeightY, float yawDegrees, bool addBoxCollider)
+        {
+            GameObject prefab = LoadLowPolyPrefab(relativePathNoExt);
+            if (prefab == null) return null;
+
+            GameObject wrapper = new GameObject($"FenceSeg_{System.IO.Path.GetFileName(relativePathNoExt)}");
+            wrapper.transform.SetParent(parent, false);
+            wrapper.transform.position = pos;
+            wrapper.transform.rotation = Quaternion.identity;
+
+            GameObject inst = PrefabUtility.InstantiatePrefab(prefab, wrapper.transform) as GameObject;
+            if (inst == null)
+            {
+                Object.DestroyImmediate(wrapper);
+                return null;
+            }
+
+            if (PrefabUtility.IsAnyPrefabInstanceRoot(inst))
+            {
+                PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            }
+            Collider[] cols = inst.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < cols.Length; i++) Object.DestroyImmediate(cols[i]);
+
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = prefab.transform.localRotation;
+            inst.transform.localScale = prefab.transform.localScale;
+
+            Renderer[] renderers = inst.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length > 0)
+            {
+                Bounds bounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+
+                float sx = targetLengthX / Mathf.Max(bounds.size.x, 0.001f);
+                float sy = targetHeightY / Mathf.Max(bounds.size.y, 0.001f);
+                float sz = sy;
+                Vector3 baseScl = prefab.transform.localScale;
+                inst.transform.localScale = new Vector3(baseScl.x * sx, baseScl.y * sy, baseScl.z * sz);
+
+                Bounds scaled = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) scaled.Encapsulate(renderers[i].bounds);
+
+                inst.transform.position += new Vector3(
+                    pos.x - scaled.center.x,
+                    pos.y - scaled.min.y,
+                    pos.z - scaled.center.z);
+
+                if (addBoxCollider)
+                {
+                    BoxCollider box = wrapper.AddComponent<BoxCollider>();
+                    box.size = new Vector3(targetLengthX, targetHeightY, Mathf.Max(0.24f, scaled.size.z));
+                    box.center = new Vector3(0f, targetHeightY * 0.5f, 0f);
+                }
+            }
+
+            wrapper.transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            return wrapper;
+        }
+
+        /// <summary>
+        /// 实例化 Assets/Art/Models/农场物品模型 中的 Blender FBX 道具：
+        /// 自动保留内置多槽彩色 URP 材质，彻底清除 Blender 导出的多余 Camera / Light 子物体，
+        /// 按目标高度精准缩放并贴地对齐。
+        /// </summary>
+        private static GameObject InstantiateFarmPropModel(
+            string fbxFileName, Transform parent, Vector3 pos, float targetHeight,
+            float yawDegrees, bool addBoxCollider, bool alignToGround)
+        {
+            string assetPath = $"{FarmPropModelRoot}/{fbxFileName}";
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+            if (prefab == null) return null;
+
+            string safeName = System.IO.Path.GetFileNameWithoutExtension(fbxFileName).Replace(" ", "_");
+            GameObject wrapper = new GameObject($"FarmProp_{safeName}");
+            wrapper.transform.SetParent(parent, false);
+            wrapper.transform.position = pos;
+            wrapper.transform.rotation = Quaternion.identity;
+
+            GameObject inst = PrefabUtility.InstantiatePrefab(prefab, wrapper.transform) as GameObject;
+            if (inst == null)
+            {
+                Object.DestroyImmediate(wrapper);
+                return null;
+            }
+
+            if (PrefabUtility.IsAnyPrefabInstanceRoot(inst))
+            {
+                PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            }
+
+            // 彻底移除 Blender FBX 内置的多余 Camera 与 Light 节点，防止干扰主摄像机和光照
+            Camera[] strayCams = inst.GetComponentsInChildren<Camera>(true);
+            for (int i = 0; i < strayCams.Length; i++)
+            {
+                if (strayCams[i] != null && strayCams[i].gameObject != inst)
+                    Object.DestroyImmediate(strayCams[i].gameObject);
+                else if (strayCams[i] != null)
+                    Object.DestroyImmediate(strayCams[i]);
+            }
+            Light[] strayLights = inst.GetComponentsInChildren<Light>(true);
+            for (int i = 0; i < strayLights.Length; i++)
+            {
+                if (strayLights[i] != null && strayLights[i].gameObject != inst)
+                    Object.DestroyImmediate(strayLights[i].gameObject);
+                else if (strayLights[i] != null)
+                    Object.DestroyImmediate(strayLights[i]);
+            }
+            AudioListener[] strayListeners = inst.GetComponentsInChildren<AudioListener>(true);
+            for (int i = 0; i < strayListeners.Length; i++)
+            {
+                if (strayListeners[i] != null) Object.DestroyImmediate(strayListeners[i]);
+            }
+
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = prefab.transform.localRotation;
+            inst.transform.localScale = prefab.transform.localScale;
+
+            Renderer[] renderers = inst.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length > 0)
+            {
+                Bounds bounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+
+                float refHeight = Mathf.Max(bounds.size.y, 0.001f);
+                float scaleFactor = targetHeight / refHeight;
+                inst.transform.localScale = prefab.transform.localScale * scaleFactor;
+
+                Bounds scaledBounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) scaledBounds.Encapsulate(renderers[i].bounds);
+
+                Vector3 delta = new Vector3(
+                    pos.x - scaledBounds.center.x,
+                    alignToGround ? (pos.y - scaledBounds.min.y) : (pos.y - scaledBounds.center.y),
+                    pos.z - scaledBounds.center.z);
+                inst.transform.position += delta;
+
+                if (addBoxCollider)
+                {
+                    BoxCollider box = wrapper.AddComponent<BoxCollider>();
+                    box.size = new Vector3(
+                        Mathf.Max(0.45f, scaledBounds.size.x * 0.80f),
+                        Mathf.Max(0.45f, scaledBounds.size.y),
+                        Mathf.Max(0.45f, scaledBounds.size.z * 0.80f));
+                    box.center = new Vector3(0f, box.size.y * 0.5f, 0f);
+                }
+            }
+
+            wrapper.transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            return wrapper;
         }
 
         private static GameObject InstantiateArtModel(
