@@ -839,9 +839,27 @@ namespace GuduRehab.Companion
 
         public void SetStatusBubble(string message)
         {
-            if (worldBubbleText != null)
+            if (worldBubbleText == null) return;
+            string clean = string.IsNullOrEmpty(message) ? "" : message.Replace("\n", " ").Trim();
+            worldBubbleText.text = clean;
+            worldBubbleText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            worldBubbleText.verticalOverflow = VerticalWrapMode.Truncate;
+            worldBubbleText.resizeTextForBestFit = true;
+            worldBubbleText.resizeTextMinSize = 14;
+            worldBubbleText.resizeTextMaxSize = 21;
+
+            RectTransform txtRt = worldBubbleText.rectTransform;
+            txtRt.offsetMin = new Vector2(22f, 6f);
+            txtRt.offsetMax = new Vector2(-22f, -6f);
+
+            if (worldBubbleRoot != null)
             {
-                worldBubbleText.text = message;
+                RectTransform rootRt = worldBubbleRoot.GetComponent<RectTransform>();
+                if (rootRt != null)
+                {
+                    float estWidth = Mathf.Clamp(clean.Length * 21f + 72f, 260f, 430f);
+                    rootRt.sizeDelta = new Vector2(estWidth, 54f);
+                }
             }
         }
 

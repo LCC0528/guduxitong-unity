@@ -161,6 +161,11 @@
 
 ## 6. 最近变更日志（Changelog）
 
+- **2026-12-19（第 17 轮：修复阿狸头顶气泡溢出 + 优化分类台拿取优先级 + 整体放大果蔬分类台）**：
+  - **阿狸头顶气泡自适应不溢出**（`AliCompanion.cs` / `VoiceChatController.cs`）：在 `SetStatusBubble` 中开启 `BestFit` + 内边距 + 按文案长度动态调整胶囊宽度（`260~430px`），并将科普/彩蛋头顶简讯收紧至 12 字以内，彻底杜绝文字跑出橙色胶囊。
+  - **果蔬拾取优先级优化**（`PlayerController.cs` / `FarmInteractable.cs`）：新增 `GetInteractionPriority()` 优先级机制——空手靠近分类台时果蔬优先级 `+20`（彻底不被前方篮子抢焦点），抱起果蔬后篮子优先级 `+20` 且桌上其余果蔬暂不抢焦点；同步将手持果蔬放大至 `1.02×` 并前置更清晰可见。
+  - **放大东侧果蔬分类台**（`FarmSceneBuilder.cs`）：将暖木地垫扩大至 `4.65m × 3.25m`、展示桌加宽至 `3.65m`、4 枚果蔬放大至 `0.56~0.62m`（拾取半径 `3.25m`）、双色标篮放大至 `0.88m` 且间距拉宽至 `2.96m` 留出直通木台的宽敞过道，同时将篮子悬浮牌缩小前置不遮挡后方果蔬。
+
 - **2026-12-19（第 16 轮：完成阶段 A5 全部 Unity 代码落地——东侧草地果蔬颜色分类台 + 景物 Q 弹科普彩蛋 + 蝴蝶好奇环绕）**：
   - **东侧草地果蔬颜色分类台（第 7 项任务 `SortProduce`）**：按用户选定位置在东侧开阔草地 `(11.0, 0, 1.55)` 通过 `FarmSceneBuilder.BuildProduceSortingStation` 一键构建暖木地垫、矮木展示台、绘本顶牌、4 枚红/黄交错摆放的复用 3D 果蔬（`6. aple`、`7. Banana`、`5. paprika`、`8. Orange`）及 2 组色标果蔬篮（`红色果蔬篮` / `黄橙果蔬篮`，含色标圆垫、篮内锚点与 `WorldBillboard` 色标牌）；并加入 `IsInsideReservedFarmZone` 防野草穿模。
   - **执行功能交互与温和纠错闭环**：扩展 `FarmInteractable.cs`、`FarmTaskManager.cs`、`FarmHUDController.cs`（升级 7 行任务卡）、`VoiceChatController.cs`（接入 `[GUIDE:sorting_station]` 与非阻塞 `PresentAliAmbientLine`）及 `RehabDataManager.cs`（新增 `mistake_count` 与 `self_correction_count` 字段），放对触发弧线 Q 弹落篮与暖金星尘，放错无刺耳报错、由阿狸轻声给出颜色线索引导自我纠正。

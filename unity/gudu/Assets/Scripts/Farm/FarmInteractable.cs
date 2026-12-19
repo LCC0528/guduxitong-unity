@@ -143,6 +143,8 @@ namespace GuduRehab.Farm
                 }
                 if (propMode == FarmPropMode.SortableProduce)
                 {
+                    FarmTaskManager mgr = FarmTaskManager.Instance;
+                    if (mgr != null && mgr.HasSortingProduce) return false;
                     return !IsPickedUp && !IsSorted && Time.time >= _cooldownUntil;
                 }
                 if (propMode == FarmPropMode.SortingBasket)
@@ -157,6 +159,23 @@ namespace GuduRehab.Farm
                 }
                 return string.IsNullOrEmpty(bonusToastMessage) || Time.time >= _cooldownUntil;
             }
+        }
+
+        /// <summary>
+        /// 动态交互优先级：空手靠近分类台时优先锁定果蔬，抱着果蔬时优先锁定色标篮，彻底避免篮子抢夺水果焦点。
+        /// </summary>
+        public virtual int GetInteractionPriority()
+        {
+            FarmTaskManager mgr = FarmTaskManager.Instance;
+            if (propMode == FarmPropMode.SortableProduce)
+            {
+                return (mgr != null && mgr.HasSortingProduce) ? -10 : 20;
+            }
+            if (propMode == FarmPropMode.SortingBasket)
+            {
+                return (mgr != null && mgr.HasSortingProduce) ? 20 : -5;
+            }
+            return 0;
         }
 
         public float CustomRange => customRange;
@@ -1045,9 +1064,9 @@ namespace GuduRehab.Farm
 
             Transform attachParent = player.visualRoot != null ? player.visualRoot : player.transform;
             transform.SetParent(attachParent, false);
-            transform.localPosition = new Vector3(0f, 0.70f, 0.56f);
+            transform.localPosition = new Vector3(0f, 0.78f, 0.68f);
             transform.localRotation = _heldProduceBaseLocalRot;
-            transform.localScale = _baseScale * 0.76f;
+            transform.localScale = _baseScale * 1.02f;
 
             PlayLocalClip(_pickupChime, 0.82f);
             mgr?.NotifySortingProducePicked(this);
@@ -1129,7 +1148,7 @@ namespace GuduRehab.Farm
             _isQBouncing = true;
             Vector3 startPos = transform.localPosition;
             Vector3 startScale = transform.localScale;
-            Vector3 endScale = _baseScale * 0.74f;
+            Vector3 endScale = _baseScale * 0.84f;
             float duration = 0.34f;
             float elapsed = 0f;
 

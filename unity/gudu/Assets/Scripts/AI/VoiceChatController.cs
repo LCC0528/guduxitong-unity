@@ -265,7 +265,7 @@ namespace GuduRehab.AI
                 aliCompanion.PlayHappyHop();
                 if (!aliCompanion.IsGuiding && !IsRecording && !IsBusy)
                 {
-                    string shortBubble = clean.Length > 18 ? clean.Substring(0, 18) + "…" : clean;
+                    string shortBubble = clean.Length > 13 ? clean.Substring(0, 12) + "…" : clean;
                     aliCompanion.SetStatusBubble(shortBubble);
                     if (_ambientBubbleResetRoutine != null) StopCoroutine(_ambientBubbleResetRoutine);
                     _ambientBubbleResetRoutine = StartCoroutine(RestoreAliBubbleAfterDelay(4.6f));
