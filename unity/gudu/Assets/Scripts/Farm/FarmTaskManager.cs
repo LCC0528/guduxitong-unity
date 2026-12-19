@@ -85,30 +85,6 @@ namespace GuduRehab.Farm
         private float _lastButterflyGreetingAt = -99f;
 
         private readonly HashSet<FarmInteractable> _mistakenProduces = new HashSet<FarmInteractable>();
-        private int _mushroomFactIndex;
-        private int _ceramicFactIndex;
-        private int _signpostFactIndex;
-
-        private static readonly string[] MushroomScienceFacts =
-        {
-            "小红伞蘑菇是雨后森林里的小精灵，它帮泥土分解落叶，不过野生蘑菇我们只欣赏不采摘哦！",
-            "蘑菇其实不是植物，它是奇妙的真菌宝宝，不需要阳光也能在湿润阴凉的小角落长大呢！",
-            "看它圆滚滚的红伞盖，像不像给小蚂蚁撑起的一把小雨伞呀？"
-        };
-
-        private static readonly string[] CeramicJarScienceFacts =
-        {
-            "轻轻敲一敲，听！陶瓷罐是用泥土经过高温烧制变硬的，所以能唱出清脆的咚咚歌呢！",
-            "以前的农场里，人们最喜欢用大陶罐装清凉的井水和干果，既透气又保鲜哦！",
-            "陶罐胖嘟嘟的肚子装满阳光，敲一下就好像在跟我们点头打招呼呢！"
-        };
-
-        private static readonly string[] SignpostScienceFacts =
-        {
-            "小路牌是农场里的方向小帮手！北边是红苹果树林，东边有阳光花田和果蔬分类台，西边是温馨小屋哦！",
-            "在外面玩耍时学会看看指示牌，就能像小小探险家一样自己找到想去的地方啦！",
-            "风吹过十字路口的小路牌，它一直稳稳地站在这里，陪着你和阿狸一起认路呢！"
-        };
 
         private float _lastInteractionTime;
         private FarmInteractable _activeHintInteractable;
@@ -751,9 +727,6 @@ namespace GuduRehab.Farm
                             {
                                 _lastButterflyGreetingAt = Time.time;
                                 PlaySfx(_pickClip);
-                                string playerName = RehabDataManager.Instance != null ? RehabDataManager.Instance.ActiveNickname : "小奥";
-                                string line = $"快看呀{playerName}，小蝴蝶好喜欢你，特意飞过来绕着你打招呼呢！";
-                                _voiceChatController?.PresentAliAmbientLine(line, false, "butterfly_curio");
                             }
                         }
                     }
@@ -1146,25 +1119,6 @@ namespace GuduRehab.Farm
             CurioExploredCount++;
             _lastInteractionTime = Time.time;
             _idleHintAnnounced = false;
-
-            string fact;
-            switch (kind)
-            {
-                case ScenicCurioKind.RedMushroom:
-                    fact = MushroomScienceFacts[_mushroomFactIndex % MushroomScienceFacts.Length];
-                    _mushroomFactIndex++;
-                    break;
-                case ScenicCurioKind.CeramicJar:
-                    fact = CeramicJarScienceFacts[_ceramicFactIndex % CeramicJarScienceFacts.Length];
-                    _ceramicFactIndex++;
-                    break;
-                default:
-                    fact = SignpostScienceFacts[_signpostFactIndex % SignpostScienceFacts.Length];
-                    _signpostFactIndex++;
-                    break;
-            }
-
-            _voiceChatController?.PresentAliAmbientLine(fact, true, "scenic_curio");
         }
 
         public void RestartAllTasks()
