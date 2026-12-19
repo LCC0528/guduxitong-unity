@@ -412,10 +412,56 @@ namespace GuduRehab.AI
 
         private IEnumerator CallBaiduSttCoroutine(byte[] wavBytes, Action<string, string> callback)
         {
+            int primaryPid = _secrets.baidu_cloud.dev_pid > 0 ? _secrets.baidu_cloud.dev_pid : 1537;
+            string primaryUrl = primaryPid == 80001
+                ? "https://vop.baidu.com/pro_api"
+                : "https://vop.baidu.com/server_api";
+
+            string text = null;
+            int errNo = 0;
+            string errMsg = null;
+
+            yield return SendBaiduSttRequestCoroutine(primaryUrl, primaryPid, wavBytes, (t, code, msg) =>
+            {
+                text = t;
+                errNo = code;
+                errMsg = msg;
+            });
+
+            // 若标准版返回 3302（无权限），自动尝试极速版（pro_api / 80001）兜底
+            if (errNo == 3302 && primaryPid != 80001)
+            {
+                yield return SendBaiduSttRequestCoroutine("https://vop.baidu.com/pro_api", 80001, wavBytes, (t, code, msg) =>
+                {
+                    if (code == 0 || code != 3302)
+                    {
+                        text = t;
+                        errNo = code;
+                        errMsg = msg;
+                    }
+                });
+            }
+
+            if (errNo == 0 && string.IsNullOrEmpty(errMsg))
+            {
+                callback?.Invoke(text, null);
+            }
+            else if (errNo == 3302)
+            {
+                callback?.Invoke(null, "错误码 3302（当前 Key 对应的百度应用未授权短语音识别，请在百度「应用列表」勾选语音识别或新建应用替换密钥后点「重载密钥」）");
+            }
+            else
+            {
+                callback?.Invoke(null, errMsg);
+            }
+        }
+
+        private IEnumerator SendBaiduSttRequestCoroutine(string url, int devPid, byte[] wavBytes, Action<string, int, string> callback)
+        {
             BaiduSttRequest payload = new BaiduSttRequest
             {
                 token = _baiduToken,
-                dev_pid = _secrets.baidu_cloud.dev_pid > 0 ? _secrets.baidu_cloud.dev_pid : 1537,
+                dev_pid = devPid,
                 speech = Convert.ToBase64String(wavBytes),
                 len = wavBytes.Length
             };
@@ -423,7 +469,7 @@ namespace GuduRehab.AI
             string json = JsonUtility.ToJson(payload);
             byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
 
-            using (UnityWebRequest req = new UnityWebRequest("https://vop.baidu.com/server_api", "POST"))
+            using (UnityWebRequest req = new UnityWebRequest(url, "POST"))
             {
                 req.uploadHandler = new UploadHandlerRaw(bodyRaw);
                 req.downloadHandler = new DownloadHandlerBuffer();
@@ -434,25 +480,25 @@ namespace GuduRehab.AI
 
                 if (req.result != UnityWebRequest.Result.Success)
                 {
-                    callback?.Invoke(null, req.error);
+                    callback?.Invoke(null, -1, req.error);
                     yield break;
                 }
 
                 BaiduSttResponse resp = JsonUtility.FromJson<BaiduSttResponse>(req.downloadHandler.text);
                 if (resp == null)
                 {
-                    callback?.Invoke(null, "STT 返回数据无法解析");
+                    callback?.Invoke(null, -1, "STT 返回数据无法解析");
                     yield break;
                 }
 
                 if (resp.err_no != 0)
                 {
-                    callback?.Invoke(null, $"错误码 {resp.err_no}: {resp.err_msg}");
+                    callback?.Invoke(null, resp.err_no, $"错误码 {resp.err_no}: {resp.err_msg}");
                     yield break;
                 }
 
                 string text = (resp.result != null && resp.result.Length > 0) ? resp.result[0] : "";
-                callback?.Invoke(text, null);
+                callback?.Invoke(text, 0, null);
             }
         }
 
@@ -470,7 +516,7 @@ namespace GuduRehab.AI
                 "说话要求：\n" +
                 "1. 语气非常温柔、耐心、鼓励式，绝不催促或责备；\n" +
                 "2. 回复简短清晰（1~2句话，不超过55个汉字），不要用Markdown符号或表情符号（方便语音合成朗读）；\n" +
-                "3. 如果小奥问现在要干什么、果子在哪或表示迷茫，请严格根据下方【实时农场状态】给出具体、一步一步的方向和按键提示（WASD移动、E采摘/放篮子、按住V说话）。\n\n" +
+                "3. 如果小奥问现在要干什么、水壶/花丛/果子/风车在哪或表示迷茫，请严格根据下方【实时农场状态】给出具体、一步一步的方向和按键提示（WASD移动、E拿水壶/浇花/采摘/放篮子/转风车、按住V说话）。\n\n" +
                 "【实时农场状态】\n" + liveContext;
 
             List<DeepSeekMessage> msgs = new List<DeepSeekMessage>

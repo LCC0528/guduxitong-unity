@@ -116,7 +116,7 @@ namespace GuduRehab.Player
         {
             FarmInteractable[] all = FindObjectsByType<FarmInteractable>();
             FarmInteractable best = null;
-            float bestDist = interactRange;
+            float bestDist = float.MaxValue;
 
             for (int i = 0; i < all.Length; i++)
             {
@@ -127,7 +127,8 @@ namespace GuduRehab.Player
                     new Vector3(transform.position.x, 0f, transform.position.z),
                     new Vector3(item.transform.position.x, 0f, item.transform.position.z));
 
-                if (dist <= item.CustomRange && dist < bestDist)
+                float allowedRange = item.CustomRange > 0f ? item.CustomRange : interactRange;
+                if (dist <= allowedRange && dist < bestDist)
                 {
                     bestDist = dist;
                     best = item;

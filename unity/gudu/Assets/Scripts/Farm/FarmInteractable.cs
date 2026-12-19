@@ -10,61 +10,76 @@ namespace GuduRehab.Farm
     {
         Default = 0,
         WateringCan = 1,
-        GrowableFlower = 2
+        FlowerPatch = 2,
+        Windmill = 3
     }
 
     /// <summary>
-    /// 农场可交互物体基类（果子、果篮继承此类；也直接支持小水壶浇水与可成长花朵交互）。
+    /// 农场可交互物体基类：
+    /// - 苹果、果篮继承此类；
+    /// - 直接支持「单水壶拾取随身携带」「大片花丛浇水波浪绽放」「祈愿小风车转动探索」交互。
     /// </summary>
     public class FarmInteractable : MonoBehaviour
     {
         public string defaultPrompt = "按 E 交互";
         public float customRange = 2.8f;
-        public float highlightScaleMultiplier = 1.15f;
+        public float highlightScaleMultiplier = 1.14f;
 
         [Header("Interactive Prop Mode")]
         public FarmPropMode propMode = FarmPropMode.Default;
         public string bonusToastMessage = "";
         public AudioSource bonusSfxSource;
 
-        [Header("Watering Can Settings")]
-        public float wateringRadius = 5.8f;
-
-        [Header("Growable Flower Settings")]
+        [Header("Flower Patch Settings")]
+        public List<Transform> patchFlowers = new List<Transform>();
         public int maxGrowthStage = 2;
-        public Vector3 budScaleMultiplier = new Vector3(0.46f, 0.48f, 0.46f);
-        public Vector3 sproutScaleMultiplier = new Vector3(0.84f, 0.88f, 0.84f);
-        public Vector3 bloomScaleMultiplier = new Vector3(1.30f, 1.22f, 1.30f);
+        public Vector3 budScaleMultiplier = new Vector3(0.42f, 0.44f, 0.42f);
+        public Vector3 sproutScaleMultiplier = new Vector3(0.82f, 0.86f, 0.82f);
+        public Vector3 bloomScaleMultiplier = new Vector3(1.28f, 1.20f, 1.28f);
 
+        public bool IsPickedUp { get; private set; }
         public int CurrentGrowthStage { get; private set; }
-        public bool IsFullyBloomed => propMode == FarmPropMode.GrowableFlower && CurrentGrowthStage >= maxGrowthStage;
+        public bool IsFullyBloomed => propMode == FarmPropMode.FlowerPatch && CurrentGrowthStage >= maxGrowthStage;
 
+        private Transform _initialParent;
+        private Vector3 _initialLocalPos;
+        private Quaternion _initialLocalRot;
         private Vector3 _baseScale;
-        private Quaternion _baseRotation;
+
         private bool _highlighted;
         private float _cooldownUntil;
-        private float _popTimer;
-        private float _swayPhase;
         private bool _isPouring;
+        private bool _isSpinning;
+        private Quaternion _heldBaseLocalRot = Quaternion.Euler(0f, 18f, 0f);
 
+        private readonly List<Vector3> _flowerBaseScales = new List<Vector3>();
+        private readonly List<Quaternion> _flowerBaseRots = new List<Quaternion>();
+        private readonly List<float> _flowerPopTimers = new List<float>();
+        private readonly List<float> _flowerStartDelays = new List<float>();
+        private readonly List<int> _flowerVisualStages = new List<int>();
+
+        private AudioClip _pickupChime;
         private AudioClip _waterChime;
         private AudioClip _bloomChime;
+        private AudioClip _windChime;
         private static Material _sharedDropletMat;
-
-        private readonly List<Transform> _petalParts = new List<Transform>();
-        private readonly List<Quaternion> _petalBaseRots = new List<Quaternion>();
+        private static Material _sharedSparkleMat;
 
         public virtual bool CanInteract
         {
             get
             {
-                if (propMode == FarmPropMode.GrowableFlower)
+                if (propMode == FarmPropMode.WateringCan)
+                {
+                    return !IsPickedUp && Time.time >= _cooldownUntil;
+                }
+                if (propMode == FarmPropMode.FlowerPatch)
                 {
                     return CurrentGrowthStage < maxGrowthStage && Time.time >= _cooldownUntil;
                 }
-                if (propMode == FarmPropMode.WateringCan)
+                if (propMode == FarmPropMode.Windmill)
                 {
-                    return !_isPouring && Time.time >= _cooldownUntil;
+                    return !_isSpinning && Time.time >= _cooldownUntil;
                 }
                 return string.IsNullOrEmpty(bonusToastMessage) || Time.time >= _cooldownUntil;
             }
@@ -74,30 +89,69 @@ namespace GuduRehab.Farm
 
         protected virtual void Awake()
         {
+            _initialParent = transform.parent;
+            _initialLocalPos = transform.localPosition;
+            _initialLocalRot = transform.localRotation;
             _baseScale = transform.localScale;
-            _baseRotation = transform.localRotation;
-            _swayPhase = (transform.position.x * 0.7f + transform.position.z * 1.1f);
 
             if (propMode != FarmPropMode.Default || !string.IsNullOrEmpty(bonusToastMessage))
             {
-                _waterChime = WavUtility.CreateChimeClip(480f, 760f, 0.22f);
-                _bloomChime = WavUtility.CreateChimeClip(587.33f, 1046.5f, 0.30f);
+                _pickupChime = WavUtility.CreateChimeClip(523.25f, 783.99f, 0.20f);
+                _waterChime = WavUtility.CreateChimeClip(440f, 720f, 0.24f);
+                _bloomChime = WavUtility.CreateChimeClip(587.33f, 1046.5f, 0.34f);
+                _windChime = WavUtility.CreateChimeClip(659.25f, 987.77f, 0.28f);
             }
 
-            if (propMode == FarmPropMode.GrowableFlower)
+            if (propMode == FarmPropMode.FlowerPatch)
             {
-                DiscoverPetalParts();
-                CurrentGrowthStage = 0;
-                transform.localScale = Vector3.Scale(_baseScale, GetStageScaleMultiplier(0));
-                ApplyPetalBloomAngles(0f);
+                InitFlowerPatch();
             }
+        }
+
+        private void InitFlowerPatch()
+        {
+            _flowerBaseScales.Clear();
+            _flowerBaseRots.Clear();
+            _flowerPopTimers.Clear();
+            _flowerStartDelays.Clear();
+            _flowerVisualStages.Clear();
+
+            for (int i = 0; i < patchFlowers.Count; i++)
+            {
+                Transform f = patchFlowers[i];
+                if (f != null)
+                {
+                    _flowerBaseScales.Add(f.localScale);
+                    _flowerBaseRots.Add(f.localRotation);
+                    f.localScale = Vector3.Scale(f.localScale, budScaleMultiplier);
+                }
+                else
+                {
+                    _flowerBaseScales.Add(Vector3.one);
+                    _flowerBaseRots.Add(Quaternion.identity);
+                }
+                _flowerPopTimers.Add(0f);
+                _flowerStartDelays.Add(0f);
+                _flowerVisualStages.Add(0);
+            }
+            CurrentGrowthStage = 0;
         }
 
         protected virtual void Update()
         {
-            if (propMode == FarmPropMode.GrowableFlower)
+            if (propMode == FarmPropMode.FlowerPatch)
             {
-                UpdateFlowerAnimation();
+                UpdateFlowerPatchVisuals();
+                return;
+            }
+
+            if (propMode == FarmPropMode.WateringCan && IsPickedUp)
+            {
+                return;
+            }
+
+            if (propMode == FarmPropMode.Windmill && _isSpinning)
+            {
                 return;
             }
 
@@ -119,22 +173,35 @@ namespace GuduRehab.Farm
 
         public virtual string GetPromptText()
         {
-            if (propMode == FarmPropMode.GrowableFlower)
-            {
-                if (CurrentGrowthStage <= 0)
-                {
-                    return $"按 E 给小花浇水（让花朵长大 0/{maxGrowthStage}）";
-                }
-                if (CurrentGrowthStage < maxGrowthStage)
-                {
-                    return $"按 E 再浇一次水（让花朵完全绽放 {CurrentGrowthStage}/{maxGrowthStage}）";
-                }
-                return "这朵小花已经灿烂绽放啦";
-            }
+            FarmTaskManager mgr = FarmTaskManager.Instance;
 
             if (propMode == FarmPropMode.WateringCan)
             {
-                return string.IsNullOrEmpty(defaultPrompt) ? "按 E 用小水壶给花朵浇水" : defaultPrompt;
+                return "按 E 拿起小水壶（准备去给花丛浇水）";
+            }
+
+            if (propMode == FarmPropMode.FlowerPatch)
+            {
+                if (mgr == null || !mgr.HasWateringCan)
+                {
+                    return "先去广场旁按 E 拿起小水壶，再来给花丛浇水哦";
+                }
+                if (CurrentGrowthStage <= 0)
+                {
+                    return $"按 E 提水壶给这片花丛浇水（让花朵绽放 0/{maxGrowthStage}）";
+                }
+                if (CurrentGrowthStage < maxGrowthStage)
+                {
+                    return $"按 E 再浇一次水，让整片花丛完全盛开！（{CurrentGrowthStage}/{maxGrowthStage}）";
+                }
+                return "这片阳光花丛已经完全盛开啦";
+            }
+
+            if (propMode == FarmPropMode.Windmill)
+            {
+                return (mgr != null && mgr.TaskWindmillDone)
+                    ? "按 E 再次转动祈愿小风车"
+                    : "按 E 转动果园入口的祈愿小风车";
             }
 
             return defaultPrompt;
@@ -144,13 +211,19 @@ namespace GuduRehab.Farm
         {
             if (propMode == FarmPropMode.WateringCan)
             {
-                InteractAsWateringCan();
+                PickupWateringCan(player);
                 return;
             }
 
-            if (propMode == FarmPropMode.GrowableFlower)
+            if (propMode == FarmPropMode.FlowerPatch)
             {
-                WaterFlower(true);
+                WaterFlowerPatch(player);
+                return;
+            }
+
+            if (propMode == FarmPropMode.Windmill)
+            {
+                SpinWindmill();
                 return;
             }
 
@@ -162,144 +235,219 @@ namespace GuduRehab.Farm
             FarmTaskManager.Instance?.NotifyBonusInteraction(bonusToastMessage);
         }
 
-        private void InteractAsWateringCan()
+        private void PickupWateringCan(PlayerController player)
         {
-            if (_isPouring || Time.time < _cooldownUntil) return;
-            _cooldownUntil = Time.time + 1.0f;
+            if (IsPickedUp || player == null) return;
+            IsPickedUp = true;
+            SetHighlighted(false);
 
-            StartCoroutine(WateringCanPourRoutine());
-            SpawnWaterDroplets(transform.position + Vector3.up * 0.55f, 10);
-            PlayLocalClip(_waterChime, 0.75f);
+            Transform attachParent = player.visualRoot != null ? player.visualRoot : player.transform;
+            transform.SetParent(attachParent, false);
+            transform.localPosition = new Vector3(0.50f, 0.56f, 0.28f);
+            transform.localRotation = _heldBaseLocalRot;
+            transform.localScale = _baseScale * 0.64f;
 
-            FarmTaskManager mgr = FarmTaskManager.Instance;
-            mgr?.SetWateringCanPicked(true);
-
-            // 让水壶附近的花朵一起喝饱水长大
-            int grownCount = 0;
-            int newlyBloomed = 0;
-            FarmInteractable[] allProps = FindObjectsByType<FarmInteractable>();
-            for (int i = 0; i < allProps.Length; i++)
-            {
-                FarmInteractable prop = allProps[i];
-                if (prop == null || prop.propMode != FarmPropMode.GrowableFlower) continue;
-                if (prop.IsFullyBloomed) continue;
-
-                float dist = Vector3.Distance(
-                    new Vector3(transform.position.x, 0f, transform.position.z),
-                    new Vector3(prop.transform.position.x, 0f, prop.transform.position.z));
-
-                if (dist <= wateringRadius)
-                {
-                    bool bloomedNow = prop.WaterFlower(false);
-                    grownCount++;
-                    if (bloomedNow) newlyBloomed++;
-                }
-            }
-
-            mgr?.aliCompanion?.PlayHappyHop();
-
-            string toast;
-            if (grownCount > 0)
-            {
-                toast = newlyBloomed > 0
-                    ? $"哗啦啦～小奥用小水壶浇灌了 {grownCount} 朵小花，其中 {newlyBloomed} 朵灿烂绽放啦！"
-                    : $"哗啦啦～小奥用小水壶给旁边的 {grownCount} 朵小花浇了水，花朵喝饱水长高啦！";
-            }
-            else
-            {
-                toast = "小奥提起了小水壶！走近农场里其他还没盛开的小花按 E，就能浇水让花朵长大哦～";
-            }
-
-            mgr?.NotifyBonusInteraction(toast);
+            PlayLocalClip(_pickupChime, 0.8f);
+            FarmTaskManager.Instance?.NotifyWateringCanPicked(this);
         }
 
-        /// <summary>
-        /// 给当前花朵浇一次水，使其成长一个阶段；返回本次浇水是否刚好达到完全绽放。
-        /// </summary>
-        public bool WaterFlower(bool emitToast)
+        public void PlayHeldPourAnimation(Vector3 targetWorldPos)
         {
-            if (propMode != FarmPropMode.GrowableFlower || CurrentGrowthStage >= maxGrowthStage)
+            if (!IsPickedUp || _isPouring || !gameObject.activeInHierarchy) return;
+            StartCoroutine(HeldWateringCanPourRoutine(targetWorldPos));
+        }
+
+        private IEnumerator HeldWateringCanPourRoutine(Vector3 targetWorldPos)
+        {
+            _isPouring = true;
+            Quaternion startRot = _heldBaseLocalRot;
+            Quaternion tiltRot = _heldBaseLocalRot * Quaternion.Euler(44f, 0f, -12f);
+
+            float t = 0f;
+            while (t < 0.22f)
             {
-                return false;
+                t += Time.deltaTime;
+                transform.localRotation = Quaternion.Slerp(startRot, tiltRot, Mathf.Clamp01(t / 0.22f));
+                yield return null;
             }
 
-            _cooldownUntil = Time.time + 0.55f;
-            CurrentGrowthStage = Mathf.Min(maxGrowthStage, CurrentGrowthStage + 1);
-            _popTimer = 0.45f;
+            Vector3 spoutOrigin = transform.position + transform.forward * 0.28f + Vector3.up * 0.12f;
+            Vector3 toPatch = (targetWorldPos - spoutOrigin);
+            toPatch.y = 0f;
+            Vector3 sprayDir = toPatch.sqrMagnitude > 0.01f ? toPatch.normalized : transform.forward;
+            SpawnWaterDroplets(spoutOrigin, sprayDir, 14);
 
-            SpawnWaterDroplets(transform.position + Vector3.up * (0.45f + CurrentGrowthStage * 0.25f), 8);
+            yield return new WaitForSeconds(0.32f);
+
+            t = 0f;
+            while (t < 0.28f)
+            {
+                t += Time.deltaTime;
+                transform.localRotation = Quaternion.Slerp(tiltRot, startRot, Mathf.Clamp01(t / 0.28f));
+                yield return null;
+            }
+
+            transform.localRotation = startRot;
+            _isPouring = false;
+        }
+
+        private void WaterFlowerPatch(PlayerController player)
+        {
+            if (CurrentGrowthStage >= maxGrowthStage || Time.time < _cooldownUntil) return;
+            FarmTaskManager mgr = FarmTaskManager.Instance;
+
+            if (mgr == null || !mgr.HasWateringCan)
+            {
+                _cooldownUntil = Time.time + 0.8f;
+                PlayLocalClip(_pickupChime, 0.45f);
+                mgr?.NotifyBonusInteraction("手里还没有水壶呢！先走去广场旁按 E 拿起小水壶再来浇花吧～");
+                return;
+            }
+
+            _cooldownUntil = Time.time + 0.85f;
+            CurrentGrowthStage = Mathf.Min(maxGrowthStage, CurrentGrowthStage + 1);
+
+            // 触发小奥手里的水壶倾斜倒水动画 + 花丛上空水花雨
+            if (mgr.HeldWateringCan != null)
+            {
+                mgr.HeldWateringCan.PlayHeldPourAnimation(transform.position + Vector3.up * 0.5f);
+            }
+            SpawnWaterDroplets(transform.position + Vector3.up * 1.15f, Vector3.zero, 16);
+
+            // 让整片花丛里的 8 朵花呈波浪式依次绽放长大
+            for (int i = 0; i < _flowerStartDelays.Count; i++)
+            {
+                _flowerStartDelays[i] = i * 0.065f;
+            }
 
             bool bloomedNow = CurrentGrowthStage >= maxGrowthStage;
-            PlayLocalClip(bloomedNow ? _bloomChime : _waterChime, bloomedNow ? 0.8f : 0.65f);
-
-            FarmTaskManager mgr = FarmTaskManager.Instance;
+            PlayLocalClip(bloomedNow ? _bloomChime : _waterChime, bloomedNow ? 0.85f : 0.75f);
             if (bloomedNow)
             {
                 SetHighlighted(false);
-                mgr?.aliCompanion?.PlayHappyHop();
             }
 
-            string toast = null;
-            if (emitToast)
-            {
-                if (bloomedNow)
-                {
-                    int totalBloomed = (mgr != null ? mgr.BloomedFlowerCount : 0) + 1;
-                    toast = $"哇！这朵小花喝饱水完全绽放啦！（已盛开 {totalBloomed} 朵鲜花）";
-                }
-                else
-                {
-                    toast = $"哗啦啦～小奥给小花浇了水，花朵长高啦！再浇一次就会完全盛开（{CurrentGrowthStage}/{maxGrowthStage}）";
-                }
-            }
-
-            mgr?.NotifyFlowerWatered(bloomedNow, toast);
-            return bloomedNow;
+            mgr.NotifyFlowerPatchWatered(CurrentGrowthStage, maxGrowthStage);
         }
 
-        public void ResetFlower()
+        private void UpdateFlowerPatchVisuals()
         {
-            if (propMode != FarmPropMode.GrowableFlower) return;
-            CurrentGrowthStage = 0;
-            _popTimer = 0f;
+            float dt = Time.deltaTime;
+            for (int i = 0; i < patchFlowers.Count && i < _flowerBaseScales.Count; i++)
+            {
+                Transform f = patchFlowers[i];
+                if (f == null) continue;
+
+                if (_flowerVisualStages[i] < CurrentGrowthStage)
+                {
+                    _flowerStartDelays[i] -= dt;
+                    if (_flowerStartDelays[i] <= 0f)
+                    {
+                        _flowerVisualStages[i] = CurrentGrowthStage;
+                        _flowerPopTimers[i] = 0.50f;
+                    }
+                }
+
+                int stage = _flowerVisualStages[i];
+                Vector3 stageMult = GetStageScaleMultiplier(stage);
+                Vector3 targetScale = Vector3.Scale(_flowerBaseScales[i], stageMult);
+
+                if (_flowerPopTimers[i] > 0f)
+                {
+                    _flowerPopTimers[i] = Mathf.Max(0f, _flowerPopTimers[i] - dt);
+                    float p = _flowerPopTimers[i] / 0.50f;
+                    targetScale *= (1f + Mathf.Sin(p * Mathf.PI) * 0.25f);
+                }
+
+                if (_highlighted && CanInteract)
+                {
+                    float pulse = 1f + 0.08f * (0.5f + 0.5f * Mathf.Sin(Time.time * 5.5f + i * 0.4f));
+                    targetScale *= pulse;
+                }
+
+                f.localScale = Vector3.Lerp(f.localScale, targetScale, dt * 7.5f);
+
+                // 花开后随微风轻盈摇曳
+                float swayAmp = stage >= maxGrowthStage ? 5.0f : (1.5f + stage * 1.2f);
+                float swaySpeed = stage >= maxGrowthStage ? 2.5f : 1.7f;
+                float phase = i * 0.9f;
+                float sx = Mathf.Sin(Time.time * swaySpeed + phase) * swayAmp;
+                float sz = Mathf.Cos(Time.time * (swaySpeed * 0.85f) + phase) * (swayAmp * 0.7f);
+                f.localRotation = _flowerBaseRots[i] * Quaternion.Euler(sx, 0f, sz);
+            }
+        }
+
+        private void SpinWindmill()
+        {
+            if (_isSpinning || Time.time < _cooldownUntil) return;
+            _cooldownUntil = Time.time + 1.6f;
+            PlayLocalClip(_windChime, 0.8f);
+            StartCoroutine(WindmillJoySpinRoutine());
+            SpawnBreezeSparkles(transform.position + Vector3.up * 1.6f, 10);
+            FarmTaskManager.Instance?.NotifyWindmillSpun();
+        }
+
+        private IEnumerator WindmillJoySpinRoutine()
+        {
+            _isSpinning = true;
+            Quaternion startRot = _initialLocalRot;
+            float elapsed = 0f;
+            const float duration = 1.25f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float decay = 1f - t;
+                // 欢快地旋转一圈并带轻微弹性摇摆
+                float spinY = Mathf.SmoothStep(0f, 360f, t);
+                float wobbleZ = Mathf.Sin(t * Mathf.PI * 5f) * 8f * decay;
+                float bounce = 1f + Mathf.Sin(t * Mathf.PI) * 0.10f;
+                transform.localRotation = startRot * Quaternion.Euler(0f, spinY, wobbleZ);
+                transform.localScale = _baseScale * bounce;
+                yield return null;
+            }
+
+            transform.localRotation = startRot;
+            transform.localScale = _baseScale;
+            _isSpinning = false;
+        }
+
+        public void ResetProp()
+        {
+            StopAllCoroutines();
+            _isPouring = false;
+            _isSpinning = false;
             _cooldownUntil = 0f;
-            transform.localScale = Vector3.Scale(_baseScale, GetStageScaleMultiplier(0));
-            transform.localRotation = _baseRotation;
-            ApplyPetalBloomAngles(0f);
-        }
+            SetHighlighted(false);
 
-        private void UpdateFlowerAnimation()
-        {
-            Vector3 stageMult = GetStageScaleMultiplier(CurrentGrowthStage);
-            Vector3 targetScale = Vector3.Scale(_baseScale, stageMult);
-
-            if (_popTimer > 0f)
+            if (propMode == FarmPropMode.WateringCan)
             {
-                _popTimer = Mathf.Max(0f, _popTimer - Time.deltaTime);
-                float p = _popTimer / 0.45f;
-                float bounce = 1f + Mathf.Sin(p * Mathf.PI) * 0.22f;
-                targetScale *= bounce;
+                IsPickedUp = false;
+                transform.SetParent(_initialParent, false);
+                transform.localPosition = _initialLocalPos;
+                transform.localRotation = _initialLocalRot;
+                transform.localScale = _baseScale;
             }
-
-            if (_highlighted && CanInteract)
+            else if (propMode == FarmPropMode.FlowerPatch)
             {
-                float pulse = 1f + (highlightScaleMultiplier - 1f) * (0.6f + 0.4f * Mathf.Sin(Time.time * 6f));
-                targetScale *= pulse;
+                CurrentGrowthStage = 0;
+                for (int i = 0; i < patchFlowers.Count && i < _flowerBaseScales.Count; i++)
+                {
+                    if (patchFlowers[i] != null)
+                    {
+                        patchFlowers[i].localScale = Vector3.Scale(_flowerBaseScales[i], budScaleMultiplier);
+                        patchFlowers[i].localRotation = _flowerBaseRots[i];
+                    }
+                    _flowerPopTimers[i] = 0f;
+                    _flowerStartDelays[i] = 0f;
+                    _flowerVisualStages[i] = 0;
+                }
             }
-
-            transform.localScale = Vector3.Lerp(transform.localScale, targetScale, Time.deltaTime * 7.5f);
-
-            // 轻微自然的微风摇曳（越盛开越灵动）
-            float swayAmp = CurrentGrowthStage >= maxGrowthStage ? 4.2f : (1.5f + CurrentGrowthStage * 1.1f);
-            float swaySpeed = CurrentGrowthStage >= maxGrowthStage ? 2.4f : 1.7f;
-            float sx = Mathf.Sin(Time.time * swaySpeed + _swayPhase) * swayAmp;
-            float sz = Mathf.Cos(Time.time * (swaySpeed * 0.85f) + _swayPhase) * (swayAmp * 0.7f);
-            transform.localRotation = _baseRotation * Quaternion.Euler(sx, 0f, sz);
-
-            if (_petalParts.Count > 0)
+            else if (propMode == FarmPropMode.Windmill)
             {
-                float bloomRatio = maxGrowthStage > 0 ? (float)CurrentGrowthStage / maxGrowthStage : 1f;
-                ApplyPetalBloomAngles(bloomRatio);
+                transform.localRotation = _initialLocalRot;
+                transform.localScale = _baseScale;
             }
         }
 
@@ -308,69 +456,6 @@ namespace GuduRehab.Farm
             if (stage <= 0) return budScaleMultiplier;
             if (stage == 1) return sproutScaleMultiplier;
             return bloomScaleMultiplier;
-        }
-
-        /// <summary>
-        /// 若花朵 FBX 包含独立花瓣子物体（如名称含 petal / 花瓣），自动收集以便浇水时同步展开花瓣。
-        /// </summary>
-        private void DiscoverPetalParts()
-        {
-            _petalParts.Clear();
-            _petalBaseRots.Clear();
-            MeshRenderer[] renderers = GetComponentsInChildren<MeshRenderer>(true);
-            if (renderers.Length <= 1) return;
-
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                string n = renderers[i].name.ToLowerInvariant();
-                if (n.Contains("petal") || n.Contains("花瓣") || n.Contains("leaf"))
-                {
-                    _petalParts.Add(renderers[i].transform);
-                    _petalBaseRots.Add(renderers[i].transform.localRotation);
-                }
-            }
-        }
-
-        private void ApplyPetalBloomAngles(float bloomRatio)
-        {
-            if (_petalParts.Count == 0) return;
-            float openAngle = Mathf.Lerp(-24f, 12f, Mathf.Clamp01(bloomRatio));
-            for (int i = 0; i < _petalParts.Count; i++)
-            {
-                if (_petalParts[i] != null)
-                {
-                    Quaternion target = _petalBaseRots[i] * Quaternion.Euler(openAngle, 0f, 0f);
-                    _petalParts[i].localRotation = Quaternion.Slerp(_petalParts[i].localRotation, target, Time.deltaTime * 6f + 0.05f);
-                }
-            }
-        }
-
-        private IEnumerator WateringCanPourRoutine()
-        {
-            _isPouring = true;
-            Quaternion startRot = _baseRotation;
-            Quaternion tiltRot = _baseRotation * Quaternion.Euler(0f, 0f, 34f);
-
-            float t = 0f;
-            while (t < 0.25f)
-            {
-                t += Time.deltaTime;
-                transform.localRotation = Quaternion.Slerp(startRot, tiltRot, Mathf.Clamp01(t / 0.25f));
-                yield return null;
-            }
-
-            yield return new WaitForSeconds(0.28f);
-
-            t = 0f;
-            while (t < 0.30f)
-            {
-                t += Time.deltaTime;
-                transform.localRotation = Quaternion.Slerp(tiltRot, startRot, Mathf.Clamp01(t / 0.30f));
-                yield return null;
-            }
-
-            transform.localRotation = startRot;
-            _isPouring = false;
         }
 
         private void PlayLocalClip(AudioClip clip, float volume)
@@ -383,21 +468,29 @@ namespace GuduRehab.Farm
             }
         }
 
-        private void SpawnWaterDroplets(Vector3 origin, int count)
+        private void SpawnWaterDroplets(Vector3 origin, Vector3 forwardBias, int count)
         {
-            StartCoroutine(WaterDropletBurstRoutine(origin, count));
+            if (!gameObject.activeInHierarchy) return;
+            StartCoroutine(FxBurstRoutine(origin, forwardBias, count, GetWaterDropletMaterial(), 0.65f, 7.2f, 0.11f));
         }
 
-        private IEnumerator WaterDropletBurstRoutine(Vector3 origin, int count)
+        private void SpawnBreezeSparkles(Vector3 origin, int count)
         {
-            Material mat = GetWaterDropletMaterial();
+            if (!gameObject.activeInHierarchy) return;
+            StartCoroutine(FxBurstRoutine(origin, Vector3.zero, count, GetSparkleMaterial(), 0.78f, 1.8f, 0.12f));
+        }
+
+        private IEnumerator FxBurstRoutine(
+            Vector3 origin, Vector3 forwardBias, int count, Material mat,
+            float lifetime, float gravity, float baseRadius)
+        {
             GameObject[] drops = new GameObject[count];
             Vector3[] velocities = new Vector3[count];
 
             for (int i = 0; i < count; i++)
             {
                 GameObject d = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                d.name = "WaterDropletFX";
+                d.name = "FarmFxParticle";
                 Collider col = d.GetComponent<Collider>();
                 if (col != null) Destroy(col);
 
@@ -405,16 +498,16 @@ namespace GuduRehab.Farm
                 if (r != null && mat != null) r.sharedMaterial = mat;
 
                 float angle = (Mathf.PI * 2f * i) / count + Random.Range(-0.25f, 0.25f);
-                float speed = Random.Range(0.75f, 1.55f);
-                d.transform.position = origin + new Vector3(Mathf.Cos(angle) * 0.12f, Random.Range(0f, 0.12f), Mathf.Sin(angle) * 0.12f);
-                d.transform.localScale = Vector3.one * Random.Range(0.08f, 0.13f);
+                float speed = Random.Range(0.75f, 1.75f);
+                d.transform.position = origin + new Vector3(Mathf.Cos(angle) * 0.22f, Random.Range(-0.08f, 0.16f), Mathf.Sin(angle) * 0.22f);
+                d.transform.localScale = Vector3.one * Random.Range(baseRadius * 0.8f, baseRadius * 1.25f);
 
                 drops[i] = d;
-                velocities[i] = new Vector3(Mathf.Cos(angle) * speed, Random.Range(1.4f, 2.3f), Mathf.Sin(angle) * speed);
+                velocities[i] = new Vector3(Mathf.Cos(angle) * speed, Random.Range(1.3f, 2.3f), Mathf.Sin(angle) * speed)
+                                + forwardBias * Random.Range(1.4f, 2.4f);
             }
 
             float elapsed = 0f;
-            const float lifetime = 0.58f;
             while (elapsed < lifetime)
             {
                 float dt = Time.deltaTime;
@@ -424,9 +517,9 @@ namespace GuduRehab.Farm
                 for (int i = 0; i < count; i++)
                 {
                     if (drops[i] == null) continue;
-                    velocities[i].y -= 7.2f * dt;
+                    velocities[i].y -= gravity * dt;
                     drops[i].transform.position += velocities[i] * dt;
-                    drops[i].transform.localScale = Vector3.one * (0.11f * fade);
+                    drops[i].transform.localScale = Vector3.one * (baseRadius * fade);
                 }
                 yield return null;
             }
@@ -440,17 +533,29 @@ namespace GuduRehab.Farm
         private static Material GetWaterDropletMaterial()
         {
             if (_sharedDropletMat != null) return _sharedDropletMat;
+            _sharedDropletMat = CreateSimpleUrpMat(new Color(0.34f, 0.78f, 0.99f, 1f), 0.8f);
+            return _sharedDropletMat;
+        }
+
+        private static Material GetSparkleMaterial()
+        {
+            if (_sharedSparkleMat != null) return _sharedSparkleMat;
+            _sharedSparkleMat = CreateSimpleUrpMat(new Color(1f, 0.86f, 0.34f, 1f), 0.75f);
+            return _sharedSparkleMat;
+        }
+
+        private static Material CreateSimpleUrpMat(Color color, float smoothness)
+        {
             Shader shader = Shader.Find("Universal Render Pipeline/Lit")
                             ?? Shader.Find("Universal Render Pipeline/Simple Lit")
                             ?? Shader.Find("Standard");
             if (shader == null) return null;
 
-            _sharedDropletMat = new Material(shader);
-            Color dropColor = new Color(0.36f, 0.78f, 0.98f, 1f);
-            _sharedDropletMat.color = dropColor;
-            if (_sharedDropletMat.HasProperty("_BaseColor")) _sharedDropletMat.SetColor("_BaseColor", dropColor);
-            if (_sharedDropletMat.HasProperty("_Smoothness")) _sharedDropletMat.SetFloat("_Smoothness", 0.78f);
-            return _sharedDropletMat;
+            Material mat = new Material(shader);
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            return mat;
         }
     }
 }

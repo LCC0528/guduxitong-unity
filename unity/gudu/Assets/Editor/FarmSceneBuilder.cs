@@ -119,14 +119,22 @@ namespace GuduRehab.EditorTools
             AudioSource sfxSource = sysObj.AddComponent<AudioSource>();
             sfxSource.playOnAwake = false;
 
-            // 9.5 布置 Assets/Art/Models 中的 3D 精美道具与动态蝴蝶（小风车/花坛/花丛/花朵/树桩/水壶/陶瓷罐/蝴蝶）
-            List<Transform> butterflies = BuildImportedArtDecorations(envRoot.transform, sfxSource);
+            // 9.5 布置 Assets/Art/Models 中的 3D 精美道具、单水壶、阳光花丛、祈愿小风车与振翅蝴蝶
+            List<Transform> butterflies = BuildImportedArtDecorations(
+                envRoot.transform, sfxSource,
+                out Transform wateringCanTransform,
+                out Transform flowerPatchTransform,
+                out Transform windmillTransform);
 
             FarmTaskManager taskMgr = sysObj.AddComponent<FarmTaskManager>();
             taskMgr.targetAppleCount = 3;
+            taskMgr.targetWaterStages = 2;
             taskMgr.playerTransform = player.transform;
             taskMgr.aliCompanion = ali;
             taskMgr.fruitBasket = basket;
+            taskMgr.wateringCanTransform = wateringCanTransform;
+            taskMgr.flowerPatchTransform = flowerPatchTransform;
+            taskMgr.windmillTransform = windmillTransform;
             taskMgr.sfxAudioSource = sfxSource;
             taskMgr.flutteringButterflies = butterflies;
 
@@ -152,11 +160,12 @@ namespace GuduRehab.EditorTools
 
             EditorUtility.DisplayDialog(
                 "场景更新成功",
-                "已完成 3D 模型朝向修复、浇花成长与蝴蝶振翅动画升级！\n\n" +
+                "已完成「单水壶拾取 + 大片阳光花丛浇水开花 + 六项康复任务」升级！\n\n" +
                 "本次升级亮点：\n" +
-                "• 修复全部 3D 模型（风车/花坛/果篮/水壶/陶罐/树桩/花丛/花朵）的直立轴向与贴地比例\n" +
-                "• 蝴蝶模型自动拆分双翼铰链枢轴，支持自然扇动翅膀与花间盘旋\n" +
-                "• 靠近水壶或任意小花按 E 均可浇水（带水花特效），让花朵分阶段长大绽放\n\n" +
+                "• 广场旁保留唯一小水壶：按 E 真正拿在小奥手里随身携带\n" +
+                "• 左侧打造整片「阳光花丛」：拿到水壶后按 E 倾倒水花，8 朵花波浪式绽放\n" +
+                "• 康复任务扩展为 6 项（打招呼 / 拿水壶 / 花丛浇水 / 摘苹果 / 放果篮 / 转风车）\n" +
+                "• 全部 3D 模型直立贴地，4 只新版蝴蝶振翅盘旋\n\n" +
                 "现在可以直接点击顶部 ▶ Play 按钮体验！",
                 "好的，马上体验");
         }
@@ -413,40 +422,88 @@ namespace GuduRehab.EditorTools
             return basket;
         }
 
-        private static List<Transform> BuildImportedArtDecorations(Transform envParent, AudioSource sfxSource)
+        private static List<Transform> BuildImportedArtDecorations(
+            Transform envParent, AudioSource sfxSource,
+            out Transform wateringCanTransform, out Transform flowerPatchTransform, out Transform windmillTransform)
         {
             GameObject decorRoot = new GameObject("ImportedArtDecorations");
             decorRoot.transform.SetParent(envParent);
             List<Transform> butterflyList = new List<Transform>();
+            wateringCanTransform = null;
+            flowerPatchTransform = null;
+            windmillTransform = null;
 
-            // 1. 花坛 3.0（广场两侧，按直立后真实高度 0.58m 缩放，宽约 1.4m）
-            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(-4.8f, 0f, -2.0f), 0.58f, 12f, true, true);
-            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(5.2f, 0f, -2.2f), 0.58f, -15f, true, true);
-
-            // 2. 水壶（放在花坛旁，按 E 倾斜浇水并让周围花朵长大！）
-            GameObject wateringCan1 = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(-3.3f, 0f, -2.9f), 0.54f, 35f, false, true);
-            if (wateringCan1 != null)
+            // 1. 唯一可拾取小水壶（放在广场左下显眼位置，按 E 拿在手里去给花丛浇水！）
+            GameObject wateringCan = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(-2.6f, 0f, -3.1f), 0.56f, 32f, false, true);
+            if (wateringCan != null)
             {
-                FarmInteractable can = wateringCan1.AddComponent<FarmInteractable>();
+                wateringCan.name = "Pickup_WateringCan";
+                FarmInteractable can = wateringCan.AddComponent<FarmInteractable>();
                 can.propMode = FarmPropMode.WateringCan;
-                can.defaultPrompt = "按 E 用小水壶给花坛边的小花浇水";
-                can.wateringRadius = 5.8f;
+                can.defaultPrompt = "按 E 拿起小水壶";
                 can.bonusSfxSource = sfxSource;
                 can.customRange = 2.8f;
-            }
-            GameObject wateringCan2 = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(4.0f, 0f, -3.1f), 0.52f, -40f, false, true);
-            if (wateringCan2 != null)
-            {
-                FarmInteractable can2 = wateringCan2.AddComponent<FarmInteractable>();
-                can2.propMode = FarmPropMode.WateringCan;
-                can2.defaultPrompt = "按 E 提起小水壶给花朵浇水";
-                can2.wateringRadius = 5.8f;
-                can2.bonusSfxSource = sfxSource;
-                can2.customRange = 2.8f;
+                wateringCanTransform = wateringCan.transform;
             }
 
-            // 3. 小风车（果园入口与农场角落点缀，直立摆放）
-            InstantiateArtModel("小风车", decorRoot.transform, new Vector3(-3.4f, 0f, 1.5f), 2.15f, 20f, true, true);
+            // 2. 大片「阳光花丛区」（广场左侧：花坛 + 花丛绿植 + 8 朵簇拥花朵，拿水壶按 E 浇水让整片花丛波浪绽放！）
+            Vector3 patchCenter = new Vector3(-5.6f, 0f, -1.6f);
+            GameObject patchRoot = new GameObject("SunnyFlowerPatch");
+            patchRoot.transform.SetParent(decorRoot.transform, false);
+            patchRoot.transform.position = patchCenter;
+            flowerPatchTransform = patchRoot.transform;
+
+            // 花丛区底座：花坛3.0 + 两侧花丛绿植环抱
+            InstantiateArtModel("花坛3.0", patchRoot.transform, new Vector3(-5.8f, 0f, -1.6f), 0.54f, 12f, true, true);
+            InstantiateArtModel("花丛", patchRoot.transform, new Vector3(-6.8f, 0f, -2.6f), 0.62f, 24f, false, true);
+            InstantiateArtModel("花丛", patchRoot.transform, new Vector3(-4.5f, 0f, -0.5f), 0.60f, -38f, false, true);
+
+            // 8 朵紧密成片的待开花朵（初始含苞待放，浇水后依次波浪式绽放长大！）
+            Vector3[] patchFlowerOffsets =
+            {
+                new Vector3(-1.35f, 0f, -0.75f),
+                new Vector3(-0.65f, 0f, -1.25f),
+                new Vector3(0.45f, 0f, -1.10f),
+                new Vector3(1.25f, 0f, -0.55f),
+                new Vector3(1.15f, 0f, 0.55f),
+                new Vector3(0.25f, 0f, 1.15f),
+                new Vector3(-0.95f, 0f, 1.05f),
+                new Vector3(-1.55f, 0f, 0.25f)
+            };
+            List<Transform> patchFlowers = new List<Transform>();
+            for (int i = 0; i < patchFlowerOffsets.Length; i++)
+            {
+                Vector3 fPos = patchCenter + patchFlowerOffsets[i];
+                GameObject flowerObj = InstantiateArtModel("花朵", patchRoot.transform, fPos, 0.80f + (i % 3) * 0.07f, i * 44f, false, true);
+                if (flowerObj != null)
+                {
+                    flowerObj.name = $"PatchFlower_{i + 1}";
+                    patchFlowers.Add(flowerObj.transform);
+                }
+            }
+
+            FarmInteractable patchInteract = patchRoot.AddComponent<FarmInteractable>();
+            patchInteract.propMode = FarmPropMode.FlowerPatch;
+            patchInteract.patchFlowers = patchFlowers;
+            patchInteract.maxGrowthStage = 2;
+            patchInteract.bonusSfxSource = sfxSource;
+            patchInteract.customRange = 3.6f;
+
+            // 东侧装饰花坛（平衡画面视觉）
+            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(5.2f, 0f, -2.2f), 0.56f, -15f, true, true);
+
+            // 3. 小风车（左侧入口小风车可按 E 转动完成任务 6！其余两座作为远景点缀）
+            GameObject mainWindmill = InstantiateArtModel("小风车", decorRoot.transform, new Vector3(-3.4f, 0f, 1.5f), 2.15f, 20f, true, true);
+            if (mainWindmill != null)
+            {
+                mainWindmill.name = "Interactive_Windmill";
+                FarmInteractable wm = mainWindmill.AddComponent<FarmInteractable>();
+                wm.propMode = FarmPropMode.Windmill;
+                wm.defaultPrompt = "按 E 转动祈愿小风车";
+                wm.bonusSfxSource = sfxSource;
+                wm.customRange = 3.2f;
+                windmillTransform = mainWindmill.transform;
+            }
             InstantiateArtModel("小风车", decorRoot.transform, new Vector3(3.6f, 0f, 1.5f), 2.15f, -18f, true, true);
             InstantiateArtModel("小风车", decorRoot.transform, new Vector3(10.5f, 0f, 6.2f), 2.40f, -30f, true, true);
 
@@ -460,7 +517,7 @@ namespace GuduRehab.EditorTools
             InstantiateArtModel("树桩", decorRoot.transform, new Vector3(2.4f, 0f, 8.6f), 0.58f, 110f, true, true);
             InstantiateArtModel("树桩", decorRoot.transform, new Vector3(10.2f, 0f, -4.4f), 0.65f, -45f, true, true);
 
-            // 6. 花丛（围栏内侧与果树旁，直立宽幅摆放）
+            // 6. 围栏内侧装饰花丛（营造绿意环绕感）
             Vector3[] bushPositions =
             {
                 new Vector3(-11.2f, 0f, 7.5f),
@@ -475,46 +532,13 @@ namespace GuduRehab.EditorTools
                 InstantiateArtModel("花丛", decorRoot.transform, bushPositions[i], 0.68f + (i % 2) * 0.12f, i * 57f, false, true);
             }
 
-            // 7. 可浇水成长花朵（花坛旁 + 草地与小路边：初始为小花苞，按 E 或用水壶浇水可逐级长大绽放！）
-            Vector3[] flowerPositions =
-            {
-                // 左花坛与水壶周围（用水壶可一键浇灌长大）
-                new Vector3(-4.1f, 0f, -3.5f),
-                new Vector3(-6.1f, 0f, -1.6f),
-                // 右花坛与水壶周围（用水壶可一键浇灌长大）
-                new Vector3(4.6f, 0f, -3.7f),
-                new Vector3(6.6f, 0f, -1.8f),
-                // 小路与草坪点缀（靠近任意小花按 E 都能浇水成长）
-                new Vector3(-2.3f, 0f, -5.6f),
-                new Vector3(2.5f, 0f, -5.2f),
-                new Vector3(-2.2f, 0f, 2.8f),
-                new Vector3(2.4f, 0f, 4.8f),
-                new Vector3(-5.4f, 0f, 1.6f),
-                new Vector3(6.6f, 0f, -0.4f),
-                new Vector3(-8.4f, 0f, -2.8f)
-            };
-            for (int i = 0; i < flowerPositions.Length; i++)
-            {
-                GameObject flowerObj = InstantiateArtModel("花朵", decorRoot.transform, flowerPositions[i], 0.78f + (i % 3) * 0.06f, i * 48f, false, true);
-                if (flowerObj != null)
-                {
-                    flowerObj.name = $"GrowableFlower_{i + 1}";
-                    FarmInteractable flowerInteract = flowerObj.AddComponent<FarmInteractable>();
-                    flowerInteract.propMode = FarmPropMode.GrowableFlower;
-                    flowerInteract.maxGrowthStage = 2;
-                    flowerInteract.bonusSfxSource = sfxSource;
-                    flowerInteract.customRange = 2.6f;
-                }
-            }
-
-            // 8. 动态振翅蝴蝶（在花坛与果园上方扇动双翼轻柔盘旋）
-            // 蝴蝶.fbx 自身 +Y 为头部前进方向、+Z 为背部朝上、±X 为左右翅膀 -> 绕 X(-90°) 再绕 Y(180°) 对齐 Unity (+Z前进, +Y朝上)
+            // 7. 动态振翅蝴蝶（2 只在阳光花丛上空飞舞，2 只在东侧花坛与果园上空盘旋）
             Vector3[] butterflyCenters =
             {
-                new Vector3(-4.6f, 1.60f, -1.9f),
+                new Vector3(-5.5f, 1.55f, -1.6f),
+                new Vector3(-4.9f, 1.85f, -1.2f),
                 new Vector3(5.0f, 1.65f, -2.0f),
-                new Vector3(-1.0f, 2.05f, 5.2f),
-                new Vector3(4.8f, 1.95f, 4.6f)
+                new Vector3(2.0f, 2.05f, 5.2f)
             };
             Quaternion butterflyFixRot = Quaternion.Euler(-90f, 180f, 0f);
             for (int i = 0; i < butterflyCenters.Length; i++)
@@ -830,31 +854,31 @@ namespace GuduRehab.EditorTools
             Color accentOrange = new Color(0.91f, 0.44f, 0.20f, 1f);
 
             // =================================================================
-            // 1. 左上角：圆角治愈风《今日农场康复任务卡》（含进度条 + 3 条独立任务行）
+            // 1. 左上角：圆角治愈风《今日农场康复任务卡》（含进度条 + 6 条独立任务行）
             // =================================================================
             RectTransform taskPanel = CreatePanel(canvasObj.transform, "TaskPanel",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(28f, -24f), new Vector2(560f, 336f), cardIvory);
+                new Vector2(26f, -20f), new Vector2(560f, 428f), cardIvory);
             hud.taskCardBg = taskPanel.GetComponent<Image>();
 
             RectTransform headerStrip = CreatePanel(taskPanel, "HeaderStrip",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(14f, -14f), new Vector2(532f, 54f), new Color(0.90f, 0.96f, 0.92f, 1f));
+                new Vector2(14f, -12f), new Vector2(532f, 48f), new Color(0.90f, 0.96f, 0.92f, 1f));
             hud.taskHeaderBg = headerStrip.GetComponent<Image>();
 
-            CreateText(headerStrip, "Title", "阳光小农场 · 康复小任务", uiFont, 24, FontStyle.Bold, accentGreen,
-                new Vector2(18f, -8f), new Vector2(360f, 38f), TextAnchor.MiddleLeft);
+            CreateText(headerStrip, "Title", "阳光小农场 · 康复小任务", uiFont, 23, FontStyle.Bold, accentGreen,
+                new Vector2(18f, -6f), new Vector2(360f, 36f), TextAnchor.MiddleLeft);
 
             RectTransform countBadge = CreatePanel(headerStrip, "CountBadge",
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-12f, 0f), new Vector2(124f, 34f), new Color(0.93f, 0.62f, 0.24f, 1f));
+                new Vector2(-12f, 0f), new Vector2(124f, 32f), new Color(0.93f, 0.62f, 0.24f, 1f));
             hud.taskCountBadgeBg = countBadge.GetComponent<Image>();
-            hud.taskCountBadgeText = CreateStretchedText(countBadge, "CountText", "0 / 3", uiFont, 18, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            hud.taskCountBadgeText = CreateStretchedText(countBadge, "CountText", "0 / 6", uiFont, 17, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
             // 进度条轨道 + 填充条
             RectTransform track = CreatePanel(taskPanel, "ProgressTrack",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(18f, -78f), new Vector2(524f, 12f), new Color(0.85f, 0.90f, 0.87f, 1f));
+                new Vector2(18f, -68f), new Vector2(524f, 10f), new Color(0.85f, 0.90f, 0.87f, 1f));
             hud.taskProgressTrack = track.GetComponent<Image>();
 
             GameObject fillObj = new GameObject("ProgressFill");
@@ -868,38 +892,42 @@ namespace GuduRehab.EditorTools
             fillRt.offsetMax = Vector2.zero;
             hud.taskProgressFill = fillImg;
 
-            // 3 条独立彩色任务行
-            hud.taskRowBgs = new Image[3];
-            hud.taskBadgeBgs = new Image[3];
-            hud.taskBadgeTexts = new Text[3];
-            hud.taskTitleTexts = new Text[3];
+            // 6 条独立彩色任务行
+            int taskCount = FarmTaskManager.TotalTaskCount;
+            hud.taskRowBgs = new Image[taskCount];
+            hud.taskBadgeBgs = new Image[taskCount];
+            hud.taskBadgeTexts = new Text[taskCount];
+            hud.taskTitleTexts = new Text[taskCount];
             string[] initTitles =
             {
                 "1. 按住 V 键向阿狸打招呼",
-                "2. 采摘成熟红苹果  0/3",
-                "3. 把苹果放进阿狸身旁的果篮  0/3"
+                "2. 去广场旁按 E 拿起小水壶",
+                "3. 提水壶给阳光花丛浇水开花  0/2",
+                "4. 采摘成熟红苹果  0/3",
+                "5. 把苹果放进阿狸身旁的果篮  0/3",
+                "6. 转动果园入口的祈愿小风车"
             };
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < taskCount; i++)
             {
-                float y = -102f - i * 54f;
+                float y = -88f - i * 45f;
                 RectTransform row = CreatePanel(taskPanel, $"TaskRow_{i + 1}",
                     new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(16f, y), new Vector2(528f, 46f), new Color(0.96f, 0.96f, 0.93f, 0.95f));
+                    new Vector2(16f, y), new Vector2(528f, 40f), new Color(0.96f, 0.96f, 0.93f, 0.95f));
                 hud.taskRowBgs[i] = row.GetComponent<Image>();
 
                 RectTransform badge = CreatePanel(row, "StatusBadge",
                     new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(10f, 0f), new Vector2(104f, 30f), new Color(0.93f, 0.62f, 0.24f, 1f));
+                    new Vector2(10f, 0f), new Vector2(96f, 26f), new Color(0.93f, 0.62f, 0.24f, 1f));
                 hud.taskBadgeBgs[i] = badge.GetComponent<Image>();
-                hud.taskBadgeTexts[i] = CreateStretchedText(badge, "BadgeText", "● 待完成", uiFont, 16, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                hud.taskBadgeTexts[i] = CreateStretchedText(badge, "BadgeText", "● 待完成", uiFont, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
-                hud.taskTitleTexts[i] = CreateText(row, "TaskTitle", initTitles[i], uiFont, 20, FontStyle.Bold, darkText,
-                    new Vector2(126f, -5f), new Vector2(392f, 36f), TextAnchor.MiddleLeft);
+                hud.taskTitleTexts[i] = CreateText(row, "TaskTitle", initTitles[i], uiFont, 18, FontStyle.Bold, darkText,
+                    new Vector2(118f, -4f), new Vector2(400f, 32f), TextAnchor.MiddleLeft);
             }
 
-            hud.statsText = CreateText(taskPanel, "Stats", "", uiFont, 17, FontStyle.Normal, new Color(0.38f, 0.45f, 0.42f, 1f),
-                new Vector2(20f, -268f), new Vector2(520f, 56f), TextAnchor.UpperLeft);
+            hud.statsText = CreateText(taskPanel, "Stats", "", uiFont, 16, FontStyle.Normal, new Color(0.38f, 0.45f, 0.42f, 1f),
+                new Vector2(18f, -364f), new Vector2(524f, 52f), TextAnchor.UpperLeft);
 
             // =================================================================
             // 2. 右上角：紧凑 AI 状态与操作卡

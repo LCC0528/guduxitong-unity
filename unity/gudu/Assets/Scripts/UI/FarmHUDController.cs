@@ -27,11 +27,11 @@ namespace GuduRehab.UI
         public Image taskCountBadgeBg;
         public Text taskCountBadgeText;
 
-        [Header("3 Task Rows")]
-        public Image[] taskRowBgs = new Image[3];
-        public Image[] taskBadgeBgs = new Image[3];
-        public Text[] taskBadgeTexts = new Text[3];
-        public Text[] taskTitleTexts = new Text[3];
+        [Header("6 Task Rows")]
+        public Image[] taskRowBgs = new Image[6];
+        public Image[] taskBadgeBgs = new Image[6];
+        public Text[] taskBadgeTexts = new Text[6];
+        public Text[] taskTitleTexts = new Text[6];
         public Text statsText;
 
         [Header("Top-Right Status Panel")]
@@ -98,7 +98,7 @@ namespace GuduRehab.UI
             UIStyleHelper.ApplyPillStyle(taskProgressFill, _badgeDone);
             UIStyleHelper.ApplyPillStyle(taskCountBadgeBg, _badgePending);
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < FarmTaskManager.TotalTaskCount; i++)
             {
                 if (i < taskRowBgs.Length) UIStyleHelper.ApplyCardStyle(taskRowBgs[i], _rowPendingBg, false);
                 if (i < taskBadgeBgs.Length) UIStyleHelper.ApplyPillStyle(taskBadgeBgs[i], _badgePending);
@@ -221,12 +221,13 @@ namespace GuduRehab.UI
         {
             if (taskManager == null) return;
 
+            int total = FarmTaskManager.TotalTaskCount;
             int doneCount = taskManager.CompletedTaskCount;
-            _targetProgressFill = Mathf.Clamp01(doneCount / 3f);
+            _targetProgressFill = Mathf.Clamp01((float)doneCount / total);
 
             if (taskCountBadgeText != null)
             {
-                taskCountBadgeText.text = taskManager.AllTasksCompleted ? "★ 全部完成" : $"{doneCount} / 3";
+                taskCountBadgeText.text = taskManager.AllTasksCompleted ? "★ 全部完成" : $"{doneCount} / {total}";
             }
             if (taskCountBadgeBg != null)
             {
@@ -236,23 +237,28 @@ namespace GuduRehab.UI
             int target = taskManager.targetAppleCount;
             int pickedShown = Mathf.Min(taskManager.TotalPickedApples, target);
             int deliveredShown = Mathf.Min(taskManager.ApplesDelivered, target);
+            int waterShown = Mathf.Min(taskManager.FlowerPatchStage, taskManager.targetWaterStages);
 
             string pickExtra = taskManager.TotalPickedApples > target ? $"（共采 {taskManager.TotalPickedApples}）" : "";
             string deliverExtra = taskManager.ApplesDelivered > target ? $"（共放 {taskManager.ApplesDelivered}）" : "";
 
             UpdateTaskRow(0, taskManager.TaskGreetDone, "1. 按住 V 键向阿狸打招呼");
-            UpdateTaskRow(1, taskManager.TaskPickDone, $"2. 采摘成熟红苹果  {pickedShown}/{target}{pickExtra}");
-            UpdateTaskRow(2, taskManager.TaskDeliverDone, $"3. 把苹果放进阿狸身旁的果篮  {deliveredShown}/{target}{deliverExtra}");
+            UpdateTaskRow(1, taskManager.TaskPickupCanDone, "2. 去广场旁按 E 拿起小水壶");
+            UpdateTaskRow(2, taskManager.TaskWaterPatchDone, $"3. 提水壶给阳光花丛浇水开花  {waterShown}/{taskManager.targetWaterStages}");
+            UpdateTaskRow(3, taskManager.TaskPickDone, $"4. 采摘成熟红苹果  {pickedShown}/{target}{pickExtra}");
+            UpdateTaskRow(4, taskManager.TaskDeliverDone, $"5. 把苹果放进阿狸身旁的果篮  {deliveredShown}/{target}{deliverExtra}");
+            UpdateTaskRow(5, taskManager.TaskWindmillDone, "6. 转动果园入口的祈愿小风车");
 
             if (statsText != null)
             {
-                statsText.text = $"背包红苹果：{taskManager.ApplesInBag} 个   ·   盛开花朵：{taskManager.BloomedFlowerCount} 朵   ·   求助：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 采摘/浇花/放篮子   ·   按住 V 说话   ·   滚轮缩放";
+                string canState = taskManager.HasWateringCan ? "已拿小水壶" : "未拿水壶";
+                statsText.text = $"工具：{canState}   ·   背包红苹果：{taskManager.ApplesInBag} 个   ·   求助：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 拿水壶/浇花/采摘/转风车   ·   按住 V 说话";
             }
         }
 
         private void UpdateTaskRow(int index, bool completed, string title)
         {
-            if (index < 0 || index >= 3) return;
+            if (index < 0 || index >= FarmTaskManager.TotalTaskCount) return;
             if (index < taskRowBgs.Length && taskRowBgs[index] != null)
             {
                 taskRowBgs[index].color = completed ? _rowDoneBg : _rowPendingBg;

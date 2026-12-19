@@ -11,23 +11,33 @@ namespace GuduRehab.Farm
     public enum FarmTaskStage
     {
         GreetAli = 0,
-        PickApples = 1,
-        DeliverToBasket = 2,
-        AllCompleted = 3
+        PickupWateringCan = 1,
+        WaterFlowerPatch = 2,
+        PickApples = 3,
+        DeliverToBasket = 4,
+        SpinWindmill = 5,
+        AllCompleted = 6
     }
 
     /// <summary>
-    /// 农场三项结构化康复任务管理器（支持任意顺序独立实时勾选完成），
-    /// 并为 DeepSeek 组装实时任务状态与空间方位上下文。
+    /// 农场六项结构化康复任务管理器（支持任意顺序独立实时勾选完成），
+    /// 同步驱动蝴蝶振翅盘旋、单水壶拾取/大片花丛浇水开花、祈愿小风车探索，
+    /// 并为 DeepSeek 组装实时任务进度与空间方位上下文。
     /// </summary>
     public class FarmTaskManager : MonoBehaviour
     {
         public static FarmTaskManager Instance { get; private set; }
 
+        public const int TotalTaskCount = 6;
+
         public int targetAppleCount = 3;
+        public int targetWaterStages = 2;
         public Transform playerTransform;
         public AliCompanion aliCompanion;
         public FruitBasket fruitBasket;
+        public Transform wateringCanTransform;
+        public Transform flowerPatchTransform;
+        public Transform windmillTransform;
         public AudioSource sfxAudioSource;
         public List<Transform> flutteringButterflies = new List<Transform>();
 
@@ -35,15 +45,27 @@ namespace GuduRehab.Farm
         private readonly List<Transform> _butterflyLeftWings = new List<Transform>();
         private readonly List<Transform> _butterflyRightWings = new List<Transform>();
 
-        public bool HasWateringCan { get; private set; }
-        public int WateredFlowerCount { get; private set; }
-        public int BloomedFlowerCount { get; private set; }
+        public FarmInteractable HeldWateringCan { get; private set; }
+        public bool HasWateringCan => HeldWateringCan != null;
+        public int FlowerPatchStage { get; private set; }
 
+        // 6 项独立康复任务完成状态
         public bool TaskGreetDone { get; private set; }
+        public bool TaskPickupCanDone { get; private set; }
+        public bool TaskWaterPatchDone { get; private set; }
         public bool TaskPickDone { get; private set; }
         public bool TaskDeliverDone { get; private set; }
-        public int CompletedTaskCount => (TaskGreetDone ? 1 : 0) + (TaskPickDone ? 1 : 0) + (TaskDeliverDone ? 1 : 0);
-        public bool AllTasksCompleted => TaskGreetDone && TaskPickDone && TaskDeliverDone;
+        public bool TaskWindmillDone { get; private set; }
+
+        public int CompletedTaskCount =>
+            (TaskGreetDone ? 1 : 0) +
+            (TaskPickupCanDone ? 1 : 0) +
+            (TaskWaterPatchDone ? 1 : 0) +
+            (TaskPickDone ? 1 : 0) +
+            (TaskDeliverDone ? 1 : 0) +
+            (TaskWindmillDone ? 1 : 0);
+
+        public bool AllTasksCompleted => CompletedTaskCount >= TotalTaskCount;
 
         public FarmTaskStage CurrentStage
         {
@@ -51,8 +73,11 @@ namespace GuduRehab.Farm
             {
                 if (AllTasksCompleted) return FarmTaskStage.AllCompleted;
                 if (!TaskGreetDone) return FarmTaskStage.GreetAli;
+                if (!TaskPickupCanDone) return FarmTaskStage.PickupWateringCan;
+                if (!TaskWaterPatchDone) return FarmTaskStage.WaterFlowerPatch;
                 if (!TaskPickDone) return FarmTaskStage.PickApples;
-                return FarmTaskStage.DeliverToBasket;
+                if (!TaskDeliverDone) return FarmTaskStage.DeliverToBasket;
+                return FarmTaskStage.SpinWindmill;
             }
         }
 
@@ -103,8 +128,7 @@ namespace GuduRehab.Farm
         }
 
         /// <summary>
-        /// 绑定蝴蝶左右翅膀枢轴（优先读取 FarmSceneBuilder 预建的 LeftWingPivot / RightWingPivot；
-        /// 若旧场景未预建，则在运行时自动按左右 X 坐标为双翼创建铰链枢轴）。
+        /// 绑定蝴蝶左右翅膀枢轴（优先读取 FarmSceneBuilder 预建的 LeftWingPivot / RightWingPivot）。
         /// </summary>
         private static void ResolveButterflyWingPivots(Transform bf, out Transform leftWing, out Transform rightWing)
         {
@@ -137,7 +161,9 @@ namespace GuduRehab.Farm
                 Vector3 localMin = bf.InverseTransformPoint(mr.bounds.min);
                 Vector3 localMax = bf.InverseTransformPoint(mr.bounds.max);
                 bool isLeft = localCenter.x < 0f;
-                float hingeX = isLeft ? Mathf.Min(0f, Mathf.Max(localMin.x, localMax.x)) : Mathf.Max(0f, Mathf.Min(localMin.x, localMax.x));
+                float hingeX = isLeft
+                    ? Mathf.Min(0f, Mathf.Max(localMin.x, localMax.x))
+                    : Mathf.Max(0f, Mathf.Min(localMin.x, localMax.x));
 
                 GameObject pivotObj = new GameObject(isLeft ? "LeftWingPivot" : "RightWingPivot");
                 pivotObj.transform.SetParent(bf, false);
@@ -161,7 +187,7 @@ namespace GuduRehab.Farm
                 // 1. 扇动翅膀动画（左右翼围绕躯干中轴 +Z 对称上下扇动）
                 float flapFreq = 12.5f + (i % 3) * 1.5f;
                 float flapWave = Mathf.Sin(Time.time * flapFreq + i * 2.1f);
-                float flapDeg = flapWave * 38f - 4f; // 上扬 +34° / 下扑 -42°
+                float flapDeg = flapWave * 38f - 4f;
 
                 Transform lw = i < _butterflyLeftWings.Count ? _butterflyLeftWings[i] : null;
                 Transform rw = i < _butterflyRightWings.Count ? _butterflyRightWings[i] : null;
@@ -172,7 +198,7 @@ namespace GuduRehab.Farm
                 float speed = 0.68f + i * 0.10f;
                 float t = Time.time * speed + i * 1.6f;
                 float rx = 1.45f + (i % 2) * 0.45f;
-                float rz = 0.72f + (i % 2) * 0.25f;
+                float rz = 0.75f + (i % 2) * 0.25f;
                 float liftPulse = -flapWave * 0.035f;
 
                 Vector3 nextPos = _butterflyCenters[i] + new Vector3(
@@ -208,29 +234,6 @@ namespace GuduRehab.Farm
             }
         }
 
-        public void SetWateringCanPicked(bool picked)
-        {
-            HasWateringCan = picked;
-        }
-
-        public void NotifyFlowerWatered(bool fullyBloomed, string toastMessage)
-        {
-            WateredFlowerCount++;
-            if (fullyBloomed)
-            {
-                BloomedFlowerCount++;
-            }
-            _stageInteractions++;
-            if (!string.IsNullOrEmpty(toastMessage))
-            {
-                OnSystemToast?.Invoke(toastMessage);
-            }
-            if (fullyBloomed)
-            {
-                OnTaskStateChanged?.Invoke();
-            }
-        }
-
         public void NotifyGreetedAli()
         {
             if (TaskGreetDone) return;
@@ -241,19 +244,52 @@ namespace GuduRehab.Farm
             PlaySfx(_successClip);
             aliCompanion?.PlayHappyHop();
 
-            if (AllTasksCompleted)
-            {
-                OnSystemToast?.Invoke("太棒了小奥！今日三项农场任务已全部完成，阿狸为你鼓掌！");
-            }
-            else if (!TaskPickDone)
-            {
-                OnSystemToast?.Invoke("任务 1 已完成！接下来去果树下采摘 3 个红苹果吧～");
-            }
-            else if (!TaskDeliverDone)
-            {
-                OnSystemToast?.Invoke("任务 1 已完成！快把背包里的红苹果放进阿狸身旁的果篮吧～");
-            }
+            OnSystemToast?.Invoke(AllTasksCompleted
+                ? "太棒了小奥！今日六项农场康复任务全部完成，阿狸为你鼓掌！"
+                : "任务 1 完成！接下来去广场旁按 E 拿起小水壶，或自由探索农场吧～");
+            OnTaskStateChanged?.Invoke();
+        }
 
+        public void NotifyWateringCanPicked(FarmInteractable can)
+        {
+            HeldWateringCan = can;
+            _stageInteractions++;
+
+            if (!TaskPickupCanDone)
+            {
+                TaskPickupCanDone = true;
+                RecordCompletedTask("pickup_watering_can", "拿起广场旁的小水壶");
+                PlaySfx(_successClip);
+                aliCompanion?.PlayHappyHop();
+
+                OnSystemToast?.Invoke(AllTasksCompleted
+                    ? "太棒了小奥！今日六项农场康复任务全部完成！"
+                    : "任务 2 完成！小奥拿起了小水壶，快去左边的阳光花丛旁按 E 浇水让花儿开放吧！");
+            }
+            OnTaskStateChanged?.Invoke();
+        }
+
+        public void NotifyFlowerPatchWatered(int currentStage, int maxStage)
+        {
+            FlowerPatchStage = currentStage;
+            targetWaterStages = Mathf.Max(1, maxStage);
+            _stageInteractions++;
+
+            if (!TaskWaterPatchDone && currentStage >= targetWaterStages)
+            {
+                TaskWaterPatchDone = true;
+                RecordCompletedTask("water_flower_patch", "提水壶给阳光花丛浇水开花");
+                PlaySfx(_successClip);
+                aliCompanion?.PlayHappyHop();
+
+                OnSystemToast?.Invoke(AllTasksCompleted
+                    ? "太棒了小奥！今日六项农场康复任务全部完成，阳光小农场开满鲜花啦！"
+                    : "任务 3 完成！整片阳光花丛都灿烂盛开啦，花儿和蝴蝶都在谢谢你呢！");
+            }
+            else
+            {
+                OnSystemToast?.Invoke($"哗啦啦～花丛喝饱水长高啦！再按一次 E 就能让整片花丛完全盛开（{currentStage}/{targetWaterStages}）");
+            }
             OnTaskStateChanged?.Invoke();
         }
 
@@ -270,14 +306,9 @@ namespace GuduRehab.Farm
                 PlaySfx(_successClip);
                 aliCompanion?.PlayHappyHop();
 
-                if (AllTasksCompleted)
-                {
-                    OnSystemToast?.Invoke("恭喜小奥！今日三项农场小任务全部完成！");
-                }
-                else
-                {
-                    OnSystemToast?.Invoke("任务 2 已完成！红苹果摘够啦，快去放到阿狸身旁的果篮里吧！");
-                }
+                OnSystemToast?.Invoke(AllTasksCompleted
+                    ? "恭喜小奥！今日六项农场康复任务全部完成！"
+                    : "任务 4 完成！红苹果摘够啦，快放到阿狸身旁的果篮里吧！");
             }
             else if (!TaskPickDone)
             {
@@ -307,18 +338,9 @@ namespace GuduRehab.Farm
                 PlaySfx(_successClip);
                 aliCompanion?.PlayHappyHop();
 
-                if (AllTasksCompleted)
-                {
-                    OnSystemToast?.Invoke("恭喜小奥！今日三项农场小任务全部完成，阿狸为你鼓掌！");
-                }
-                else if (!TaskGreetDone)
-                {
-                    OnSystemToast?.Invoke("任务 3 已完成！最后按住 V 键跟阿狸打个招呼就大功告成啦～");
-                }
-                else
-                {
-                    OnSystemToast?.Invoke("任务 3 已完成！果篮装满红苹果啦！");
-                }
+                OnSystemToast?.Invoke(AllTasksCompleted
+                    ? "恭喜小奥！今日六项农场康复任务全部完成，阿狸为你鼓掌！"
+                    : "任务 5 完成！果篮装满红苹果啦，阿狸好开心！");
             }
             else if (!TaskDeliverDone)
             {
@@ -334,16 +356,41 @@ namespace GuduRehab.Farm
             return ApplesDelivered;
         }
 
+        public void NotifyWindmillSpun()
+        {
+            _stageInteractions++;
+            aliCompanion?.PlayHappyHop();
+
+            if (!TaskWindmillDone)
+            {
+                TaskWindmillDone = true;
+                RecordCompletedTask("spin_windmill", "转动果园入口的祈愿小风车");
+                PlaySfx(_successClip);
+
+                OnSystemToast?.Invoke(AllTasksCompleted
+                    ? "恭喜小奥！今日六项农场康复任务全部完成，你真是个了不起的小农夫！"
+                    : "任务 6 完成！祈愿小风车迎着微风欢快地转起来啦！");
+                OnTaskStateChanged?.Invoke();
+            }
+            else
+            {
+                OnSystemToast?.Invoke("叮铃铃～祈愿小风车又欢快地转了一圈，带来一阵清凉微风！");
+            }
+        }
+
         public void RestartAllTasks()
         {
             TaskGreetDone = false;
+            TaskPickupCanDone = false;
+            TaskWaterPatchDone = false;
             TaskPickDone = false;
             TaskDeliverDone = false;
+            TaskWindmillDone = false;
+
+            HeldWateringCan = null;
+            FlowerPatchStage = 0;
             ApplesInBag = 0;
             ApplesDelivered = 0;
-            HasWateringCan = false;
-            WateredFlowerCount = 0;
-            BloomedFlowerCount = 0;
             CurrentStageHelpCount = 0;
             _stageInteractions = 0;
             _sessionStartTime = Time.time;
@@ -358,14 +405,14 @@ namespace GuduRehab.Farm
             FarmInteractable[] props = FindObjectsByType<FarmInteractable>(FindObjectsInactive.Include);
             for (int i = 0; i < props.Length; i++)
             {
-                if (props[i] != null && props[i].propMode == FarmPropMode.GrowableFlower)
+                if (props[i] != null && props[i].propMode != FarmPropMode.Default)
                 {
-                    props[i].ResetFlower();
+                    props[i].ResetProp();
                 }
             }
 
             fruitBasket?.ResetBasket();
-            OnSystemToast?.Invoke("已重新开始农场体验！可以按住 V 跟阿狸打招呼，或去果树下摘红苹果～");
+            OnSystemToast?.Invoke("已重新开始农场体验！可以按住 V 跟阿狸打招呼，或拿起水壶去给花丛浇水～");
             OnTaskStateChanged?.Invoke();
         }
 
@@ -392,54 +439,57 @@ namespace GuduRehab.Farm
         {
             if (AllTasksCompleted)
             {
-                return "今日农场三项小任务已全部完成！可以继续跟阿狸自由聊天～";
+                return "今日农场六项小任务已全部完成！可以继续跟阿狸自由聊天～";
             }
-            if (!TaskGreetDone)
-            {
-                return "任务 1：按住 V 键向阿狸打招呼";
-            }
-            if (!TaskPickDone)
-            {
-                return $"任务 2：去果树下按 E 采摘红苹果（{Mathf.Min(TotalPickedApples, targetAppleCount)}/{targetAppleCount}）";
-            }
-            return $"任务 3：把红苹果放进阿狸身旁的果篮（{Mathf.Min(ApplesDelivered, targetAppleCount)}/{targetAppleCount}）";
+            if (!TaskGreetDone) return "任务 1：按住 V 键向阿狸打招呼";
+            if (!TaskPickupCanDone) return "任务 2：去广场旁按 E 拿起小水壶";
+            if (!TaskWaterPatchDone) return $"任务 3：提水壶去花丛旁按 E 浇水开花（{FlowerPatchStage}/{targetWaterStages}）";
+            if (!TaskPickDone) return $"任务 4：去果树下按 E 采摘红苹果（{Mathf.Min(TotalPickedApples, targetAppleCount)}/{targetAppleCount}）";
+            if (!TaskDeliverDone) return $"任务 5：把红苹果放进阿狸身旁的果篮（{Mathf.Min(ApplesDelivered, targetAppleCount)}/{targetAppleCount}）";
+            return "任务 6：去果园入口按 E 转动祈愿小风车";
         }
 
         public string GetLiveContextForAI()
         {
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine($"总任务完成进度：{CompletedTaskCount}/3");
+            sb.AppendLine($"总任务完成进度：{CompletedTaskCount}/{TotalTaskCount}");
             sb.AppendLine($"- 任务1（向阿狸打招呼）：{(TaskGreetDone ? "已完成" : "未完成")}");
-            sb.AppendLine($"- 任务2（采摘{targetAppleCount}个红苹果）：{(TaskPickDone ? "已完成" : $"进行中，已采 {TotalPickedApples}/{targetAppleCount}")}");
-            sb.AppendLine($"- 任务3（把红苹果放进果篮）：{(TaskDeliverDone ? "已完成" : $"进行中，已放入 {ApplesDelivered}/{targetAppleCount}")}");
+            sb.AppendLine($"- 任务2（拿起广场旁的小水壶）：{(TaskPickupCanDone ? "已完成，正拿在手里" : "未完成")}");
+            sb.AppendLine($"- 任务3（给阳光花丛浇水开花）：{(TaskWaterPatchDone ? "已完成，整片花丛已盛开" : $"进行中，进度 {FlowerPatchStage}/{targetWaterStages}")}");
+            sb.AppendLine($"- 任务4（采摘{targetAppleCount}个红苹果）：{(TaskPickDone ? "已完成" : $"进行中，已采 {TotalPickedApples}/{targetAppleCount}")}");
+            sb.AppendLine($"- 任务5（把红苹果放进果篮）：{(TaskDeliverDone ? "已完成" : $"进行中，已放入 {ApplesDelivered}/{targetAppleCount}")}");
+            sb.AppendLine($"- 任务6（转动果园入口小风车）：{(TaskWindmillDone ? "已完成" : "未完成")}");
             sb.AppendLine($"当前建议下一步：{GetCurrentTaskShortTitle()}");
-            sb.AppendLine($"背包里红苹果数量：{ApplesInBag}，果篮里已放入数量：{ApplesDelivered}");
-            if (WateredFlowerCount > 0 || BloomedFlowerCount > 0)
-            {
-                sb.AppendLine($"趣味浇花互动：已浇花 {WateredFlowerCount} 次，已完全绽放 {BloomedFlowerCount} 朵小花");
-            }
-            sb.AppendLine($"本局累计求助次数：{TotalHelpCount}，已体验时长：{Mathf.RoundToInt(Time.time - _sessionStartTime)} 秒");
+            sb.AppendLine($"背包红苹果：{ApplesInBag}，果篮红苹果：{ApplesDelivered}，累计求助：{TotalHelpCount}次，已体验：{Mathf.RoundToInt(Time.time - _sessionStartTime)}秒");
 
             if (playerTransform != null)
             {
                 Vector3 p = playerTransform.position;
                 if (aliCompanion != null)
                 {
-                    sb.AppendLine($"阿狸距离小奥：{DescribeRelativeDirection(p, aliCompanion.transform.position)}");
+                    sb.AppendLine($"阿狸位置：{DescribeRelativeDirection(p, aliCompanion.transform.position)}");
+                }
+                if (!HasWateringCan && wateringCanTransform != null)
+                {
+                    sb.AppendLine($"小水壶位置：{DescribeRelativeDirection(p, wateringCanTransform.position)}");
+                }
+                if (flowerPatchTransform != null)
+                {
+                    sb.AppendLine($"阳光花丛位置：{DescribeRelativeDirection(p, flowerPatchTransform.position)}");
                 }
                 if (fruitBasket != null)
                 {
-                    sb.AppendLine($"果篮距离小奥：{DescribeRelativeDirection(p, fruitBasket.transform.position)}");
+                    sb.AppendLine($"收获果篮位置：{DescribeRelativeDirection(p, fruitBasket.transform.position)}");
+                }
+                if (windmillTransform != null)
+                {
+                    sb.AppendLine($"祈愿小风车位置：{DescribeRelativeDirection(p, windmillTransform.position)}");
                 }
 
                 AppleItem nearest = FindNearestUnpickedApple(p);
                 if (nearest != null)
                 {
                     sb.AppendLine($"最近的一颗未采摘红苹果位置：{DescribeRelativeDirection(p, nearest.transform.position)}");
-                }
-                else
-                {
-                    sb.AppendLine("场景中所有红苹果都已经被采摘完毕。");
                 }
             }
 
@@ -450,33 +500,36 @@ namespace GuduRehab.Farm
         {
             if (AllTasksCompleted)
             {
-                return "小奥今天表现太棒啦！三项农场小任务都完成了，随时可以按住 V 键陪阿狸聊天哦！";
+                return "小奥今天表现太棒啦！六项农场小任务全都完成啦，随时可以按住 V 键陪阿狸聊天哦！";
             }
 
+            Vector3 p = playerTransform != null ? playerTransform.position : Vector3.zero;
+
+            if (!TaskPickupCanDone && wateringCanTransform != null)
+            {
+                return $"小奥别着急，小水壶就在你的{DescribeRelativeDirection(p, wateringCanTransform.position)}，走过去按 E 就能拿起来去浇花啦！";
+            }
+            if (!TaskWaterPatchDone && flowerPatchTransform != null)
+            {
+                return $"小奥已经拿到水壶啦！阳光花丛就在你的{DescribeRelativeDirection(p, flowerPatchTransform.position)}，走过去按 E 浇水，花朵就会绽放哦！";
+            }
             if (!TaskPickDone)
             {
                 int left = Mathf.Max(0, targetAppleCount - TotalPickedApples);
-                string dirText = "前面的果树下";
-                if (playerTransform != null)
-                {
-                    AppleItem nearest = FindNearestUnpickedApple(playerTransform.position);
-                    if (nearest != null)
-                    {
-                        dirText = DescribeRelativeDirection(playerTransform.position, nearest.transform.position);
-                    }
-                }
-                return $"小奥别着急，慢慢来哦！我们还需要再摘 {left} 个红苹果，最近的一颗就在你的{dirText}，走过去按 E 键就行啦！";
+                AppleItem nearest = FindNearestUnpickedApple(p);
+                string dirText = nearest != null ? DescribeRelativeDirection(p, nearest.transform.position) : "前面的果树下";
+                return $"我们还需要再摘 {left} 个红苹果，最近的一颗就在你的{dirText}，走过去按 E 键就能摘下来啦！";
             }
-
-            if (!TaskDeliverDone)
+            if (!TaskDeliverDone && fruitBasket != null)
             {
-                string basketDir = (playerTransform != null && fruitBasket != null)
-                    ? DescribeRelativeDirection(playerTransform.position, fruitBasket.transform.position)
-                    : "我身旁";
-                return $"小奥真棒，红苹果已经摘够啦！现在走到我身旁的果篮（在你的{basketDir}），按 E 键放进去吧！";
+                return $"红苹果摘够啦！现在走到我身旁的果篮（在你的{DescribeRelativeDirection(p, fruitBasket.transform.position)}），按 E 键放进去吧！";
+            }
+            if (!TaskWindmillDone && windmillTransform != null)
+            {
+                return $"最后去果园入口的祈愿小风车（在你的{DescribeRelativeDirection(p, windmillTransform.position)}），按 E 键转动它就大功告成啦！";
             }
 
-            return "你好呀小奥！你刚才把红苹果都整理得真整齐，阿狸为你点赞！";
+            return "你好呀小奥！阿狸一直陪着你，一步一步慢慢来就好哦！";
         }
 
         private AppleItem FindNearestUnpickedApple(Vector3 fromPos)
