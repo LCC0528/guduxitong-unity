@@ -1,0 +1,35 @@
+# API 密钥文件（严禁上传至 GitHub）
+secrets.json
+**/secrets.json
+*.env
+.env
+
+# Unity 自动生成的缓存与临时目录（兼容 unity/ 及 unity/gudu/ 等子目录）
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Bb]uild/
+**/[Bb]uilds/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+**/.vs/
+**/*.csproj
+**/*.sln
+**/*.user
+**/*.pidb
+**/*.booproj
+**/*.svd
+**/*.pdb
+**/*.opendb
+**/*.VC.db
+
+# 本地数据库运行时临时文件
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python / 系统临时文件
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

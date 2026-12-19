@@ -1,0 +1,712 @@
+using System.Collections.Generic;
+using GuduRehab.AI;
+using GuduRehab.Companion;
+using GuduRehab.Core;
+using GuduRehab.Data;
+using GuduRehab.Farm;
+using GuduRehab.Player;
+using GuduRehab.UI;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace GuduRehab.EditorTools
+{
+    /// <summary>
+    /// Unity 6 URP 一键生成阳光农场康复演示场景（含小奥、阿狸、果树、苹果、果篮、45°视角、AI语音与完整中文HUD）。
+    /// 使用方式：在 Unity 顶部菜单点击「孤独症康复平台 -> 一键生成农场演示场景」。
+    /// </summary>
+    public static class FarmSceneBuilder
+    {
+        private const string ScenePath = "Assets/Scenes/FarmRehabScene.unity";
+        private const string MaterialDir = "Assets/GeneratedMaterials";
+
+        [MenuItem("孤独症康复平台/一键生成农场演示场景", false, 1)]
+        public static void BuildFarmScene()
+        {
+            EnsureFolders();
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Font uiFont = ChineseFontHelper.GetChineseFont(26);
+
+            // 1. 准备 URP 材质
+            Material matGrass = GetOrCreateMat("Mat_Grass", new Color(0.55f, 0.78f, 0.42f), 0.12f);
+            Material matDirt = GetOrCreateMat("Mat_DirtPath", new Color(0.84f, 0.73f, 0.56f), 0.1f);
+            Material matWood = GetOrCreateMat("Mat_Wood", new Color(0.56f, 0.37f, 0.22f), 0.18f);
+            Material matWoodLight = GetOrCreateMat("Mat_WoodLight", new Color(0.75f, 0.56f, 0.36f), 0.18f);
+            Material matLeaves = GetOrCreateMat("Mat_Leaves", new Color(0.28f, 0.63f, 0.31f), 0.15f);
+            Material matLeavesLight = GetOrCreateMat("Mat_LeavesLight", new Color(0.42f, 0.74f, 0.35f), 0.15f);
+            Material matApple = GetOrCreateMat("Mat_AppleRed", new Color(0.90f, 0.20f, 0.18f), 0.55f);
+            Material matRoof = GetOrCreateMat("Mat_CottageRoof", new Color(0.82f, 0.36f, 0.26f), 0.2f);
+            Material matWall = GetOrCreateMat("Mat_CottageWall", new Color(0.96f, 0.92f, 0.82f), 0.12f);
+
+            Material matSkin = GetOrCreateMat("Mat_Skin", new Color(0.98f, 0.84f, 0.72f), 0.15f);
+            Material matXiaoAoCloth = GetOrCreateMat("Mat_XiaoAoBlue", new Color(0.25f, 0.56f, 0.85f), 0.2f);
+            Material matXiaoAoCap = GetOrCreateMat("Mat_XiaoAoYellow", new Color(0.98f, 0.78f, 0.24f), 0.25f);
+            Material matXiaoAoBag = GetOrCreateMat("Mat_XiaoAoBag", new Color(0.26f, 0.65f, 0.48f), 0.2f);
+
+            Material matAliOrange = GetOrCreateMat("Mat_AliOrange", new Color(0.94f, 0.47f, 0.24f), 0.22f);
+            Material matAliCream = GetOrCreateMat("Mat_AliCream", new Color(0.99f, 0.94f, 0.84f), 0.18f);
+            Material matDark = GetOrCreateMat("Mat_DarkEyes", new Color(0.14f, 0.12f, 0.12f), 0.4f);
+
+            // 2. 光照与环境
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.62f, 0.66f, 0.64f);
+
+            GameObject lightObj = new GameObject("Directional Light");
+            Light dirLight = lightObj.AddComponent<Light>();
+            dirLight.type = LightType.Directional;
+            dirLight.color = new Color(1f, 0.96f, 0.88f);
+            dirLight.intensity = 1.25f;
+            dirLight.shadows = LightShadows.Soft;
+            lightObj.transform.rotation = Quaternion.Euler(50f, -32f, 0f);
+
+            // 3. 搭建农场环境
+            GameObject envRoot = new GameObject("FarmEnvironment");
+            BuildGroundAndPaths(envRoot.transform, matGrass, matDirt);
+            BuildFences(envRoot.transform, matWood, matWoodLight);
+            BuildCozyCottage(envRoot.transform, new Vector3(-9.5f, 0f, -6.5f), matWall, matRoof, matWood);
+
+            // 4. 创建 4 棵果树与 8 颗可采摘红苹果
+            GameObject orchardRoot = new GameObject("AppleOrchard");
+            orchardRoot.transform.SetParent(envRoot.transform);
+            Vector3[] treePositions =
+            {
+                new Vector3(-7.2f, 0f, 4.8f),
+                new Vector3(-1.2f, 0f, 7.2f),
+                new Vector3(5.2f, 0f, 6.2f),
+                new Vector3(8.2f, 0f, 0.8f)
+            };
+            for (int i = 0; i < treePositions.Length; i++)
+            {
+                BuildAppleTree(orchardRoot.transform, $"AppleTree_{i + 1}", treePositions[i],
+                    matWood, matLeaves, matLeavesLight, matApple, i);
+            }
+
+            // 5. 创建玩家「小奥」
+            PlayerController player = BuildXiaoAo(new Vector3(0f, 0f, -4.6f),
+                matSkin, matXiaoAoCloth, matXiaoAoCap, matXiaoAoBag, matDark, uiFont);
+
+            // 6. 创建唯一小伙伴「阿狸」
+            AliCompanion ali = BuildAliCompanion(new Vector3(-0.6f, 0f, -1.2f),
+                player.transform, matAliOrange, matAliCream, matDark, uiFont);
+
+            // 7. 创建收获果篮（在阿狸身旁）
+            FruitBasket basket = BuildFruitBasket(new Vector3(1.5f, 0f, -1.3f), matWood, matWoodLight, matApple);
+
+            // 8. 创建 45° 斜俯跟随主摄像机
+            GameObject camObj = new GameObject("Main Camera");
+            camObj.tag = "MainCamera";
+            Camera cam = camObj.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.68f, 0.88f, 0.96f);
+            cam.fieldOfView = 42f;
+            camObj.AddComponent<AudioListener>();
+            IsometricCameraFollow camFollow = camObj.AddComponent<IsometricCameraFollow>();
+            camFollow.target = player.transform;
+            camFollow.offset = new Vector3(0f, 11.5f, -10.5f);
+            camFollow.fixedEulerAngles = new Vector3(47f, 0f, 0f);
+            camObj.transform.position = player.transform.position + camFollow.offset;
+            camObj.transform.rotation = Quaternion.Euler(camFollow.fixedEulerAngles);
+
+            // 9. 核心系统管理器（数据持久化 + 任务管理 + AI 语音控制器）
+            GameObject sysObj = new GameObject("GameSystems");
+            sysObj.AddComponent<RehabDataManager>();
+            AudioSource sfxSource = sysObj.AddComponent<AudioSource>();
+            sfxSource.playOnAwake = false;
+
+            FarmTaskManager taskMgr = sysObj.AddComponent<FarmTaskManager>();
+            taskMgr.targetAppleCount = 3;
+            taskMgr.playerTransform = player.transform;
+            taskMgr.aliCompanion = ali;
+            taskMgr.fruitBasket = basket;
+            taskMgr.sfxAudioSource = sfxSource;
+
+            VoiceChatController voiceCtrl = sysObj.AddComponent<VoiceChatController>();
+            voiceCtrl.aliCompanion = ali;
+
+            // 10. EventSystem（必须使用 InputSystemUIInputModule 以匹配 New Input System）
+            GameObject esObj = new GameObject("EventSystem");
+            esObj.AddComponent<EventSystem>();
+            esObj.AddComponent<InputSystemUIInputModule>();
+
+            // 11. 搭建中文 HUD Canvas 并自动绑定所有引用
+            BuildHUDCanvas(player, taskMgr, voiceCtrl, uiFont);
+
+            // 12. 保存场景并加入 Build Settings
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AddSceneToBuildSettings(ScenePath);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Selection.activeGameObject = camObj;
+            Debug.Log($"[FarmSceneBuilder] 已成功生成阳光农场演示场景：{ScenePath}");
+
+            EditorUtility.DisplayDialog(
+                "生成成功",
+                "已成功一键生成《阳光小农场》康复演示场景！\n\n" +
+                "现在可以直接点击顶部 ▶ Play 按钮开始试玩：\n" +
+                "• WASD / 方向键：控制小奥移动\n" +
+                "• 按住 V 键：与阿狸语音对话求助（也支持下方快捷按钮/打字）\n" +
+                "• 按 E 键：采摘红苹果、放入果篮\n\n" +
+                "提示：在根目录 secrets.json 填入密钥后，即可开启完整 DeepSeek + 百度语音体验。",
+                "好的，马上试玩");
+        }
+
+        private static void EnsureFolders()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
+                AssetDatabase.CreateFolder("Assets", "Scenes");
+            if (!AssetDatabase.IsValidFolder(MaterialDir))
+                AssetDatabase.CreateFolder("Assets", "GeneratedMaterials");
+        }
+
+        private static Material GetOrCreateMat(string matName, Color color, float smoothness)
+        {
+            string path = $"{MaterialDir}/{matName}.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                            ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                            ?? Shader.Find("Standard");
+
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (shader != null && mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static void BuildGroundAndPaths(Transform parent, Material matGrass, Material matDirt)
+        {
+            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ground.name = "FarmGround";
+            ground.transform.SetParent(parent);
+            ground.transform.position = new Vector3(0f, -0.5f, 0f);
+            ground.transform.localScale = new Vector3(34f, 1f, 30f);
+            ground.GetComponent<Renderer>().sharedMaterial = matGrass;
+
+            // 温馨土路（从广场延伸到果园）
+            CreateDecorativeBox("Path_Center", parent, new Vector3(0f, 0.01f, -2.5f), new Vector3(6.5f, 0.04f, 6.2f), matDirt);
+            CreateDecorativeBox("Path_North", parent, new Vector3(0f, 0.01f, 3.2f), new Vector3(2.4f, 0.04f, 6.5f), matDirt);
+            CreateDecorativeBox("Path_West", parent, new Vector3(-3.8f, 0.01f, 4.4f), new Vector3(5.6f, 0.04f, 2.0f), matDirt);
+            CreateDecorativeBox("Path_East", parent, new Vector3(4.2f, 0.01f, 3.4f), new Vector3(6.8f, 0.04f, 2.0f), matDirt);
+        }
+
+        private static void BuildFences(Transform parent, Material matWood, Material matWoodLight)
+        {
+            GameObject fenceRoot = new GameObject("WoodenFences");
+            fenceRoot.transform.SetParent(parent);
+
+            const float xBound = 14.5f;
+            const float zBound = 12.5f;
+
+            for (float x = -xBound; x <= xBound; x += 2.9f)
+            {
+                CreateFencePost(fenceRoot.transform, new Vector3(x, 0f, zBound), matWood);
+                CreateFencePost(fenceRoot.transform, new Vector3(x, 0f, -zBound), matWood);
+            }
+            for (float z = -zBound; z <= zBound; z += 2.5f)
+            {
+                CreateFencePost(fenceRoot.transform, new Vector3(-xBound, 0f, z), matWood);
+                CreateFencePost(fenceRoot.transform, new Vector3(xBound, 0f, z), matWood);
+            }
+
+            CreateDecorativeBox("Rail_North_Top", fenceRoot.transform, new Vector3(0f, 0.85f, zBound), new Vector3(xBound * 2f, 0.12f, 0.12f), matWoodLight);
+            CreateDecorativeBox("Rail_North_Mid", fenceRoot.transform, new Vector3(0f, 0.45f, zBound), new Vector3(xBound * 2f, 0.12f, 0.12f), matWoodLight);
+            CreateDecorativeBox("Rail_South_Top", fenceRoot.transform, new Vector3(0f, 0.85f, -zBound), new Vector3(xBound * 2f, 0.12f, 0.12f), matWoodLight);
+            CreateDecorativeBox("Rail_South_Mid", fenceRoot.transform, new Vector3(0f, 0.45f, -zBound), new Vector3(xBound * 2f, 0.12f, 0.12f), matWoodLight);
+            CreateDecorativeBox("Rail_West_Top", fenceRoot.transform, new Vector3(-xBound, 0.85f, 0f), new Vector3(0.12f, 0.12f, zBound * 2f), matWoodLight);
+            CreateDecorativeBox("Rail_West_Mid", fenceRoot.transform, new Vector3(-xBound, 0.45f, 0f), new Vector3(0.12f, 0.12f, zBound * 2f), matWoodLight);
+            CreateDecorativeBox("Rail_East_Top", fenceRoot.transform, new Vector3(xBound, 0.85f, 0f), new Vector3(0.12f, 0.12f, zBound * 2f), matWoodLight);
+            CreateDecorativeBox("Rail_East_Mid", fenceRoot.transform, new Vector3(xBound, 0.45f, 0f), new Vector3(0.12f, 0.12f, zBound * 2f), matWoodLight);
+        }
+
+        private static void CreateFencePost(Transform parent, Vector3 pos, Material mat)
+        {
+            GameObject post = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            post.name = "FencePost";
+            post.transform.SetParent(parent);
+            post.transform.position = pos + new Vector3(0f, 0.55f, 0f);
+            post.transform.localScale = new Vector3(0.22f, 1.1f, 0.22f);
+            post.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+
+        private static void BuildCozyCottage(Transform parent, Vector3 pos, Material matWall, Material matRoof, Material matWood)
+        {
+            GameObject house = new GameObject("CozyFarmhouse");
+            house.transform.SetParent(parent);
+            house.transform.position = pos;
+            house.transform.rotation = Quaternion.Euler(0f, 22f, 0f);
+
+            CreatePart(PrimitiveType.Cube, "Body", house.transform, new Vector3(0f, 1.5f, 0f), new Vector3(4.2f, 3f, 3.4f), matWall, true);
+            GameObject roof = CreatePart(PrimitiveType.Cube, "Roof", house.transform, new Vector3(0f, 3.55f, 0f), new Vector3(4.8f, 1.1f, 4.0f), matRoof, false);
+            roof.transform.localRotation = Quaternion.Euler(0f, 0f, 0f);
+            CreatePart(PrimitiveType.Cube, "Door", house.transform, new Vector3(0f, 0.9f, 1.72f), new Vector3(1.0f, 1.8f, 0.15f), matWood, false);
+        }
+
+        private static void BuildAppleTree(
+            Transform parent, string treeName, Vector3 pos,
+            Material matWood, Material matLeaves, Material matLeavesLight, Material matApple, int index)
+        {
+            GameObject tree = new GameObject(treeName);
+            tree.transform.SetParent(parent);
+            tree.transform.position = pos;
+
+            // 树干（带碰撞体防止穿过树干）
+            CreatePart(PrimitiveType.Cylinder, "Trunk", tree.transform, new Vector3(0f, 1.25f, 0f), new Vector3(0.7f, 1.25f, 0.7f), matWood, true);
+
+            // 层次树冠
+            CreatePart(PrimitiveType.Sphere, "CanopyMain", tree.transform, new Vector3(0f, 3.1f, 0f), new Vector3(3.3f, 2.7f, 3.3f), matLeaves, false);
+            CreatePart(PrimitiveType.Sphere, "CanopyTop", tree.transform, new Vector3(0.3f, 4.1f, -0.2f), new Vector3(2.2f, 1.8f, 2.2f), matLeavesLight, false);
+            CreatePart(PrimitiveType.Sphere, "CanopySide", tree.transform, new Vector3(-1.0f, 2.7f, 0.5f), new Vector3(1.9f, 1.6f, 1.9f), matLeavesLight, false);
+
+            // 每棵树挂 2 颗易于靠近采摘的大红苹果
+            Vector3[] appleOffsets =
+            {
+                new Vector3(-1.15f, 1.55f, -0.95f),
+                new Vector3(1.1f, 1.48f, -0.85f)
+            };
+
+            for (int a = 0; a < appleOffsets.Length; a++)
+            {
+                GameObject appleObj = new GameObject($"RedApple_{index + 1}_{a + 1}");
+                appleObj.transform.SetParent(tree.transform);
+                appleObj.transform.localPosition = appleOffsets[a];
+
+                CreatePart(PrimitiveType.Sphere, "FruitBody", appleObj.transform, Vector3.zero, new Vector3(0.55f, 0.52f, 0.55f), matApple, false);
+                CreatePart(PrimitiveType.Cylinder, "Stem", appleObj.transform, new Vector3(0f, 0.30f, 0f), new Vector3(0.06f, 0.14f, 0.06f), matWood, false);
+                CreatePart(PrimitiveType.Sphere, "Leaf", appleObj.transform, new Vector3(0.14f, 0.32f, 0f), new Vector3(0.22f, 0.08f, 0.12f), matLeavesLight, false);
+
+                AppleItem appleItem = appleObj.AddComponent<AppleItem>();
+                appleItem.appleLabel = "成熟红苹果";
+                appleItem.customRange = 2.9f;
+            }
+        }
+
+        private static PlayerController BuildXiaoAo(
+            Vector3 pos, Material matSkin, Material matCloth, Material matCap, Material matBag, Material matDark, Font uiFont)
+        {
+            GameObject playerObj = new GameObject("Player_XiaoAo");
+            playerObj.transform.position = pos;
+
+            CharacterController cc = playerObj.AddComponent<CharacterController>();
+            cc.height = 1.65f;
+            cc.radius = 0.42f;
+            cc.center = new Vector3(0f, 0.85f, 0f);
+
+            GameObject visual = new GameObject("Visual");
+            visual.transform.SetParent(playerObj.transform);
+            visual.transform.localPosition = Vector3.zero;
+
+            // 身体 + 头部 + 黄色小帽 + 眼睛 + 绿色小书包
+            CreatePart(PrimitiveType.Capsule, "Body", visual.transform, new Vector3(0f, 0.68f, 0f), new Vector3(0.62f, 0.55f, 0.58f), matCloth, false);
+            CreatePart(PrimitiveType.Sphere, "Head", visual.transform, new Vector3(0f, 1.48f, 0f), new Vector3(0.68f, 0.68f, 0.68f), matSkin, false);
+            CreatePart(PrimitiveType.Sphere, "Cap", visual.transform, new Vector3(0f, 1.72f, -0.02f), new Vector3(0.72f, 0.35f, 0.72f), matCap, false);
+            CreatePart(PrimitiveType.Cube, "CapBrim", visual.transform, new Vector3(0f, 1.64f, 0.32f), new Vector3(0.45f, 0.08f, 0.28f), matCap, false);
+            CreatePart(PrimitiveType.Sphere, "EyeL", visual.transform, new Vector3(-0.14f, 1.50f, 0.31f), new Vector3(0.09f, 0.11f, 0.06f), matDark, false);
+            CreatePart(PrimitiveType.Sphere, "EyeR", visual.transform, new Vector3(0.14f, 1.50f, 0.31f), new Vector3(0.09f, 0.11f, 0.06f), matDark, false);
+            CreatePart(PrimitiveType.Cube, "Backpack", visual.transform, new Vector3(0f, 0.78f, -0.35f), new Vector3(0.44f, 0.52f, 0.24f), matBag, false);
+
+            // 头顶铭牌
+            CreateWorldLabel(playerObj.transform, new Vector3(0f, 2.35f, 0f), "小奥", new Color(0.16f, 0.45f, 0.75f, 0.92f), uiFont, out _);
+
+            PlayerController ctrl = playerObj.AddComponent<PlayerController>();
+            ctrl.visualRoot = visual.transform;
+            return ctrl;
+        }
+
+        private static AliCompanion BuildAliCompanion(
+            Vector3 pos, Transform playerTransform, Material matOrange, Material matCream, Material matDark, Font uiFont)
+        {
+            GameObject aliObj = new GameObject("Companion_Ali");
+            aliObj.transform.position = pos;
+
+            GameObject visual = new GameObject("Visual");
+            visual.transform.SetParent(aliObj.transform);
+            visual.transform.localPosition = Vector3.zero;
+
+            // 阿狸造型：温暖橘红小狐狸伙伴（圆润身体、奶白肚皮、两只尖耳、蓬松尾巴）
+            CreatePart(PrimitiveType.Capsule, "Body", visual.transform, new Vector3(0f, 0.62f, 0f), new Vector3(0.58f, 0.50f, 0.56f), matOrange, false);
+            CreatePart(PrimitiveType.Sphere, "Belly", visual.transform, new Vector3(0f, 0.62f, 0.22f), new Vector3(0.38f, 0.45f, 0.25f), matCream, false);
+            CreatePart(PrimitiveType.Sphere, "Head", visual.transform, new Vector3(0f, 1.38f, 0f), new Vector3(0.72f, 0.66f, 0.68f), matOrange, false);
+            CreatePart(PrimitiveType.Sphere, "Snout", visual.transform, new Vector3(0f, 1.28f, 0.30f), new Vector3(0.32f, 0.22f, 0.22f), matCream, false);
+
+            GameObject earL = CreatePart(PrimitiveType.Cube, "EarL", visual.transform, new Vector3(-0.24f, 1.78f, 0f), new Vector3(0.18f, 0.36f, 0.14f), matOrange, false);
+            earL.transform.localRotation = Quaternion.Euler(0f, 0f, 18f);
+            GameObject earR = CreatePart(PrimitiveType.Cube, "EarR", visual.transform, new Vector3(0.24f, 1.78f, 0f), new Vector3(0.18f, 0.36f, 0.14f), matOrange, false);
+            earR.transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
+
+            CreatePart(PrimitiveType.Sphere, "EyeL", visual.transform, new Vector3(-0.15f, 1.43f, 0.32f), new Vector3(0.09f, 0.11f, 0.06f), matDark, false);
+            CreatePart(PrimitiveType.Sphere, "EyeR", visual.transform, new Vector3(0.15f, 1.43f, 0.32f), new Vector3(0.09f, 0.11f, 0.06f), matDark, false);
+            CreatePart(PrimitiveType.Sphere, "Nose", visual.transform, new Vector3(0f, 1.32f, 0.41f), new Vector3(0.09f, 0.08f, 0.08f), matDark, false);
+
+            GameObject tail = CreatePart(PrimitiveType.Capsule, "Tail", visual.transform, new Vector3(0f, 0.55f, -0.45f), new Vector3(0.26f, 0.38f, 0.26f), matOrange, false);
+            tail.transform.localRotation = Quaternion.Euler(-48f, 0f, 0f);
+            CreatePart(PrimitiveType.Sphere, "TailTip", visual.transform, new Vector3(0f, 0.78f, -0.68f), new Vector3(0.24f, 0.24f, 0.24f), matCream, false);
+
+            Transform bubbleRoot = CreateWorldLabel(aliObj.transform, new Vector3(0f, 2.38f, 0f), "阿狸（按住 V 跟我说话）",
+                new Color(0.86f, 0.40f, 0.18f, 0.94f), uiFont, out Text bubbleText);
+
+            AudioSource voiceSource = aliObj.AddComponent<AudioSource>();
+            voiceSource.playOnAwake = false;
+            voiceSource.spatialBlend = 0f; // 2D 清晰播报，防止距离变化导致听不清
+
+            AliCompanion ali = aliObj.AddComponent<AliCompanion>();
+            ali.playerTransform = playerTransform;
+            ali.visualBody = visual.transform;
+            ali.worldBubbleRoot = bubbleRoot;
+            ali.worldBubbleText = bubbleText;
+            ali.voiceAudioSource = voiceSource;
+            return ali;
+        }
+
+        private static FruitBasket BuildFruitBasket(Vector3 pos, Material matWood, Material matWoodLight, Material matApple)
+        {
+            GameObject basketObj = new GameObject("FruitBasket");
+            basketObj.transform.position = pos;
+
+            CreatePart(PrimitiveType.Cylinder, "BasketBody", basketObj.transform, new Vector3(0f, 0.38f, 0f), new Vector3(1.15f, 0.38f, 1.15f), matWood, true);
+            CreatePart(PrimitiveType.Cylinder, "BasketRim", basketObj.transform, new Vector3(0f, 0.72f, 0f), new Vector3(1.26f, 0.08f, 1.26f), matWoodLight, false);
+
+            FruitBasket basket = basketObj.AddComponent<FruitBasket>();
+            basket.visualApplesInBasket = new List<GameObject>();
+
+            Vector3[] slotOffsets =
+            {
+                new Vector3(-0.24f, 0.86f, 0.14f),
+                new Vector3(0.24f, 0.86f, 0.12f),
+                new Vector3(0f, 0.92f, -0.20f)
+            };
+
+            for (int i = 0; i < slotOffsets.Length; i++)
+            {
+                GameObject visApple = CreatePart(PrimitiveType.Sphere, $"BasketApple_{i + 1}", basketObj.transform,
+                    slotOffsets[i], new Vector3(0.42f, 0.40f, 0.42f), matApple, false);
+                visApple.SetActive(false);
+                basket.visualApplesInBasket.Add(visApple);
+            }
+
+            return basket;
+        }
+
+        private static Transform CreateWorldLabel(
+            Transform parent, Vector3 localPos, string initialText, Color bgColor, Font uiFont, out Text labelText)
+        {
+            GameObject canvasObj = new GameObject("WorldBubble");
+            canvasObj.transform.SetParent(parent);
+            canvasObj.transform.localPosition = localPos;
+            canvasObj.transform.localScale = Vector3.one * 0.01f;
+
+            Canvas c = canvasObj.AddComponent<Canvas>();
+            c.renderMode = RenderMode.WorldSpace;
+
+            RectTransform rt = canvasObj.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(360f, 70f);
+
+            GameObject bgObj = new GameObject("Bg");
+            bgObj.transform.SetParent(canvasObj.transform, false);
+            Image bg = bgObj.AddComponent<Image>();
+            bg.color = bgColor;
+            RectTransform bgRt = bgObj.GetComponent<RectTransform>();
+            bgRt.anchorMin = Vector2.zero;
+            bgRt.anchorMax = Vector2.one;
+            bgRt.offsetMin = Vector2.zero;
+            bgRt.offsetMax = Vector2.zero;
+
+            GameObject txtObj = new GameObject("Label");
+            txtObj.transform.SetParent(bgObj.transform, false);
+            labelText = txtObj.AddComponent<Text>();
+            labelText.font = uiFont;
+            labelText.text = initialText;
+            labelText.fontSize = 26;
+            labelText.color = Color.white;
+            labelText.alignment = TextAnchor.MiddleCenter;
+            labelText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            RectTransform txtRt = txtObj.GetComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = new Vector2(10f, 4f);
+            txtRt.offsetMax = new Vector2(-10f, -4f);
+
+            return canvasObj.transform;
+        }
+
+        private static void BuildHUDCanvas(
+            PlayerController player, FarmTaskManager taskMgr, VoiceChatController voiceCtrl, Font uiFont)
+        {
+            GameObject canvasObj = new GameObject("FarmHUDCanvas");
+            Canvas canvas = canvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+
+            CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            canvasObj.AddComponent<GraphicRaycaster>();
+            FarmHUDController hud = canvasObj.AddComponent<FarmHUDController>();
+            hud.playerController = player;
+            hud.taskManager = taskMgr;
+            hud.voiceChatController = voiceCtrl;
+
+            Color cardBg = new Color(0.99f, 0.98f, 0.94f, 0.94f);
+            Color darkText = new Color(0.18f, 0.22f, 0.20f, 1f);
+            Color accentGreen = new Color(0.20f, 0.52f, 0.36f, 1f);
+            Color accentOrange = new Color(0.88f, 0.44f, 0.20f, 1f);
+
+            // 1. 左上角：今日农场任务面板
+            RectTransform taskPanel = CreatePanel(canvasObj.transform, "TaskPanel",
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(28f, -24f), new Vector2(560f, 248f), cardBg);
+
+            CreateText(taskPanel, "Title", "阳光小农场 · 今日康复小任务", uiFont, 26, FontStyle.Bold, accentGreen,
+                new Vector2(22f, -16f), new Vector2(516f, 38f), TextAnchor.MiddleLeft);
+
+            hud.taskChecklistText = CreateText(taskPanel, "Checklist", "", uiFont, 22, FontStyle.Normal, darkText,
+                new Vector2(22f, -60f), new Vector2(516f, 112f), TextAnchor.UpperLeft);
+
+            hud.statsText = CreateText(taskPanel, "Stats", "", uiFont, 18, FontStyle.Normal, new Color(0.36f, 0.42f, 0.39f, 1f),
+                new Vector2(22f, -176f), new Vector2(516f, 58f), TextAnchor.UpperLeft);
+
+            // 2. 右上角：AI 密钥状态 + 档案同步 + 快捷按钮
+            RectTransform statusPanel = CreatePanel(canvasObj.transform, "StatusPanel",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-28f, -24f), new Vector2(520f, 168f), cardBg);
+
+            hud.keyStatusText = CreateText(statusPanel, "KeyStatus", "AI 状态：读取中...", uiFont, 20, FontStyle.Bold, darkText,
+                new Vector2(20f, -16f), new Vector2(480f, 34f), TextAnchor.MiddleLeft);
+
+            hud.archiveStatusText = CreateText(statusPanel, "ArchiveStatus", "康复档案：自动保存中", uiFont, 18, FontStyle.Normal, accentGreen,
+                new Vector2(20f, -54f), new Vector2(480f, 32f), TextAnchor.MiddleLeft);
+
+            hud.reloadKeysButton = CreateButton(statusPanel, "BtnReloadKeys", "重新读取 secrets.json", uiFont, 18,
+                new Color(0.24f, 0.52f, 0.72f, 1f), Color.white, new Vector2(20f, -104f), new Vector2(236f, 44f));
+
+            hud.restartButton = CreateButton(statusPanel, "BtnRestart", "重新开始本轮任务", uiFont, 18,
+                accentOrange, Color.white, new Vector2(272f, -104f), new Vector2(228f, 44f));
+
+            // 3. 中上方 Toast 提示条
+            RectTransform toastPanel = CreatePanel(canvasObj.transform, "ToastPanel",
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -28f), new Vector2(760f, 62f), new Color(0.18f, 0.48f, 0.33f, 0.95f));
+            hud.toastRoot = toastPanel.gameObject;
+            hud.toastText = CreateText(toastPanel, "ToastText", "", uiFont, 23, FontStyle.Bold, Color.white,
+                new Vector2(20f, -6f), new Vector2(720f, 50f), TextAnchor.MiddleCenter);
+
+            // 4. 画面中下方：靠近物体交互提示胶囊
+            RectTransform promptPanel = CreatePanel(canvasObj.transform, "InteractPrompt",
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 334f), new Vector2(560f, 56f), new Color(0.12f, 0.18f, 0.16f, 0.88f));
+            hud.interactPromptRoot = promptPanel.gameObject;
+            hud.interactPromptText = CreateText(promptPanel, "PromptText", "按 E 交互", uiFont, 24, FontStyle.Bold, new Color(1f, 0.93f, 0.56f, 1f),
+                new Vector2(16f, -4f), new Vector2(528f, 48f), TextAnchor.MiddleCenter);
+
+            // 5. 底部：阿狸对话字幕框 + 录音状态条 + 快捷提问 + 文字输入兜底
+            RectTransform chatPanel = CreatePanel(canvasObj.transform, "BottomChatPanel",
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 22f), new Vector2(1180f, 294f), cardBg);
+
+            hud.dialogueSpeakerText = CreateText(chatPanel, "Speaker", "阿狸回应：", uiFont, 22, FontStyle.Bold, accentOrange,
+                new Vector2(26f, -14f), new Vector2(240f, 34f), TextAnchor.MiddleLeft);
+
+            hud.dialogueBodyText = CreateText(chatPanel, "DialogueBody", "", uiFont, 24, FontStyle.Normal, darkText,
+                new Vector2(26f, -50f), new Vector2(1128f, 74f), TextAnchor.UpperLeft);
+
+            // 录音状态条
+            RectTransform voiceBar = CreatePanel(chatPanel, "VoiceStatusBar",
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(26f, -132f), new Vector2(1128f, 44f), new Color(0.18f, 0.36f, 0.29f, 0.92f));
+            hud.voiceIndicatorBg = voiceBar.GetComponent<Image>();
+            hud.voiceStatusText = CreateText(voiceBar, "VoiceText", "按住 V 键跟阿狸语音说话", uiFont, 21, FontStyle.Bold, Color.white,
+                new Vector2(16f, -4f), new Vector2(1096f, 36f), TextAnchor.MiddleLeft);
+
+            // 3 个一键快捷求助按钮 + 备用文字输入框
+            hud.quickGreetButton = CreateButton(chatPanel, "BtnQuickGreet", "快捷：跟阿狸打招呼", uiFont, 18,
+                new Color(0.92f, 0.54f, 0.24f, 1f), Color.white, new Vector2(26f, -188f), new Vector2(204f, 40f));
+            hud.quickWhatToDoButton = CreateButton(chatPanel, "BtnQuickHelp", "快捷：我不知道干什么了", uiFont, 18,
+                new Color(0.24f, 0.58f, 0.44f, 1f), Color.white, new Vector2(242f, -188f), new Vector2(236f, 40f));
+            hud.quickWhereAppleButton = CreateButton(chatPanel, "BtnQuickWhere", "快捷：红苹果在哪里？", uiFont, 18,
+                new Color(0.80f, 0.30f, 0.26f, 1f), Color.white, new Vector2(490f, -188f), new Vector2(216f, 40f));
+
+            hud.fallbackInputField = CreateInputField(chatPanel, "FallbackInput", "备用文字输入：点此输入想问阿狸的话，按回车发送...",
+                uiFont, new Vector2(26f, -234f), new Vector2(972f, 44f));
+
+            hud.sendTextButton = CreateButton(chatPanel, "BtnSendText", "发送", uiFont, 20,
+                accentGreen, Color.white, new Vector2(1010f, -234f), new Vector2(144f, 44f));
+        }
+
+        private static GameObject CreateDecorativeBox(string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)
+        {
+            return CreatePart(PrimitiveType.Cube, name, parent, pos, scale, mat, false);
+        }
+
+        private static GameObject CreatePart(
+            PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 localScale, Material mat, bool keepCollider)
+        {
+            GameObject obj = GameObject.CreatePrimitive(type);
+            obj.name = name;
+            obj.transform.SetParent(parent, false);
+            obj.transform.localPosition = localPos;
+            obj.transform.localScale = localScale;
+            obj.GetComponent<Renderer>().sharedMaterial = mat;
+            if (!keepCollider)
+            {
+                Collider col = obj.GetComponent<Collider>();
+                if (col != null) Object.DestroyImmediate(col);
+            }
+            return obj;
+        }
+
+        private static RectTransform CreatePanel(
+            Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot,
+            Vector2 anchoredPos, Vector2 size, Color bgColor)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Image img = obj.AddComponent<Image>();
+            img.color = bgColor;
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+            return rt;
+        }
+
+        private static Text CreateText(
+            Transform parent, string name, string content, Font font, int fontSize, FontStyle style,
+            Color color, Vector2 topLeftOffset, Vector2 size, TextAnchor align)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Text txt = obj.AddComponent<Text>();
+            txt.font = font;
+            txt.text = content;
+            txt.fontSize = fontSize;
+            txt.fontStyle = style;
+            txt.color = color;
+            txt.alignment = align;
+            txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
+
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = topLeftOffset;
+            rt.sizeDelta = size;
+            return txt;
+        }
+
+        private static Button CreateButton(
+            Transform parent, string name, string label, Font font, int fontSize,
+            Color bgColor, Color textColor, Vector2 topLeftOffset, Vector2 size)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Image img = obj.AddComponent<Image>();
+            img.color = bgColor;
+            Button btn = obj.AddComponent<Button>();
+
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = topLeftOffset;
+            rt.sizeDelta = size;
+
+            GameObject txtObj = new GameObject("Text");
+            txtObj.transform.SetParent(obj.transform, false);
+            Text txt = txtObj.AddComponent<Text>();
+            txt.font = font;
+            txt.text = label;
+            txt.fontSize = fontSize;
+            txt.fontStyle = FontStyle.Bold;
+            txt.color = textColor;
+            txt.alignment = TextAnchor.MiddleCenter;
+
+            RectTransform txtRt = txtObj.GetComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = Vector2.zero;
+            txtRt.offsetMax = Vector2.zero;
+
+            return btn;
+        }
+
+        private static InputField CreateInputField(
+            Transform parent, string name, string placeholderText, Font font, Vector2 topLeftOffset, Vector2 size)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Image bg = obj.AddComponent<Image>();
+            bg.color = new Color(0.93f, 0.94f, 0.92f, 1f);
+
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = topLeftOffset;
+            rt.sizeDelta = size;
+
+            GameObject phObj = new GameObject("Placeholder");
+            phObj.transform.SetParent(obj.transform, false);
+            Text ph = phObj.AddComponent<Text>();
+            ph.font = font;
+            ph.text = placeholderText;
+            ph.fontSize = 19;
+            ph.color = new Color(0.48f, 0.52f, 0.50f, 0.9f);
+            ph.alignment = TextAnchor.MiddleLeft;
+            RectTransform phRt = phObj.GetComponent<RectTransform>();
+            phRt.anchorMin = Vector2.zero;
+            phRt.anchorMax = Vector2.one;
+            phRt.offsetMin = new Vector2(14f, 4f);
+            phRt.offsetMax = new Vector2(-14f, -4f);
+
+            GameObject txtObj = new GameObject("Text");
+            txtObj.transform.SetParent(obj.transform, false);
+            Text txt = txtObj.AddComponent<Text>();
+            txt.font = font;
+            txt.text = "";
+            txt.fontSize = 20;
+            txt.color = new Color(0.16f, 0.20f, 0.18f, 1f);
+            txt.alignment = TextAnchor.MiddleLeft;
+            txt.supportRichText = false;
+            RectTransform txtRt = txtObj.GetComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = new Vector2(14f, 4f);
+            txtRt.offsetMax = new Vector2(-14f, -4f);
+
+            InputField field = obj.AddComponent<InputField>();
+            field.textComponent = txt;
+            field.placeholder = ph;
+            field.lineType = InputField.LineType.SingleLine;
+            return field;
+        }
+
+        private static void AddSceneToBuildSettings(string path)
+        {
+            List<EditorBuildSettingsScene> scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            scenes.RemoveAll(s => s.path == path);
+            scenes.Insert(0, new EditorBuildSettingsScene(path, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+    }
+}

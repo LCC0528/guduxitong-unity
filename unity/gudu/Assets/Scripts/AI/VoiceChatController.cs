@@ -1,0 +1,583 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
+using GuduRehab.Companion;
+using GuduRehab.Config;
+using GuduRehab.Data;
+using GuduRehab.Farm;
+using GuduRehab.Player;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Networking;
+
+namespace GuduRehab.AI
+{
+    [Serializable]
+    internal class BaiduTokenResponse
+    {
+        public string access_token;
+        public int expires_in;
+        public string error;
+        public string error_description;
+    }
+
+    [Serializable]
+    internal class BaiduSttRequest
+    {
+        public string format = "wav";
+        public int rate = 16000;
+        public int channel = 1;
+        public string cuid = "gudu_unity_xiaoao";
+        public string token;
+        public int dev_pid = 1537;
+        public string speech;
+        public int len;
+    }
+
+    [Serializable]
+    internal class BaiduSttResponse
+    {
+        public int err_no;
+        public string err_msg;
+        public string[] result;
+    }
+
+    [Serializable]
+    internal class DeepSeekMessage
+    {
+        public string role;
+        public string content;
+    }
+
+    [Serializable]
+    internal class DeepSeekRequest
+    {
+        public string model;
+        public List<DeepSeekMessage> messages;
+        public float temperature = 0.7f;
+        public int max_tokens = 160;
+    }
+
+    [Serializable]
+    internal class DeepSeekChoice
+    {
+        public DeepSeekMessage message;
+    }
+
+    [Serializable]
+    internal class DeepSeekResponse
+    {
+        public List<DeepSeekChoice> choices;
+    }
+
+    /// <summary>
+    /// 核心 AI 语音与对话编排控制器：
+    /// 按住 V 录音 -> 百度云 STT -> DeepSeek（携带农场实时任务与方位上下文）-> 百度云 TTS 播报，
+    /// 并支持文字输入与快捷求助兜底。
+    /// </summary>
+    public class VoiceChatController : MonoBehaviour
+    {
+        public string customSecretsPath = "";
+        public int maxRecordSeconds = 15;
+        public AliCompanion aliCompanion;
+
+        public string KeyStatusSummary { get; private set; } = "初始化中...";
+        public bool IsBusy { get; private set; }
+        public bool IsRecording { get; private set; }
+
+        public event Action<string> OnKeyStatusUpdated;
+        public event Action<string, bool> OnVoiceStatusChanged;
+        public event Action<string, string> OnDialogueReceived; // (speaker, content)
+
+        private SecretsConfig _secrets;
+        private string _baiduToken;
+        private float _baiduTokenExpireAt;
+        private string _micDevice;
+        private AudioClip _recordingClip;
+        private float _recordStartTime;
+        private readonly List<DeepSeekMessage> _history = new List<DeepSeekMessage>();
+
+        private void Start()
+        {
+            ReloadSecrets();
+
+            if (Microphone.devices.Length > 0)
+            {
+                _micDevice = Microphone.devices[0];
+            }
+
+            OnVoiceStatusChanged?.Invoke("按住 V 键跟阿狸语音说话（也可以在下方直接打字或点快捷求助）", false);
+            OnDialogueReceived?.Invoke("阿狸", "你好呀小奥！欢迎来到阳光小农场～按住 V 键跟我打个招呼吧，不知道做什么时随时问我哦！");
+        }
+
+        public void ReloadSecrets()
+        {
+            _secrets = SecretsLoader.Load(customSecretsPath, out string resolvedPath, out string msg);
+            KeyStatusSummary = msg;
+            _baiduToken = null;
+            _baiduTokenExpireAt = 0f;
+            Debug.Log($"[VoiceChatController] 密钥路径: {resolvedPath} | 状态: {msg}");
+            OnKeyStatusUpdated?.Invoke(KeyStatusSummary);
+        }
+
+        private void Update()
+        {
+            if (PlayerController.IsTypingInUI())
+            {
+                if (IsRecording)
+                {
+                    CancelRecording();
+                }
+                return;
+            }
+
+            Keyboard kb = Keyboard.current;
+            if (kb == null) return;
+
+            if (!IsBusy && !IsRecording && kb.vKey.wasPressedThisFrame)
+            {
+                BeginVoiceRecording();
+            }
+            else if (IsRecording)
+            {
+                float elapsed = Time.time - _recordStartTime;
+                OnVoiceStatusChanged?.Invoke($"正在倾听小奥说话...（{elapsed:F1}s）松开 V 发送给阿狸", true);
+
+                if (kb.vKey.wasReleasedThisFrame || elapsed >= maxRecordSeconds - 0.2f)
+                {
+                    EndVoiceRecordingAndProcess();
+                }
+            }
+        }
+
+        private void BeginVoiceRecording()
+        {
+            if (Microphone.devices.Length == 0)
+            {
+                OnVoiceStatusChanged?.Invoke("未检测到麦克风设备，请使用下方文字输入或快捷求助按钮～", false);
+                return;
+            }
+
+            _micDevice = Microphone.devices[0];
+            _recordingClip = Microphone.Start(_micDevice, false, maxRecordSeconds, 16000);
+            _recordStartTime = Time.time;
+            IsRecording = true;
+
+            aliCompanion?.SetStatusBubble("正在听小奥说...");
+            OnVoiceStatusChanged?.Invoke("正在倾听小奥说话... 松开 V 发送", true);
+        }
+
+        private void CancelRecording()
+        {
+            if (!IsRecording) return;
+            IsRecording = false;
+            if (!string.IsNullOrEmpty(_micDevice) && Microphone.IsRecording(_micDevice))
+            {
+                Microphone.End(_micDevice);
+            }
+            aliCompanion?.SetStatusBubble("阿狸（按住 V 跟我说话）");
+            OnVoiceStatusChanged?.Invoke("按住 V 键跟阿狸语音说话", false);
+        }
+
+        private void EndVoiceRecordingAndProcess()
+        {
+            if (!IsRecording) return;
+            IsRecording = false;
+
+            int recordedPos = 0;
+            if (!string.IsNullOrEmpty(_micDevice))
+            {
+                recordedPos = Microphone.GetPosition(_micDevice);
+                Microphone.End(_micDevice);
+            }
+
+            float duration = Time.time - _recordStartTime;
+            if (duration < 0.25f || _recordingClip == null)
+            {
+                aliCompanion?.SetStatusBubble("阿狸（按住 V 跟我说话）");
+                OnVoiceStatusChanged?.Invoke("说话时间太短啦，请按住 V 键稍微多说一会儿再松开～", false);
+                return;
+            }
+
+            if (recordedPos <= 0)
+            {
+                recordedPos = Mathf.Clamp(Mathf.RoundToInt(duration * _recordingClip.frequency), 1, _recordingClip.samples);
+            }
+
+            byte[] wavBytes = WavUtility.EncodeTo16kMonoWav(_recordingClip, recordedPos);
+            StartCoroutine(ProcessVoicePipelineCoroutine(wavBytes));
+        }
+
+        /// <summary>
+        /// 文字输入框或快捷按钮发送消息（与语音共用同一套 DeepSeek + 百度 TTS 链路）。
+        /// </summary>
+        public void SendTextMessage(string userText, string inputMode = "text")
+        {
+            if (IsBusy || string.IsNullOrWhiteSpace(userText)) return;
+            StartCoroutine(ProcessTextPipelineCoroutine(userText.Trim(), inputMode));
+        }
+
+        private IEnumerator ProcessVoicePipelineCoroutine(byte[] wavBytes)
+        {
+            IsBusy = true;
+            aliCompanion?.SetStatusBubble("阿狸正在听懂你的话...");
+            OnVoiceStatusChanged?.Invoke("正在将语音转为文字（百度云 STT）...", false);
+
+            bool hasBaidu = _secrets != null &&
+                            SecretsLoader.IsKeyFilled(_secrets.baidu_cloud.api_key) &&
+                            SecretsLoader.IsKeyFilled(_secrets.baidu_cloud.secret_key);
+
+            if (!hasBaidu)
+            {
+                IsBusy = false;
+                aliCompanion?.SetStatusBubble("请填写百度语音密钥或用文字提问");
+                OnVoiceStatusChanged?.Invoke("未填写百度云密钥，语音转文字已跳过；请填入 secrets.json 或直接用下方文字/快捷按钮体验！", false);
+                yield break;
+            }
+
+            string tokenErr = null;
+            yield return EnsureBaiduTokenCoroutine(err => tokenErr = err);
+            if (!string.IsNullOrEmpty(tokenErr))
+            {
+                IsBusy = false;
+                aliCompanion?.SetStatusBubble("百度语音鉴权失败");
+                OnVoiceStatusChanged?.Invoke($"百度语音鉴权失败：{tokenErr}", false);
+                yield break;
+            }
+
+            string recognizedText = null;
+            string sttErr = null;
+            yield return CallBaiduSttCoroutine(wavBytes, (text, err) =>
+            {
+                recognizedText = text;
+                sttErr = err;
+            });
+
+            if (!string.IsNullOrEmpty(sttErr) || string.IsNullOrWhiteSpace(recognizedText))
+            {
+                IsBusy = false;
+                aliCompanion?.SetStatusBubble("没听清，可以再说一次哦");
+                OnVoiceStatusChanged?.Invoke($"语音识别提示：{sttErr ?? "没有听清声音，请靠近麦克风重试或使用文字输入"}", false);
+                yield break;
+            }
+
+            yield return RunLlmAndTtsCoroutine(recognizedText, "voice");
+            IsBusy = false;
+        }
+
+        private IEnumerator ProcessTextPipelineCoroutine(string userText, string inputMode)
+        {
+            IsBusy = true;
+            yield return RunLlmAndTtsCoroutine(userText, inputMode);
+            IsBusy = false;
+        }
+
+        private IEnumerator RunLlmAndTtsCoroutine(string userText, string inputMode)
+        {
+            FarmTaskManager taskMgr = FarmTaskManager.Instance;
+            bool wasGreetStage = taskMgr != null && taskMgr.CurrentStage == FarmTaskStage.GreetAli;
+            string liveContext = taskMgr != null ? taskMgr.GetLiveContextForAI() : "当前在阳光小农场。";
+
+            OnDialogueReceived?.Invoke("小奥", userText);
+            RehabDataManager.Instance?.RecordDialogue("小奥", userText, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
+
+            if (wasGreetStage)
+            {
+                taskMgr.NotifyGreetedAli();
+                liveContext = taskMgr.GetLiveContextForAI() + "\n特别说明：小奥刚刚完成了向阿狸打招呼，请先热情表扬他，再温柔告诉他接下来去果树下按 E 键采摘 3 个红苹果。";
+            }
+            else
+            {
+                taskMgr?.NotifyPlayerAskedHelp();
+            }
+
+            aliCompanion?.SetStatusBubble("阿狸思考中...");
+            OnVoiceStatusChanged?.Invoke("阿狸正在思考怎么回答你（DeepSeek）...", false);
+
+            string replyText = null;
+            string llmErr = null;
+            bool hasDeepSeek = _secrets != null && SecretsLoader.IsKeyFilled(_secrets.deepseek.api_key);
+
+            if (hasDeepSeek)
+            {
+                yield return CallDeepSeekCoroutine(userText, liveContext, (reply, err) =>
+                {
+                    replyText = reply;
+                    llmErr = err;
+                });
+            }
+
+            if (string.IsNullOrWhiteSpace(replyText))
+            {
+                string fallback = taskMgr != null
+                    ? taskMgr.GetOfflineContextHint(userText)
+                    : "小奥别着急，阿狸一直陪着你呢！我们可以去前面果树下摘红苹果哦～";
+
+                if (!hasDeepSeek)
+                {
+                    replyText = fallback;
+                    OnVoiceStatusChanged?.Invoke("离线情境引导模式（在 secrets.json 填入密钥即可开启 DeepSeek + 百度语音）", false);
+                }
+                else
+                {
+                    replyText = fallback;
+                    Debug.LogWarning($"[VoiceChatController] DeepSeek 调用异常，已切换情境兜底: {llmErr}");
+                    OnVoiceStatusChanged?.Invoke($"DeepSeek 网络波动，已启用本地引导：{llmErr}", false);
+                }
+            }
+
+            // 记录历史对话（最多保留最近 6 条）
+            _history.Add(new DeepSeekMessage { role = "user", content = userText });
+            _history.Add(new DeepSeekMessage { role = "assistant", content = replyText });
+            while (_history.Count > 6)
+            {
+                _history.RemoveAt(0);
+            }
+
+            OnDialogueReceived?.Invoke("阿狸", replyText);
+            RehabDataManager.Instance?.RecordDialogue("阿狸", replyText, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
+            aliCompanion?.SetStatusBubble("阿狸回应中...");
+
+            // 尝试百度 TTS 播放语音
+            bool hasBaidu = _secrets != null &&
+                            SecretsLoader.IsKeyFilled(_secrets.baidu_cloud.api_key) &&
+                            SecretsLoader.IsKeyFilled(_secrets.baidu_cloud.secret_key);
+
+            if (hasBaidu)
+            {
+                string tokenErr = null;
+                yield return EnsureBaiduTokenCoroutine(err => tokenErr = err);
+                if (string.IsNullOrEmpty(tokenErr))
+                {
+                    OnVoiceStatusChanged?.Invoke("阿狸正在开口说话（百度云 TTS）...", false);
+                    yield return CallBaiduTtsAndPlayCoroutine(replyText);
+                }
+                else
+                {
+                    OnVoiceStatusChanged?.Invoke($"阿狸已文字回复（语音播报鉴权失败：{tokenErr}）", false);
+                }
+            }
+            else
+            {
+                aliCompanion?.PlayHappyHop();
+                yield return new WaitForSeconds(0.6f);
+            }
+
+            aliCompanion?.SetSpeakingState(false);
+            aliCompanion?.SetStatusBubble("阿狸（按住 V 跟我说话）");
+            OnVoiceStatusChanged?.Invoke("按住 V 键跟阿狸语音说话（不知道做什么随时问我哦）", false);
+        }
+
+        private IEnumerator EnsureBaiduTokenCoroutine(Action<string> onError)
+        {
+            if (!string.IsNullOrEmpty(_baiduToken) && Time.realtimeSinceStartup < _baiduTokenExpireAt)
+            {
+                yield break;
+            }
+
+            string url = "https://aip.baidubce.com/oauth/2.0/token" +
+                         "?grant_type=client_credentials" +
+                         "&client_id=" + UnityWebRequest.EscapeURL(_secrets.baidu_cloud.api_key.Trim()) +
+                         "&client_secret=" + UnityWebRequest.EscapeURL(_secrets.baidu_cloud.secret_key.Trim());
+
+            using (UnityWebRequest req = UnityWebRequest.PostWwwForm(url, ""))
+            {
+                req.timeout = 15;
+                yield return req.SendWebRequest();
+
+                if (req.result != UnityWebRequest.Result.Success)
+                {
+                    onError?.Invoke(req.error);
+                    yield break;
+                }
+
+                BaiduTokenResponse resp = JsonUtility.FromJson<BaiduTokenResponse>(req.downloadHandler.text);
+                if (resp == null || string.IsNullOrEmpty(resp.access_token))
+                {
+                    onError?.Invoke(resp != null && !string.IsNullOrEmpty(resp.error_description)
+                        ? resp.error_description
+                        : "未返回 access_token");
+                    yield break;
+                }
+
+                _baiduToken = resp.access_token;
+                _baiduTokenExpireAt = Time.realtimeSinceStartup + Mathf.Max(300, resp.expires_in - 300);
+            }
+        }
+
+        private IEnumerator CallBaiduSttCoroutine(byte[] wavBytes, Action<string, string> callback)
+        {
+            BaiduSttRequest payload = new BaiduSttRequest
+            {
+                token = _baiduToken,
+                dev_pid = _secrets.baidu_cloud.dev_pid > 0 ? _secrets.baidu_cloud.dev_pid : 1537,
+                speech = Convert.ToBase64String(wavBytes),
+                len = wavBytes.Length
+            };
+
+            string json = JsonUtility.ToJson(payload);
+            byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
+
+            using (UnityWebRequest req = new UnityWebRequest("https://vop.baidu.com/server_api", "POST"))
+            {
+                req.uploadHandler = new UploadHandlerRaw(bodyRaw);
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Content-Type", "application/json");
+                req.timeout = 20;
+
+                yield return req.SendWebRequest();
+
+                if (req.result != UnityWebRequest.Result.Success)
+                {
+                    callback?.Invoke(null, req.error);
+                    yield break;
+                }
+
+                BaiduSttResponse resp = JsonUtility.FromJson<BaiduSttResponse>(req.downloadHandler.text);
+                if (resp == null)
+                {
+                    callback?.Invoke(null, "STT 返回数据无法解析");
+                    yield break;
+                }
+
+                if (resp.err_no != 0)
+                {
+                    callback?.Invoke(null, $"错误码 {resp.err_no}: {resp.err_msg}");
+                    yield break;
+                }
+
+                string text = (resp.result != null && resp.result.Length > 0) ? resp.result[0] : "";
+                callback?.Invoke(text, null);
+            }
+        }
+
+        private IEnumerator CallDeepSeekCoroutine(string userText, string liveContext, Action<string, string> callback)
+        {
+            string baseUrl = string.IsNullOrWhiteSpace(_secrets.deepseek.base_url)
+                ? "https://api.deepseek.com"
+                : _secrets.deepseek.base_url.Trim().TrimEnd('/');
+            string model = string.IsNullOrWhiteSpace(_secrets.deepseek.model)
+                ? "deepseek-chat"
+                : _secrets.deepseek.model.Trim();
+
+            string systemPrompt =
+                "你是3D阳光农场里唯一的AI陪伴小伙伴「阿狸」，正在陪伴小朋友「小奥」进行轻松的孤独症社会适应与生活技能小游戏。\n" +
+                "说话要求：\n" +
+                "1. 语气非常温柔、耐心、鼓励式，绝不催促或责备；\n" +
+                "2. 回复简短清晰（1~2句话，不超过55个汉字），不要用Markdown符号或表情符号（方便语音合成朗读）；\n" +
+                "3. 如果小奥问现在要干什么、果子在哪或表示迷茫，请严格根据下方【实时农场状态】给出具体、一步一步的方向和按键提示（WASD移动、E采摘/放篮子、按住V说话）。\n\n" +
+                "【实时农场状态】\n" + liveContext;
+
+            List<DeepSeekMessage> msgs = new List<DeepSeekMessage>
+            {
+                new DeepSeekMessage { role = "system", content = systemPrompt }
+            };
+            msgs.AddRange(_history);
+            msgs.Add(new DeepSeekMessage { role = "user", content = userText });
+
+            DeepSeekRequest payload = new DeepSeekRequest
+            {
+                model = model,
+                messages = msgs,
+                temperature = 0.7f,
+                max_tokens = 150
+            };
+
+            string json = JsonUtility.ToJson(payload);
+            byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
+
+            using (UnityWebRequest req = new UnityWebRequest($"{baseUrl}/v1/chat/completions", "POST"))
+            {
+                req.uploadHandler = new UploadHandlerRaw(bodyRaw);
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Content-Type", "application/json");
+                req.SetRequestHeader("Authorization", "Bearer " + _secrets.deepseek.api_key.Trim());
+                req.timeout = 25;
+
+                yield return req.SendWebRequest();
+
+                if (req.result != UnityWebRequest.Result.Success)
+                {
+                    callback?.Invoke(null, $"{req.error} ({req.responseCode})");
+                    yield break;
+                }
+
+                DeepSeekResponse resp = JsonUtility.FromJson<DeepSeekResponse>(req.downloadHandler.text);
+                if (resp?.choices != null && resp.choices.Count > 0 && resp.choices[0].message != null)
+                {
+                    callback?.Invoke(resp.choices[0].message.content.Trim(), null);
+                }
+                else
+                {
+                    callback?.Invoke(null, "DeepSeek 返回为空");
+                }
+            }
+        }
+
+        private IEnumerator CallBaiduTtsAndPlayCoroutine(string text)
+        {
+            string cleanText = SanitizeForTts(text);
+            if (string.IsNullOrEmpty(cleanText)) yield break;
+
+            // 百度 TTS 规范：tex 参数需做一次 URL 编码，再由 WWWForm 编码提交（双编码安全处理标点/特殊符号）
+            WWWForm form = new WWWForm();
+            form.AddField("tex", UnityWebRequest.EscapeURL(cleanText));
+            form.AddField("tok", _baiduToken);
+            form.AddField("cuid", "gudu_unity_ali");
+            form.AddField("ctp", 1);
+            form.AddField("lan", "zh");
+            form.AddField("spd", _secrets.baidu_cloud.tts_spd > 0 ? _secrets.baidu_cloud.tts_spd : 4);
+            form.AddField("pit", _secrets.baidu_cloud.tts_pit > 0 ? _secrets.baidu_cloud.tts_pit : 5);
+            form.AddField("vol", _secrets.baidu_cloud.tts_vol > 0 ? _secrets.baidu_cloud.tts_vol : 7);
+            form.AddField("per", _secrets.baidu_cloud.tts_per >= 0 ? _secrets.baidu_cloud.tts_per : 4);
+            form.AddField("aue", 6); // aue=6 -> 16kHz PCM WAV，纯 C# 稳定解析
+
+            using (UnityWebRequest req = UnityWebRequest.Post("https://tsn.baidu.com/text2audio", form))
+            {
+                req.timeout = 25;
+                yield return req.SendWebRequest();
+
+                if (req.result != UnityWebRequest.Result.Success)
+                {
+                    Debug.LogWarning($"[VoiceChatController] 百度 TTS 请求失败: {req.error}");
+                    yield break;
+                }
+
+                string contentType = req.GetResponseHeader("Content-Type") ?? "";
+                if (!contentType.ToLowerInvariant().Contains("audio"))
+                {
+                    Debug.LogWarning($"[VoiceChatController] 百度 TTS 返回非音频: {req.downloadHandler.text}");
+                    yield break;
+                }
+
+                AudioClip clip = WavUtility.ToAudioClip(req.downloadHandler.data, "AliReply");
+                if (clip != null && aliCompanion != null && aliCompanion.voiceAudioSource != null)
+                {
+                    aliCompanion.SetSpeakingState(true);
+                    aliCompanion.voiceAudioSource.Stop();
+                    aliCompanion.voiceAudioSource.clip = clip;
+                    aliCompanion.voiceAudioSource.Play();
+
+                    float wait = clip.length + 0.1f;
+                    while (wait > 0f && aliCompanion.voiceAudioSource.isPlaying)
+                    {
+                        wait -= Time.deltaTime;
+                        yield return null;
+                    }
+                    aliCompanion.SetSpeakingState(false);
+                }
+            }
+        }
+
+        private static string SanitizeForTts(string input)
+        {
+            if (string.IsNullOrEmpty(input)) return "";
+            string noMd = Regex.Replace(input, @"[*_#`~\[\]()]", "");
+            noMd = noMd.Replace("\r", " ").Replace("\n", " ").Trim();
+            if (noMd.Length > 180) noMd = noMd.Substring(0, 180);
+            return noMd;
+        }
+    }
+}
