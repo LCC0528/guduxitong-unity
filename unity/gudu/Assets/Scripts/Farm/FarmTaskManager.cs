@@ -16,7 +16,8 @@ namespace GuduRehab.Farm
     }
 
     /// <summary>
-    /// 农场三步结构化康复任务管理器，同时为 DeepSeek 提供实时场景与空间方位上下文。
+    /// 农场三项结构化康复任务管理器（支持任意顺序独立实时勾选完成），
+    /// 并为 DeepSeek 组装实时任务状态与空间方位上下文。
     /// </summary>
     public class FarmTaskManager : MonoBehaviour
     {
@@ -28,7 +29,23 @@ namespace GuduRehab.Farm
         public FruitBasket fruitBasket;
         public AudioSource sfxAudioSource;
 
-        public FarmTaskStage CurrentStage { get; private set; } = FarmTaskStage.GreetAli;
+        public bool TaskGreetDone { get; private set; }
+        public bool TaskPickDone { get; private set; }
+        public bool TaskDeliverDone { get; private set; }
+        public int CompletedTaskCount => (TaskGreetDone ? 1 : 0) + (TaskPickDone ? 1 : 0) + (TaskDeliverDone ? 1 : 0);
+        public bool AllTasksCompleted => TaskGreetDone && TaskPickDone && TaskDeliverDone;
+
+        public FarmTaskStage CurrentStage
+        {
+            get
+            {
+                if (AllTasksCompleted) return FarmTaskStage.AllCompleted;
+                if (!TaskGreetDone) return FarmTaskStage.GreetAli;
+                if (!TaskPickDone) return FarmTaskStage.PickApples;
+                return FarmTaskStage.DeliverToBasket;
+            }
+        }
+
         public int ApplesInBag { get; private set; }
         public int ApplesDelivered { get; private set; }
         public int TotalPickedApples => ApplesInBag + ApplesDelivered;
@@ -38,7 +55,8 @@ namespace GuduRehab.Farm
         public event Action OnTaskStateChanged;
         public event Action<string> OnSystemToast;
 
-        private float _stageStartTime;
+        private float _sessionStartTime;
+        private float _lastMilestoneTime;
         private int _stageInteractions;
         private AudioClip _pickClip;
         private AudioClip _successClip;
@@ -51,7 +69,8 @@ namespace GuduRehab.Farm
                 return;
             }
             Instance = this;
-            _stageStartTime = Time.time;
+            _sessionStartTime = Time.time;
+            _lastMilestoneTime = Time.time;
             _pickClip = WavUtility.CreateChimeClip(660f, 880f, 0.16f);
             _successClip = WavUtility.CreateChimeClip(523.25f, 1046.5f, 0.35f);
         }
@@ -70,23 +89,27 @@ namespace GuduRehab.Farm
 
         public void NotifyGreetedAli()
         {
-            if (CurrentStage != FarmTaskStage.GreetAli) return;
+            if (TaskGreetDone) return;
 
+            TaskGreetDone = true;
             _stageInteractions++;
-            CompleteCurrentStage("greet_ali", "向小伙伴阿狸打招呼");
-
-            if (TotalPickedApples >= targetAppleCount)
-            {
-                CurrentStage = FarmTaskStage.DeliverToBasket;
-            }
-            else
-            {
-                CurrentStage = FarmTaskStage.PickApples;
-            }
-
+            RecordCompletedTask("greet_ali", "向小伙伴阿狸打招呼");
             PlaySfx(_successClip);
             aliCompanion?.PlayHappyHop();
-            OnSystemToast?.Invoke("任务 1 完成！接下来去果树下采摘 3 个红苹果吧～");
+
+            if (AllTasksCompleted)
+            {
+                OnSystemToast?.Invoke("太棒了小奥！今日三项农场任务已全部完成，阿狸为你鼓掌！");
+            }
+            else if (!TaskPickDone)
+            {
+                OnSystemToast?.Invoke("任务 1 已完成！接下来去果树下采摘 3 个红苹果吧～");
+            }
+            else if (!TaskDeliverDone)
+            {
+                OnSystemToast?.Invoke("任务 1 已完成！快把背包里的红苹果放进阿狸身旁的果篮吧～");
+            }
+
             OnTaskStateChanged?.Invoke();
         }
 
@@ -96,31 +119,29 @@ namespace GuduRehab.Farm
             _stageInteractions++;
             PlaySfx(_pickClip);
 
-            if (CurrentStage == FarmTaskStage.GreetAli && TotalPickedApples >= targetAppleCount)
+            if (!TaskPickDone && TotalPickedApples >= targetAppleCount)
             {
-                OnSystemToast?.Invoke($"已摘到 {TotalPickedApples}/{targetAppleCount} 个红苹果！记得先按住 V 跟阿狸打个招呼哦～");
-                OnTaskStateChanged?.Invoke();
-                return;
-            }
+                TaskPickDone = true;
+                RecordCompletedTask("pick_apples", $"采摘 {targetAppleCount} 个成熟红苹果");
+                PlaySfx(_successClip);
+                aliCompanion?.PlayHappyHop();
 
-            if (CurrentStage == FarmTaskStage.PickApples)
-            {
-                if (TotalPickedApples >= targetAppleCount)
+                if (AllTasksCompleted)
                 {
-                    CompleteCurrentStage("pick_apples", $"采摘 {targetAppleCount} 个成熟红苹果");
-                    CurrentStage = FarmTaskStage.DeliverToBasket;
-                    PlaySfx(_successClip);
-                    aliCompanion?.PlayHappyHop();
-                    OnSystemToast?.Invoke("太棒啦！红苹果摘够了，快去放到阿狸身旁的果篮里吧！");
+                    OnSystemToast?.Invoke("恭喜小奥！今日三项农场小任务全部完成！");
                 }
                 else
                 {
-                    OnSystemToast?.Invoke($"采摘成功！当前已收集 {TotalPickedApples}/{targetAppleCount} 个红苹果。");
+                    OnSystemToast?.Invoke("任务 2 已完成！红苹果摘够啦，快去放到阿狸身旁的果篮里吧！");
                 }
+            }
+            else if (!TaskPickDone)
+            {
+                OnSystemToast?.Invoke($"采摘成功！红苹果进度：{TotalPickedApples}/{targetAppleCount}");
             }
             else
             {
-                OnSystemToast?.Invoke($"又摘到 1 个红苹果！（背包共 {ApplesInBag} 个）");
+                OnSystemToast?.Invoke($"又多摘了 1 个红苹果！（背包共 {ApplesInBag} 个）");
             }
 
             OnTaskStateChanged?.Invoke();
@@ -135,18 +156,34 @@ namespace GuduRehab.Farm
             _stageInteractions++;
             PlaySfx(_pickClip);
 
-            if (CurrentStage == FarmTaskStage.DeliverToBasket && ApplesDelivered >= targetAppleCount)
+            if (!TaskDeliverDone && ApplesDelivered >= targetAppleCount)
             {
-                CompleteCurrentStage("deliver_basket", "将红苹果放进果篮分享给阿狸");
-                CurrentStage = FarmTaskStage.AllCompleted;
+                TaskDeliverDone = true;
+                RecordCompletedTask("deliver_basket", "将红苹果放进果篮分享给阿狸");
                 PlaySfx(_successClip);
                 aliCompanion?.PlayHappyHop();
-                OnSystemToast?.Invoke("恭喜小奥！今日农场小任务全部完成，阿狸为你鼓掌！");
+
+                if (AllTasksCompleted)
+                {
+                    OnSystemToast?.Invoke("恭喜小奥！今日三项农场小任务全部完成，阿狸为你鼓掌！");
+                }
+                else if (!TaskGreetDone)
+                {
+                    OnSystemToast?.Invoke("任务 3 已完成！最后按住 V 键跟阿狸打个招呼就大功告成啦～");
+                }
+                else
+                {
+                    OnSystemToast?.Invoke("任务 3 已完成！果篮装满红苹果啦！");
+                }
             }
-            else if (ApplesDelivered < targetAppleCount)
+            else if (!TaskDeliverDone)
             {
-                int need = targetAppleCount - ApplesDelivered;
+                int need = Mathf.Max(0, targetAppleCount - ApplesDelivered);
                 OnSystemToast?.Invoke($"已放进果篮 {ApplesDelivered}/{targetAppleCount} 个，再去树下摘 {need} 个吧！");
+            }
+            else
+            {
+                OnSystemToast?.Invoke($"果篮里现在共有 {ApplesDelivered} 个红苹果，好丰盛呀！");
             }
 
             OnTaskStateChanged?.Invoke();
@@ -155,12 +192,15 @@ namespace GuduRehab.Farm
 
         public void RestartAllTasks()
         {
-            CurrentStage = FarmTaskStage.GreetAli;
+            TaskGreetDone = false;
+            TaskPickDone = false;
+            TaskDeliverDone = false;
             ApplesInBag = 0;
             ApplesDelivered = 0;
             CurrentStageHelpCount = 0;
             _stageInteractions = 0;
-            _stageStartTime = Time.time;
+            _sessionStartTime = Time.time;
+            _lastMilestoneTime = Time.time;
 
             AppleItem[] apples = FindObjectsByType<AppleItem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             for (int i = 0; i < apples.Length; i++)
@@ -169,19 +209,19 @@ namespace GuduRehab.Farm
             }
 
             fruitBasket?.ResetBasket();
-            OnSystemToast?.Invoke("已重新开始农场体验！先按住 V 跟阿狸打个招呼吧～");
+            OnSystemToast?.Invoke("已重新开始农场体验！可以按住 V 跟阿狸打招呼，或去果树下摘红苹果～");
             OnTaskStateChanged?.Invoke();
         }
 
-        private void CompleteCurrentStage(string taskCode, string taskName)
+        private void RecordCompletedTask(string taskCode, string taskName)
         {
-            float duration = Mathf.Max(0.5f, Time.time - _stageStartTime);
+            float duration = Mathf.Max(0.5f, Time.time - _lastMilestoneTime);
             RehabDataManager.Instance?.RecordTaskCompletion(
                 taskCode, taskName, CurrentStageHelpCount, _stageInteractions, duration);
 
             CurrentStageHelpCount = 0;
             _stageInteractions = 0;
-            _stageStartTime = Time.time;
+            _lastMilestoneTime = Time.time;
         }
 
         private void PlaySfx(AudioClip clip)
@@ -194,33 +234,35 @@ namespace GuduRehab.Farm
 
         public string GetCurrentTaskShortTitle()
         {
-            switch (CurrentStage)
+            if (AllTasksCompleted)
             {
-                case FarmTaskStage.GreetAli:
-                    return "任务 1/3：按住 V 键跟阿狸打招呼";
-                case FarmTaskStage.PickApples:
-                    return $"任务 2/3：去果树下按 E 采摘红苹果（{TotalPickedApples}/{targetAppleCount}）";
-                case FarmTaskStage.DeliverToBasket:
-                    return $"任务 3/3：把红苹果带回阿狸身旁的果篮按 E 放下（已放 {ApplesDelivered}/{targetAppleCount}）";
-                default:
-                    return "今日农场小任务已全部完成！可以继续跟阿狸自由聊天～";
+                return "今日农场三项小任务已全部完成！可以继续跟阿狸自由聊天～";
             }
+            if (!TaskGreetDone)
+            {
+                return "任务 1：按住 V 键向阿狸打招呼";
+            }
+            if (!TaskPickDone)
+            {
+                return $"任务 2：去果树下按 E 采摘红苹果（{Mathf.Min(TotalPickedApples, targetAppleCount)}/{targetAppleCount}）";
+            }
+            return $"任务 3：把红苹果放进阿狸身旁的果篮（{Mathf.Min(ApplesDelivered, targetAppleCount)}/{targetAppleCount}）";
         }
 
-        /// <summary>
-        /// 为 DeepSeek 组装实时场景与空间方位提示，让玩家迷茫时阿狸能精准指路。
-        /// </summary>
         public string GetLiveContextForAI()
         {
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine($"当前任务阶段：{GetCurrentTaskShortTitle()}");
-            sb.AppendLine($"背包里红苹果数量：{ApplesInBag}，果篮里已放入数量：{ApplesDelivered}，总目标：{targetAppleCount}");
-            sb.AppendLine($"玩家小奥本局求助次数：{TotalHelpCount}");
+            sb.AppendLine($"总任务完成进度：{CompletedTaskCount}/3");
+            sb.AppendLine($"- 任务1（向阿狸打招呼）：{(TaskGreetDone ? "已完成" : "未完成")}");
+            sb.AppendLine($"- 任务2（采摘{targetAppleCount}个红苹果）：{(TaskPickDone ? "已完成" : $"进行中，已采 {TotalPickedApples}/{targetAppleCount}")}");
+            sb.AppendLine($"- 任务3（把红苹果放进果篮）：{(TaskDeliverDone ? "已完成" : $"进行中，已放入 {ApplesDelivered}/{targetAppleCount}")}");
+            sb.AppendLine($"当前建议下一步：{GetCurrentTaskShortTitle()}");
+            sb.AppendLine($"背包里红苹果数量：{ApplesInBag}，果篮里已放入数量：{ApplesDelivered}");
+            sb.AppendLine($"本局累计求助次数：{TotalHelpCount}，已体验时长：{Mathf.RoundToInt(Time.time - _sessionStartTime)} 秒");
 
             if (playerTransform != null)
             {
                 Vector3 p = playerTransform.position;
-
                 if (aliCompanion != null)
                 {
                     sb.AppendLine($"阿狸距离小奥：{DescribeRelativeDirection(p, aliCompanion.transform.position)}");
@@ -244,17 +286,14 @@ namespace GuduRehab.Farm
             return sb.ToString();
         }
 
-        /// <summary>
-        /// 无密钥离线演示模式下的情境感知回复兜底。
-        /// </summary>
         public string GetOfflineContextHint(string userSpeech)
         {
-            if (CurrentStage == FarmTaskStage.GreetAli)
+            if (AllTasksCompleted)
             {
-                return "你好呀小奥！我是阿狸，很高兴在农场见到你！接下来我们去前面的果树下，按 E 键摘 3 个红苹果吧！";
+                return "小奥今天表现太棒啦！三项农场小任务都完成了，随时可以按住 V 键陪阿狸聊天哦！";
             }
 
-            if (CurrentStage == FarmTaskStage.PickApples)
+            if (!TaskPickDone)
             {
                 int left = Mathf.Max(0, targetAppleCount - TotalPickedApples);
                 string dirText = "前面的果树下";
@@ -269,15 +308,15 @@ namespace GuduRehab.Farm
                 return $"小奥别着急，慢慢来哦！我们还需要再摘 {left} 个红苹果，最近的一颗就在你的{dirText}，走过去按 E 键就行啦！";
             }
 
-            if (CurrentStage == FarmTaskStage.DeliverToBasket)
+            if (!TaskDeliverDone)
             {
                 string basketDir = (playerTransform != null && fruitBasket != null)
                     ? DescribeRelativeDirection(playerTransform.position, fruitBasket.transform.position)
                     : "我身旁";
-                return $"小奥真棒，已经摘够红苹果啦！现在走到我身旁的果篮（在你的{basketDir}），按 E 键放进去就完成任务啦！";
+                return $"小奥真棒，红苹果已经摘够啦！现在走到我身旁的果篮（在你的{basketDir}），按 E 键放进去吧！";
             }
 
-            return "小奥今天表现太棒啦！你已经完成了所有农场小任务，随时可以按住 V 键陪阿狸聊聊天哦！";
+            return "你好呀小奥！你刚才把红苹果都整理得真整齐，阿狸为你点赞！";
         }
 
         private AppleItem FindNearestUnpickedApple(Vector3 fromPos)

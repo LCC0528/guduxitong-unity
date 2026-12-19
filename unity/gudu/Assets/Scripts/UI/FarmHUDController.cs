@@ -10,7 +10,8 @@ using UnityEngine.UI;
 namespace GuduRehab.UI
 {
     /// <summary>
-    /// 农场康复端 HUD 控制器：任务列表、互动提示胶囊、阿狸字幕框、录音状态与快捷求助/文字输入兜底。
+    /// 阳光小农场 HUD 控制器（圆角治愈风格）：
+    /// 实时更新三项独立任务行、进度条、状态徽章、阿狸圆角对话卡、语音状态条与交互提示胶囊。
     /// </summary>
     public class FarmHUDController : MonoBehaviour
     {
@@ -18,11 +19,24 @@ namespace GuduRehab.UI
         public FarmTaskManager taskManager;
         public VoiceChatController voiceChatController;
 
-        [Header("Top-Left Task Panel")]
-        public Text taskChecklistText;
+        [Header("Styled Panels (Applied on Awake)")]
+        public Image taskCardBg;
+        public Image taskHeaderBg;
+        public Image taskProgressTrack;
+        public Image taskProgressFill;
+        public Image taskCountBadgeBg;
+        public Text taskCountBadgeText;
+
+        [Header("3 Task Rows")]
+        public Image[] taskRowBgs = new Image[3];
+        public Image[] taskBadgeBgs = new Image[3];
+        public Text[] taskBadgeTexts = new Text[3];
+        public Text[] taskTitleTexts = new Text[3];
         public Text statsText;
 
         [Header("Top-Right Status Panel")]
+        public Image statusCardBg;
+        public Image keyStatusDot;
         public Text keyStatusText;
         public Text archiveStatusText;
         public Button reloadKeysButton;
@@ -30,28 +44,103 @@ namespace GuduRehab.UI
 
         [Header("Center Floating Prompt & Toast")]
         public GameObject interactPromptRoot;
+        public Image interactPromptBg;
         public Text interactPromptText;
         public GameObject toastRoot;
+        public Image toastBg;
         public Text toastText;
 
         [Header("Bottom Chat Panel")]
+        public Image chatCardBg;
+        public Image speakerAvatarBg;
+        public Text speakerAvatarText;
         public Text dialogueSpeakerText;
         public Text dialogueBodyText;
         public Image voiceIndicatorBg;
         public Text voiceStatusText;
         public InputField fallbackInputField;
+        public Image fallbackInputBg;
         public Button sendTextButton;
         public Button quickGreetButton;
         public Button quickWhatToDoButton;
         public Button quickWhereAppleButton;
 
         private float _toastHideAt;
-        private readonly Color _idleVoiceColor = new Color(0.18f, 0.36f, 0.29f, 0.92f);
-        private readonly Color _recordingVoiceColor = new Color(0.84f, 0.31f, 0.24f, 0.96f);
+        private float _targetProgressFill;
+
+        // 治愈柔和色板
+        private readonly Color _cardIvory = new Color(0.99f, 0.98f, 0.95f, 0.95f);
+        private readonly Color _cardBorder = new Color(0.79f, 0.85f, 0.80f, 0.72f);
+        private readonly Color _headerSage = new Color(0.90f, 0.96f, 0.92f, 1f);
+        private readonly Color _rowPendingBg = new Color(0.96f, 0.96f, 0.93f, 0.95f);
+        private readonly Color _rowDoneBg = new Color(0.89f, 0.97f, 0.91f, 0.98f);
+        private readonly Color _badgePending = new Color(0.93f, 0.62f, 0.24f, 1f);
+        private readonly Color _badgeDone = new Color(0.22f, 0.66f, 0.42f, 1f);
+        private readonly Color _textDark = new Color(0.18f, 0.23f, 0.20f, 1f);
+        private readonly Color _textDone = new Color(0.16f, 0.48f, 0.30f, 1f);
+
+        private readonly Color _idleVoiceColor = new Color(0.19f, 0.45f, 0.35f, 0.96f);
+        private readonly Color _recordingVoiceColor = new Color(0.88f, 0.31f, 0.25f, 0.98f);
+        private readonly Color _aliColor = new Color(0.91f, 0.44f, 0.20f, 1f);
+        private readonly Color _xiaoAoColor = new Color(0.22f, 0.54f, 0.84f, 1f);
 
         private void Awake()
         {
             ChineseFontHelper.ApplyToHierarchy(transform);
+            ApplyRoundedStyles();
+        }
+
+        private void ApplyRoundedStyles()
+        {
+            UIStyleHelper.ApplyCardStyle(taskCardBg, _cardIvory, true, _cardBorder);
+            UIStyleHelper.ApplyCardStyle(taskHeaderBg, _headerSage, false);
+            UIStyleHelper.ApplyPillStyle(taskProgressTrack, new Color(0.85f, 0.90f, 0.87f, 1f));
+            UIStyleHelper.ApplyPillStyle(taskProgressFill, _badgeDone);
+            UIStyleHelper.ApplyPillStyle(taskCountBadgeBg, _badgePending);
+
+            for (int i = 0; i < 3; i++)
+            {
+                if (i < taskRowBgs.Length) UIStyleHelper.ApplyCardStyle(taskRowBgs[i], _rowPendingBg, false);
+                if (i < taskBadgeBgs.Length) UIStyleHelper.ApplyPillStyle(taskBadgeBgs[i], _badgePending);
+            }
+
+            UIStyleHelper.ApplyCardStyle(statusCardBg, _cardIvory, true, _cardBorder);
+            if (keyStatusDot != null)
+            {
+                keyStatusDot.sprite = UIStyleHelper.GetCircleSprite();
+                keyStatusDot.type = Image.Type.Simple;
+            }
+
+            StyleButton(reloadKeysButton, new Color(0.25f, 0.54f, 0.76f, 1f));
+            StyleButton(restartButton, new Color(0.91f, 0.46f, 0.24f, 1f));
+
+            UIStyleHelper.ApplyPillStyle(interactPromptBg, new Color(0.13f, 0.22f, 0.19f, 0.92f), true);
+            UIStyleHelper.ApplyPillStyle(toastBg, new Color(0.18f, 0.56f, 0.37f, 0.96f), true);
+
+            UIStyleHelper.ApplyCardStyle(chatCardBg, _cardIvory, true, _cardBorder);
+            if (speakerAvatarBg != null)
+            {
+                speakerAvatarBg.sprite = UIStyleHelper.GetCircleSprite();
+                speakerAvatarBg.type = Image.Type.Simple;
+                speakerAvatarBg.color = _aliColor;
+            }
+            UIStyleHelper.ApplyPillStyle(voiceIndicatorBg, _idleVoiceColor, false);
+            UIStyleHelper.ApplyCardStyle(fallbackInputBg, new Color(0.93f, 0.95f, 0.93f, 1f), false, new Color(0.80f, 0.85f, 0.82f, 0.9f));
+
+            StyleButton(sendTextButton, new Color(0.20f, 0.58f, 0.39f, 1f));
+            StyleButton(quickGreetButton, new Color(0.94f, 0.55f, 0.24f, 1f));
+            StyleButton(quickWhatToDoButton, new Color(0.22f, 0.58f, 0.45f, 1f));
+            StyleButton(quickWhereAppleButton, new Color(0.84f, 0.34f, 0.30f, 1f));
+        }
+
+        private static void StyleButton(Button btn, Color color)
+        {
+            if (btn == null) return;
+            Image img = btn.GetComponent<Image>();
+            if (img != null)
+            {
+                UIStyleHelper.ApplyPillStyle(img, color, false);
+            }
         }
 
         private void Start()
@@ -102,7 +191,15 @@ namespace GuduRehab.UI
                 toastRoot.SetActive(false);
             }
 
-            // 文字输入框聚焦时按 Enter 直接发送
+            // 进度条平滑动画
+            if (taskProgressFill != null)
+            {
+                RectTransform fillRt = taskProgressFill.rectTransform;
+                float current = fillRt.anchorMax.x;
+                float next = Mathf.Lerp(current, _targetProgressFill, Time.deltaTime * 8f);
+                fillRt.anchorMax = new Vector2(Mathf.Clamp01(next), 1f);
+            }
+
             Keyboard kb = Keyboard.current;
             if (kb != null && fallbackInputField != null && fallbackInputField.isFocused &&
                 (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
@@ -124,22 +221,54 @@ namespace GuduRehab.UI
         {
             if (taskManager == null) return;
 
-            bool s1Done = taskManager.CurrentStage > FarmTaskStage.GreetAli;
-            bool s2Done = taskManager.CurrentStage > FarmTaskStage.PickApples;
-            bool s3Done = taskManager.CurrentStage == FarmTaskStage.AllCompleted;
+            int doneCount = taskManager.CompletedTaskCount;
+            _targetProgressFill = Mathf.Clamp01(doneCount / 3f);
 
-            string line1 = $"{(s1Done ? "[已完成]" : "[进行中]")} 1. 按住 V 键向阿狸打招呼";
-            string line2 = $"{(s2Done ? "[已完成]" : (s1Done ? "[进行中]" : "[待解锁]"))} 2. 采摘成熟红苹果 ({taskManager.TotalPickedApples}/{taskManager.targetAppleCount})";
-            string line3 = $"{(s3Done ? "[已完成]" : (s2Done ? "[进行中]" : "[待解锁]"))} 3. 把苹果放进阿狸身旁的果篮 ({taskManager.ApplesDelivered}/{taskManager.targetAppleCount})";
-
-            if (taskChecklistText != null)
+            if (taskCountBadgeText != null)
             {
-                taskChecklistText.text = $"{line1}\n{line2}\n{line3}";
+                taskCountBadgeText.text = taskManager.AllTasksCompleted ? "★ 全部完成" : $"{doneCount} / 3";
             }
+            if (taskCountBadgeBg != null)
+            {
+                taskCountBadgeBg.color = taskManager.AllTasksCompleted ? _badgeDone : _badgePending;
+            }
+
+            int target = taskManager.targetAppleCount;
+            int pickedShown = Mathf.Min(taskManager.TotalPickedApples, target);
+            int deliveredShown = Mathf.Min(taskManager.ApplesDelivered, target);
+
+            string pickExtra = taskManager.TotalPickedApples > target ? $"（共采 {taskManager.TotalPickedApples}）" : "";
+            string deliverExtra = taskManager.ApplesDelivered > target ? $"（共放 {taskManager.ApplesDelivered}）" : "";
+
+            UpdateTaskRow(0, taskManager.TaskGreetDone, "1. 按住 V 键向阿狸打招呼");
+            UpdateTaskRow(1, taskManager.TaskPickDone, $"2. 采摘成熟红苹果  {pickedShown}/{target}{pickExtra}");
+            UpdateTaskRow(2, taskManager.TaskDeliverDone, $"3. 把苹果放进阿狸身旁的果篮  {deliveredShown}/{target}{deliverExtra}");
 
             if (statsText != null)
             {
-                statsText.text = $"背包红苹果：{taskManager.ApplesInBag} 个   |   向阿狸求助：{taskManager.TotalHelpCount} 次\n操作：WASD 移动  |  E 采摘/交付  |  按住 V 语音对话  |  滚轮缩放";
+                statsText.text = $"背包红苹果：{taskManager.ApplesInBag} 个   ·   求助阿狸：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 采摘/放篮子   ·   按住 V 说话   ·   滚轮缩放";
+            }
+        }
+
+        private void UpdateTaskRow(int index, bool completed, string title)
+        {
+            if (index < 0 || index >= 3) return;
+            if (index < taskRowBgs.Length && taskRowBgs[index] != null)
+            {
+                taskRowBgs[index].color = completed ? _rowDoneBg : _rowPendingBg;
+            }
+            if (index < taskBadgeBgs.Length && taskBadgeBgs[index] != null)
+            {
+                taskBadgeBgs[index].color = completed ? _badgeDone : _badgePending;
+            }
+            if (index < taskBadgeTexts.Length && taskBadgeTexts[index] != null)
+            {
+                taskBadgeTexts[index].text = completed ? "✓ 已完成" : "● 待完成";
+            }
+            if (index < taskTitleTexts.Length && taskTitleTexts[index] != null)
+            {
+                taskTitleTexts[index].text = title;
+                taskTitleTexts[index].color = completed ? _textDone : _textDark;
             }
         }
 
@@ -150,14 +279,14 @@ namespace GuduRehab.UI
             interactPromptRoot.SetActive(hasPrompt);
             if (hasPrompt)
             {
-                interactPromptText.text = prompt;
+                interactPromptText.text = "▸ " + prompt;
             }
         }
 
         private void ShowToast(string message)
         {
             if (toastRoot == null || toastText == null) return;
-            toastText.text = message;
+            toastText.text = "★ " + message;
             toastRoot.SetActive(true);
             _toastHideAt = Time.time + 4.5f;
         }
@@ -166,7 +295,12 @@ namespace GuduRehab.UI
         {
             if (keyStatusText != null)
             {
-                keyStatusText.text = $"AI 状态：{status}";
+                keyStatusText.text = status;
+            }
+            if (keyStatusDot != null)
+            {
+                bool ready = status != null && status.Contains("已就绪");
+                keyStatusDot.color = ready ? _badgeDone : _badgePending;
             }
         }
 
@@ -174,24 +308,37 @@ namespace GuduRehab.UI
         {
             if (archiveStatusText != null)
             {
-                archiveStatusText.text = "康复档案：已自动同步至 database/rehab_archive.json";
+                archiveStatusText.text = "档案已同步：database/rehab_archive.json";
             }
         }
 
         private void HandleVoiceStatusChanged(string status, bool recording)
         {
-            if (voiceStatusText != null) voiceStatusText.text = status;
-            if (voiceIndicatorBg != null) voiceIndicatorBg.color = recording ? _recordingVoiceColor : _idleVoiceColor;
+            if (voiceStatusText != null)
+            {
+                voiceStatusText.text = (recording ? "● 录音中 · " : "● 语音交互 · ") + status;
+            }
+            if (voiceIndicatorBg != null)
+            {
+                voiceIndicatorBg.color = recording ? _recordingVoiceColor : _idleVoiceColor;
+            }
         }
 
         private void HandleDialogueReceived(string speaker, string content)
         {
+            bool isPlayer = speaker == "小奥";
+            if (speakerAvatarBg != null)
+            {
+                speakerAvatarBg.color = isPlayer ? _xiaoAoColor : _aliColor;
+            }
+            if (speakerAvatarText != null)
+            {
+                speakerAvatarText.text = isPlayer ? "小奥" : "阿狸";
+            }
             if (dialogueSpeakerText != null)
             {
-                dialogueSpeakerText.text = speaker == "小奥" ? "小奥（你说）：" : "阿狸回应：";
-                dialogueSpeakerText.color = speaker == "小奥"
-                    ? new Color(0.18f, 0.45f, 0.72f, 1f)
-                    : new Color(0.84f, 0.36f, 0.16f, 1f);
+                dialogueSpeakerText.text = isPlayer ? "小奥（你说）" : "阿狸（AI 陪伴伙伴）";
+                dialogueSpeakerText.color = isPlayer ? _xiaoAoColor : _aliColor;
             }
             if (dialogueBodyText != null)
             {

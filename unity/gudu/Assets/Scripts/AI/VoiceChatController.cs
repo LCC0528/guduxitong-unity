@@ -277,16 +277,19 @@ namespace GuduRehab.AI
         private IEnumerator RunLlmAndTtsCoroutine(string userText, string inputMode)
         {
             FarmTaskManager taskMgr = FarmTaskManager.Instance;
-            bool wasGreetStage = taskMgr != null && taskMgr.CurrentStage == FarmTaskStage.GreetAli;
+            bool firstGreet = taskMgr != null && !taskMgr.TaskGreetDone;
             string liveContext = taskMgr != null ? taskMgr.GetLiveContextForAI() : "当前在阳光小农场。";
 
             OnDialogueReceived?.Invoke("小奥", userText);
             RehabDataManager.Instance?.RecordDialogue("小奥", userText, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
 
-            if (wasGreetStage)
+            if (firstGreet)
             {
                 taskMgr.NotifyGreetedAli();
-                liveContext = taskMgr.GetLiveContextForAI() + "\n特别说明：小奥刚刚完成了向阿狸打招呼，请先热情表扬他，再温柔告诉他接下来去果树下按 E 键采摘 3 个红苹果。";
+                liveContext = taskMgr.GetLiveContextForAI() +
+                    (taskMgr.AllTasksCompleted
+                        ? "\n特别说明：小奥刚刚向阿狸打了招呼，且所有三项农场任务已全部完成！请热情夸奖小奥今天非常棒。"
+                        : "\n特别说明：小奥刚刚完成了向阿狸打招呼，请先热情回应他，再根据上方未完成的任务温柔提示下一步做什么。");
             }
             else
             {

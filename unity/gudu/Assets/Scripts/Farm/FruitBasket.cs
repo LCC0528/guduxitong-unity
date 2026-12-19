@@ -16,7 +16,7 @@ namespace GuduRehab.Farm
             get
             {
                 FarmTaskManager mgr = FarmTaskManager.Instance;
-                return mgr != null && mgr.ApplesInBag > 0 && mgr.CurrentStage != FarmTaskStage.AllCompleted;
+                return mgr != null && mgr.ApplesInBag > 0;
             }
         }
 

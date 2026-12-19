@@ -13,6 +13,7 @@ namespace GuduRehab.Companion
         public Transform playerTransform;
         public Transform visualBody;
         public Transform worldBubbleRoot;
+        public Image worldBubbleBg;
         public Text worldBubbleText;
         public AudioSource voiceAudioSource;
         public bool gentleFollowPlayer = false;
@@ -32,6 +33,10 @@ namespace GuduRehab.Companion
             if (worldBubbleRoot != null)
             {
                 ChineseFontHelper.ApplyToHierarchy(worldBubbleRoot);
+            }
+            if (worldBubbleBg != null)
+            {
+                UIStyleHelper.ApplyPillStyle(worldBubbleBg, new Color(0.90f, 0.43f, 0.22f, 0.94f), true);
             }
         }
 
