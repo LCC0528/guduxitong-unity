@@ -122,6 +122,10 @@
 
 ## 6. 最近变更日志（Changelog）
 
+- **2026-12-19（第 14 轮：同步最新双端多档案与全功能改动，更新汇报 PPT 并生成两份干净排版 Word 讲稿）**：
+  - 更新 8 页汇报 PPT [小奥与阿狸_孤独症儿童智能评估与康复平台汇报_最新版.pptx](file:///c:/UnityProjects/guduxitong2/汇报材料/小奥与阿狸_孤独症儿童智能评估与康复平台汇报_最新版.pptx)（因原 PPT 正处于打开状态自动另存为最新版）：补齐 Unity 端「多玩家独立档案管理弹窗 + `profiles/` 隔离 + `exports/` 单轮快照导出 + 防重叠 HUD」以及 Web 端「10 大核心功能全链路现场演示」排版与演讲者备注，总时长校核为 **4 分 36 秒（留 24 秒缓冲）**。
+  - 新增干净可打印 Word 总讲稿 [小奥与阿狸_5分钟演讲完整讲稿.docx](file:///c:/UnityProjects/guduxitong2/汇报材料/小奥与阿狸_5分钟演讲完整讲稿.docx)（黑色大字纯口播正文 + 浅色操作提示框分离，含总控时间表、Unity 55 秒分镜与评委 QA）。
+  - 新增专项 Word 演示稿 [Web网站现场全功能演示讲稿.docx](file:///c:/UnityProjects/guduxitong2/汇报材料/Web网站现场全功能演示讲稿.docx)：完整覆盖网站全部 10 大功能模块，提供 **版本 A（70 秒五分钟内嵌全功能串讲）** 与 **版本 B（2 分 30 秒答辩详讲版）** 及现场防翻车自检表。
 - **2026-12-19（第 13 轮：修复顶部 Toast 溢出折行、右上角状态卡文字重叠与右侧胶囊对齐）**：
   - 在 `FarmHUDController.cs` 新增 `ApplyCleanLayoutPolish()` 运行时自愈排版（无需重新生成场景即刻生效），并同步更新 `FarmSceneBuilder.cs`：
     - 右上角 `StatusPanel` 调整至 `436×156`，为 `keyStatusText` 与 `archiveStatusText` 开启单行 `BestFit` + `VerticalWrapMode.Truncate`，将档案路径精简为 `档案[昵称]：短文件名`，并与底部两枚按钮留足垂直间距，彻底消除文字互压与遮挡按钮。
