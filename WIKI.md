@@ -122,6 +122,8 @@
 
 ## 6. 最近变更日志（Changelog）
 
+- **2026-12-19（第 11 轮补丁：修复指引光柱粒子 `VelocityOverLifetime` 曲线模式不一致刷屏报错）**：
+  - 修复 `AliCompanion.cs` 中 `_beaconSparkles.velocityOverLifetime` 仅将 `y` 设为 `TwoConstants` 而 `x/z` 仍为默认 `Constant` 导致的 Unity 运行时刷屏报错 `Particle Velocity curves must all be in the same mode`（显式统一 `x/y/z` 与 `orbitalX/Y/Z` 曲线模式）。
 - **2026-12-19（第 11 轮：新增治愈田园无缝循环背景音乐 + 语音/播报智能闪避 + 音乐开关）**：
   - 合成 40 秒 F 大调 96 BPM 治愈田园风立体声无缝循环背景音乐 [farm_sunny_bgm.wav](file:///c:/UnityProjects/guduxitong2/unity/gudu/Assets/Resources/Audio/farm_sunny_bgm.wav)（原声拨弦吉他/竖琴分解和弦 + 暖木马林巴主旋律 + B 段温柔陶笛复调 + 温暖低音 + 轻柔晨间远景鸟鸣 + 循环立体声房间混响，无缝衔接无咔哒声）。
   - 在 `FarmTaskManager.cs` 中接入自动循环淡入播放与**智能闪避（Auto-Ducking）**：按住 `V` 录音时自动平滑压低至 `0.02` 防麦克风串音，阿狸 TTS 播报时压低至 `0.09` 保证人声清晰，结束后平滑回升至 `0.28`。

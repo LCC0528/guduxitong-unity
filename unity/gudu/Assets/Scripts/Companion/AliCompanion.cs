@@ -673,8 +673,14 @@ namespace GuduRehab.Companion
 
             var vel = _beaconSparkles.velocityOverLifetime;
             vel.enabled = true;
-            vel.y = new ParticleSystem.MinMaxCurve(1.45f, 2.35f);
+            vel.x = new ParticleSystem.MinMaxCurve(0f);
+            vel.y = new ParticleSystem.MinMaxCurve(1.85f);
+            vel.z = new ParticleSystem.MinMaxCurve(0f);
+            vel.orbitalX = new ParticleSystem.MinMaxCurve(0f);
             vel.orbitalY = new ParticleSystem.MinMaxCurve(1.1f);
+            vel.orbitalZ = new ParticleSystem.MinMaxCurve(0f);
+            vel.radial = new ParticleSystem.MinMaxCurve(0f);
+            vel.speedModifier = new ParticleSystem.MinMaxCurve(1f);
 
             var colLife = _beaconSparkles.colorOverLifetime;
             colLife.enabled = true;
