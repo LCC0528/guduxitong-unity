@@ -1475,7 +1475,7 @@ namespace GuduRehab.Farm
                 case GuideTargetKind.SortingStation:
                     if (sortingStationTransform != null)
                     {
-                        Vector3 approachSpot = sortingStationTransform.position + new Vector3(-2.1f, 0f, -0.4f);
+                        Vector3 approachSpot = sortingStationTransform.position + new Vector3(-2.95f, 0f, -1.65f);
                         string hint = HasSortingProduce
                             ? $"把「{HeldSortingProduce.produceDisplayName}」按颜色放进对应篮子吧！"
                             : "按 E 抱起木台上的果蔬，放进对应颜色的果蔬篮吧！";

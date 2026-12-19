@@ -1064,9 +1064,9 @@ namespace GuduRehab.Farm
 
             Transform attachParent = player.visualRoot != null ? player.visualRoot : player.transform;
             transform.SetParent(attachParent, false);
-            transform.localPosition = new Vector3(0f, 0.78f, 0.68f);
+            transform.localPosition = new Vector3(0f, 0.76f, 0.78f);
             transform.localRotation = _heldProduceBaseLocalRot;
-            transform.localScale = _baseScale * 1.02f;
+            transform.localScale = _baseScale * 0.86f;
 
             PlayLocalClip(_pickupChime, 0.82f);
             mgr?.NotifySortingProducePicked(this);
@@ -1139,7 +1139,7 @@ namespace GuduRehab.Farm
             else
             {
                 transform.localPosition = targetLocalPos;
-                transform.localScale = _baseScale * 0.74f;
+                transform.localScale = _baseScale * 0.72f;
             }
         }
 
@@ -1148,7 +1148,7 @@ namespace GuduRehab.Farm
             _isQBouncing = true;
             Vector3 startPos = transform.localPosition;
             Vector3 startScale = transform.localScale;
-            Vector3 endScale = _baseScale * 0.84f;
+            Vector3 endScale = _baseScale * 0.72f;
             float duration = 0.34f;
             float elapsed = 0f;
 

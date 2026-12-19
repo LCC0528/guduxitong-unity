@@ -313,12 +313,12 @@ namespace GuduRehab.EditorTools
             d = Mathf.Min(d, DistToSegment(p, new Vector2(-5.4f, -0.4f), new Vector2(-7.8f, 3.2f)) - 1.05f);
             d = Mathf.Min(d, DistToSegment(p, new Vector2(-7.8f, 3.2f), new Vector2(-9.2f, 5.6f)) - 1.15f);
 
-            // 4. 东侧弯曲支路（中央广场 -> 右侧花田入口，再向东北弯向右中风车与右上大风车）
+            // 4. 东侧弯曲支路（中央广场 -> 右侧花田入口，再向东北沿分类台西侧绕行至右中风车与右上风车）
             d = Mathf.Min(d, DistToSegment(p, new Vector2(0f, -2.5f), new Vector2(3.6f, -3.5f)) - 1.28f);
             d = Mathf.Min(d, DistToSegment(p, new Vector2(3.6f, -3.5f), new Vector2(6.5f, -4.3f)) - 1.22f);
             d = Mathf.Min(d, DistToSegment(p, new Vector2(3.6f, -3.5f), new Vector2(5.4f, -0.3f)) - 1.02f);
-            d = Mathf.Min(d, DistToSegment(p, new Vector2(5.4f, -0.3f), new Vector2(7.8f, 3.6f)) - 1.02f);
-            d = Mathf.Min(d, DistToSegment(p, new Vector2(7.8f, 3.6f), new Vector2(10.0f, 6.2f)) - 1.15f);
+            d = Mathf.Min(d, DistToSegment(p, new Vector2(5.4f, -0.3f), new Vector2(6.7f, 3.8f)) - 1.00f);
+            d = Mathf.Min(d, DistToSegment(p, new Vector2(6.7f, 3.8f), new Vector2(9.5f, 6.8f)) - 1.12f);
 
             return d;
         }
@@ -359,8 +359,8 @@ namespace GuduRehab.EditorTools
                 new Vector3(-9.8f, -3.2f, 3.6f),  // 木屋
                 new Vector3(-10.2f, 7.2f, 3.4f),  // 红谷仓
                 new Vector3(-6.3f, 2.0f, 2.1f),   // 左风车
-                new Vector3(6.2f, 2.0f, 2.1f),    // 右中风车
-                new Vector3(10.6f, 7.6f, 2.4f),   // 右上风车
+                new Vector3(5.35f, 2.10f, 1.45f), // 右中风车（缩小避让分类台）
+                new Vector3(10.7f, 8.45f, 1.85f), // 右上风车（缩小北移腾出开阔草坪）
                 new Vector3(-2.9f, 4.2f, 2.0f),   // 苹果树 1
                 new Vector3(2.9f, 4.2f, 2.0f),    // 苹果树 2
                 new Vector3(-2.8f, 8.6f, 2.0f),   // 苹果树 3
@@ -548,9 +548,9 @@ namespace GuduRehab.EditorTools
                 // 东侧通向花田石板
                 new Vector3(3.3f, 0.015f, -3.4f),    new Vector3(4.5f, 0.015f, -3.8f),
                 new Vector3(5.6f, 0.015f, -4.1f),
-                // 东北通向大风车支路石板
-                new Vector3(5.2f, 0.015f, -0.4f),    new Vector3(6.8f, 0.015f, 1.8f),
-                new Vector3(8.3f, 0.015f, 4.1f)
+                // 东北通向大风车支路石板（紧贴分类台西侧过道，不压入木地垫）
+                new Vector3(5.2f, 0.015f, -0.4f),    new Vector3(6.3f, 0.015f, 1.75f),
+                new Vector3(6.85f, 0.015f, 4.35f)
             };
 
             for (int i = 0; i < stonePositions.Length; i++)
@@ -1057,13 +1057,14 @@ namespace GuduRehab.EditorTools
                 if (blade1 != null) windmillBlades.Add(blade1);
             }
 
+            // 右中与右上两座装饰风车适度缩小并微调位置，为东侧放大版果蔬颜色分类台腾出宽敞过道与景深空间
             InstantiateArtModel(
-                windmillFolder, decorRoot.transform, new Vector3(6.2f, 0f, 2.0f), 3.55f, -118f,
+                windmillFolder, decorRoot.transform, new Vector3(5.35f, 0f, 2.10f), 2.35f, -118f,
                 true, true, null, false, false, true, out Transform blade2);
             if (blade2 != null) windmillBlades.Add(blade2);
 
             InstantiateArtModel(
-                windmillFolder, decorRoot.transform, new Vector3(10.6f, 0f, 7.6f), 4.25f, -124f,
+                windmillFolder, decorRoot.transform, new Vector3(10.7f, 0f, 8.45f), 3.10f, -124f,
                 true, true, null, false, false, true, out Transform blade3);
             if (blade3 != null) windmillBlades.Add(blade3);
 
@@ -1073,9 +1074,9 @@ namespace GuduRehab.EditorTools
             GameObject jar2 = InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-8.5f, 0f, -5.6f), 0.54f, 60f, false, true);
             AttachScenicCurio(jar2, ScenicCurioKind.CeramicJar, "小陶罐", sfxSource, 2.5f);
 
-            // 5.5 东侧开阔草地「果蔬颜色分类台」（放大版宽敞小摊：花田北侧、两座东侧大风车与小红蘑菇之间的开阔绿坪）
+            // 5.5 东侧开阔草地「果蔬颜色分类台」（超宽敞景深布局：展示台与双色标篮充分拉开距离，4 枚大号果蔬清晰醒目）
             GameObject sortingStation = BuildProduceSortingStation(
-                decorRoot.transform, new Vector3(10.7f, 0f, 1.55f), matWood, matWoodLight, sfxSource, uiFont);
+                decorRoot.transform, new Vector3(10.55f, 0f, 2.38f), matWood, matWoodLight, sfxSource, uiFont);
             if (sortingStation != null) sortingStationTransform = sortingStation.transform;
 
             // 6. 动态振翅蝴蝶（2 只在右侧阳光花田上空飞舞，1 只在小屋门前，1 只在苹果树林荫大道）
@@ -1118,10 +1119,10 @@ namespace GuduRehab.EditorTools
         }
 
         /// <summary>
-        /// 在东侧开阔草地（(11.0, 0, 1.55)）建造「果蔬颜色分类台」（执行功能 + 规则理解训练）：
-        /// - 暖木地垫 + 矮木展示台 + 绘本风摊位顶牌
-        /// - 4 枚复用 3D 果蔬（红苹果、黄香蕉、红彩椒、甜橙子，红/黄交错摆放锻炼颜色识别）
-        /// - 2 组高辨识度色标分类篮（红色果蔬篮 / 黄橙果蔬篮），各带色标底座与悬浮标识牌
+        /// 在东侧开阔草地（(10.55, 0, 2.38)）建造「果蔬颜色分类台」（执行功能 + 规则理解训练）：
+        /// - 超宽敞暖木地垫（5.30m × 5.10m），果蔬展示台与前方双篮纵向中心距拉开至 3.40m（净空过道 2.13m）
+        /// - 4 枚大号高辨识度复用 3D 果蔬（红苹果、黄香蕉、红彩椒、甜橙子，红/黄交错摆放）
+        /// - 2 组加大色标分类篮（红色果蔬篮 / 黄橙果蔬篮），各带色标底座与悬浮标识牌
         /// </summary>
         private static GameObject BuildProduceSortingStation(
             Transform parent, Vector3 center, Material matWood, Material matWoodLight, AudioSource sfxSource, Font uiFont)
@@ -1129,56 +1130,56 @@ namespace GuduRehab.EditorTools
             GameObject stationRoot = new GameObject("ProduceSortingStation");
             stationRoot.transform.SetParent(parent, false);
             stationRoot.transform.position = center;
-            stationRoot.transform.rotation = Quaternion.Euler(0f, -16f, 0f);
+            stationRoot.transform.rotation = Quaternion.Euler(0f, -10f, 0f);
 
             Material matRedTag = GetOrCreateMat("Mat_SortRedBadge", new Color(0.92f, 0.28f, 0.24f), 0.25f);
             Material matYellowTag = GetOrCreateMat("Mat_SortYellowBadge", new Color(0.96f, 0.72f, 0.16f), 0.25f);
             Material matCreamBoard = GetOrCreateMat("Mat_SortCreamDeck", new Color(0.95f, 0.90f, 0.78f), 0.12f);
 
-            // 1. 宽敞暖木小摊地垫（4.65m × 3.25m，无碰撞体，中间留出宽阔通道方便走近木台拿果蔬）
+            // 1. 超宽敞暖木小摊地垫（5.30m × 5.10m，无碰撞体，桌篮之间留足 2.1m+ 舒适步行区）
             CreatePart(PrimitiveType.Cube, "WoodenDeckBase", stationRoot.transform,
-                new Vector3(0f, 0.025f, 0f), new Vector3(4.65f, 0.05f, 3.25f), matWoodLight, false);
+                new Vector3(0f, 0.025f, 0f), new Vector3(5.30f, 0.05f, 5.10f), matWoodLight, false);
             CreatePart(PrimitiveType.Cube, "CreamRunnerMat", stationRoot.transform,
-                new Vector3(0f, 0.052f, 0f), new Vector3(4.32f, 0.012f, 2.92f), matCreamBoard, false);
+                new Vector3(0f, 0.052f, 0f), new Vector3(4.96f, 0.012f, 4.76f), matCreamBoard, false);
 
-            // 2. 加宽矮木果蔬展示台（靠北侧，宽 3.65m，桌面高 0.56m，45° 视角清晰大气）
+            // 2. 加宽矮木果蔬展示台（靠北侧 z=+1.76m，宽 4.36m，与前方篮子大幅拉开距离）
             GameObject tableRoot = new GameObject("SortingDisplayTable");
             tableRoot.transform.SetParent(stationRoot.transform, false);
-            tableRoot.transform.localPosition = new Vector3(0f, 0.05f, 0.96f);
+            tableRoot.transform.localPosition = new Vector3(0f, 0.05f, 1.76f);
 
             CreatePart(PrimitiveType.Cube, "TableTop", tableRoot.transform,
-                new Vector3(0f, 0.52f, 0f), new Vector3(3.65f, 0.11f, 0.94f), matWoodLight, true);
+                new Vector3(0f, 0.54f, 0f), new Vector3(4.36f, 0.12f, 1.08f), matWoodLight, true);
             CreatePart(PrimitiveType.Cube, "TableTrimFront", tableRoot.transform,
-                new Vector3(0f, 0.45f, -0.44f), new Vector3(3.60f, 0.08f, 0.07f), matWood, false);
+                new Vector3(0f, 0.46f, -0.50f), new Vector3(4.30f, 0.08f, 0.07f), matWood, false);
             Vector3[] legOffsets =
             {
-                new Vector3(-1.62f, 0.25f, -0.34f), new Vector3(1.62f, 0.25f, -0.34f),
-                new Vector3(-1.62f, 0.25f, 0.34f),  new Vector3(1.62f, 0.25f, 0.34f)
+                new Vector3(-1.92f, 0.26f, -0.39f), new Vector3(1.92f, 0.26f, -0.39f),
+                new Vector3(-1.92f, 0.26f, 0.39f),  new Vector3(1.92f, 0.26f, 0.39f)
             };
             for (int i = 0; i < legOffsets.Length; i++)
             {
                 CreatePart(PrimitiveType.Cube, $"TableLeg_{i + 1}", tableRoot.transform,
-                    legOffsets[i], new Vector3(0.14f, 0.50f, 0.14f), matWood, false);
+                    legOffsets[i], new Vector3(0.15f, 0.52f, 0.15f), matWood, false);
             }
 
-            // 摊位背板立柱与高挂绘本招牌（抬高至 1.80m，绝不遮挡桌面果蔬）
+            // 摊位背板立柱与高挂绘本招牌（抬高至 2.30m，充分高于放大后的 4 枚果蔬绝不遮挡）
             CreatePart(PrimitiveType.Cube, "SignPostL", tableRoot.transform,
-                new Vector3(-1.26f, 1.04f, 0.40f), new Vector3(0.10f, 1.18f, 0.10f), matWood, false);
+                new Vector3(-1.56f, 1.32f, 0.46f), new Vector3(0.11f, 1.60f, 0.11f), matWood, false);
             CreatePart(PrimitiveType.Cube, "SignPostR", tableRoot.transform,
-                new Vector3(1.26f, 1.04f, 0.40f), new Vector3(0.10f, 1.18f, 0.10f), matWood, false);
+                new Vector3(1.56f, 1.32f, 0.46f), new Vector3(0.11f, 1.60f, 0.11f), matWood, false);
             CreatePart(PrimitiveType.Cube, "SignBeam", tableRoot.transform,
-                new Vector3(0f, 1.60f, 0.40f), new Vector3(2.74f, 0.11f, 0.12f), matWood, false);
+                new Vector3(0f, 2.12f, 0.46f), new Vector3(3.34f, 0.12f, 0.13f), matWood, false);
 
             Color stallColor = new Color(0.22f, 0.56f, 0.38f, 0.95f);
             Transform stallLabel = CreateWorldLabel(
-                tableRoot.transform, new Vector3(0f, 1.78f, 0.40f), new Vector2(276f, 52f),
-                "☀ 果蔬颜色分类台", 23, stallColor, uiFont, out Image stallBg, out _);
-            stallLabel.localScale = Vector3.one * 0.0086f;
+                tableRoot.transform, new Vector3(0f, 2.30f, 0.46f), new Vector2(288f, 54f),
+                "☀ 果蔬颜色分类台", 24, stallColor, uiFont, out Image stallBg, out _);
+            stallLabel.localScale = Vector3.one * 0.0092f;
             WorldBillboard stallBb = stallLabel.gameObject.AddComponent<WorldBillboard>();
             stallBb.backgroundImage = stallBg;
             stallBb.pillColor = stallColor;
 
-            // 3. 在加宽桌面上交错摆放 4 枚更大更醒目的 3D 果蔬（红 / 黄橙 / 红 / 黄橙，拾取半径扩至 3.25m）
+            // 3. 在加宽桌面上交错摆放 4 枚大号醒目 3D 果蔬（香蕉额外加大并侧转展示弯月轮廓，视觉体量与红苹果/彩椒/橙子均衡）
             string[] fbxNames = { "6. aple.fbx", "7. Banana.fbx", "5. paprika.fbx", "8. Orange.fbx" };
             string[] produceNames = { "红苹果", "黄香蕉", "红彩椒", "甜橙子" };
             ProduceColorCategory[] produceCats =
@@ -1188,13 +1189,13 @@ namespace GuduRehab.EditorTools
                 ProduceColorCategory.Red,
                 ProduceColorCategory.YellowOrange
             };
-            float[] produceHeights = { 0.56f, 0.62f, 0.58f, 0.56f };
-            float[] produceXs = { -1.28f, -0.43f, 0.43f, 1.28f };
-            float[] produceYaws = { 12f, -25f, 22f, -12f };
+            float[] produceHeights = { 0.82f, 1.08f, 0.86f, 0.82f };
+            float[] produceXs = { -1.58f, -0.53f, 0.53f, 1.58f };
+            float[] produceYaws = { 12f, 65f, 22f, -12f };
 
             for (int i = 0; i < fbxNames.Length; i++)
             {
-                Vector3 localTablePos = new Vector3(produceXs[i], 0.575f, -0.02f);
+                Vector3 localTablePos = new Vector3(produceXs[i], 0.602f, -0.02f);
                 Vector3 worldPos = tableRoot.transform.TransformPoint(localTablePos);
                 GameObject produce = InstantiateFarmPropModel(
                     fbxNames[i], tableRoot.transform, worldPos, produceHeights[i],
@@ -1204,7 +1205,7 @@ namespace GuduRehab.EditorTools
                 {
                     Material fallbackMat = produceCats[i] == ProduceColorCategory.Red ? matRedTag : matYellowTag;
                     produce = CreatePart(PrimitiveType.Sphere, $"FallbackProduce_{i + 1}", tableRoot.transform,
-                        localTablePos + new Vector3(0f, 0.24f, 0f), Vector3.one * 0.46f, fallbackMat, false);
+                        localTablePos + new Vector3(0f, 0.36f, 0f), Vector3.one * 0.68f, fallbackMat, false);
                 }
 
                 produce.name = $"SortProduce_{i + 1}_{produceNames[i]}";
@@ -1213,18 +1214,18 @@ namespace GuduRehab.EditorTools
                 pi.produceCategory = produceCats[i];
                 pi.produceDisplayName = produceNames[i];
                 pi.bonusSfxSource = sfxSource;
-                pi.customRange = 3.25f;
-                pi.highlightScaleMultiplier = 1.24f;
+                pi.customRange = 2.65f;
+                pi.highlightScaleMultiplier = 1.16f;
             }
 
-            // 4. 在地垫前侧左右摆放 2 组加大色标果蔬分类篮（间距拉宽至 2.96m，中间直通木台拿水果零阻挡）
+            // 4. 在地垫南侧左右摆放 2 组加大色标果蔬分类篮（z=-1.66m，距桌面果蔬 3.40m，横向间距 3.44m）
             BuildSingleSortingBasket(
-                stationRoot.transform, new Vector3(-1.48f, 0.055f, -0.92f),
+                stationRoot.transform, new Vector3(-1.72f, 0.055f, -1.66f),
                 ProduceColorCategory.Red, "红色果蔬篮", "● 红色果蔬篮",
                 matRedTag, new Color(0.88f, 0.27f, 0.24f, 0.95f), sfxSource, uiFont);
 
             BuildSingleSortingBasket(
-                stationRoot.transform, new Vector3(1.48f, 0.055f, -0.92f),
+                stationRoot.transform, new Vector3(1.72f, 0.055f, -1.66f),
                 ProduceColorCategory.YellowOrange, "黄橙果蔬篮", "● 黄橙果蔬篮",
                 matYellowTag, new Color(0.90f, 0.62f, 0.14f, 0.96f), sfxSource, uiFont);
 
@@ -1243,23 +1244,23 @@ namespace GuduRehab.EditorTools
 
             // 醒目加大色标圆垫，低龄儿童一眼区分颜色归属
             CreatePart(PrimitiveType.Cylinder, "ColorBasePad", basketRoot.transform,
-                new Vector3(0f, 0.025f, 0f), new Vector3(1.42f, 0.028f, 1.42f), colorPadMat, false);
+                new Vector3(0f, 0.025f, 0f), new Vector3(1.50f, 0.028f, 1.50f), colorPadMat, false);
 
             GameObject artBasket = InstantiateArtModel(
                 "篮子", basketRoot.transform, basketRoot.transform.position + Vector3.up * 0.05f,
-                0.88f, stationRoot.eulerAngles.y, true, true);
+                0.98f, stationRoot.eulerAngles.y, true, true);
             if (artBasket == null)
             {
                 CreatePart(PrimitiveType.Cylinder, "FallbackBasketBody", basketRoot.transform,
-                    new Vector3(0f, 0.36f, 0f), new Vector3(0.96f, 0.34f, 0.96f), colorPadMat, true);
+                    new Vector3(0f, 0.40f, 0f), new Vector3(1.06f, 0.38f, 1.06f), colorPadMat, true);
             }
 
-            // 2 个篮内落点锚点（加大果蔬并排稳稳坐在篮子中）
+            // 2 个篮内落点锚点（大号果蔬并排稳稳坐在篮子中）
             List<Transform> slotAnchors = new List<Transform>();
             Vector3[] slotLocalPositions =
             {
-                new Vector3(-0.22f, 0.56f, -0.05f),
-                new Vector3(0.22f, 0.56f, 0.07f)
+                new Vector3(-0.26f, 0.62f, -0.06f),
+                new Vector3(0.26f, 0.62f, 0.08f)
             };
             for (int i = 0; i < slotLocalPositions.Length; i++)
             {
@@ -1269,11 +1270,11 @@ namespace GuduRehab.EditorTools
                 slotAnchors.Add(slot.transform);
             }
 
-            // 精致小巧色标牌（略微前置并缩小比例，绝不遮挡后方桌面上的果蔬）
+            // 精致小巧色标牌（前置防遮挡，与远处的展示台留出大块清爽留白）
             Transform labelTr = CreateWorldLabel(
-                basketRoot.transform, new Vector3(0f, 1.18f, -0.22f), new Vector2(188f, 40f),
+                basketRoot.transform, new Vector3(0f, 1.28f, -0.24f), new Vector2(194f, 42f),
                 badgeLabel, 20, badgeColor, uiFont, out Image badgeBg, out _);
-            labelTr.localScale = Vector3.one * 0.0070f;
+            labelTr.localScale = Vector3.one * 0.0074f;
             WorldBillboard badgeBb = labelTr.gameObject.AddComponent<WorldBillboard>();
             badgeBb.backgroundImage = badgeBg;
             badgeBb.pillColor = badgeColor;
@@ -1284,7 +1285,7 @@ namespace GuduRehab.EditorTools
             bi.basketDisplayName = basketName;
             bi.basketSlotAnchors = slotAnchors;
             bi.bonusSfxSource = sfxSource;
-            bi.customRange = 2.85f;
+            bi.customRange = 2.25f;
             bi.highlightScaleMultiplier = 1.12f;
         }
 
@@ -1505,7 +1506,7 @@ namespace GuduRehab.EditorTools
 
             InstantiateLowPolyPrefab("Nature/Stump_02", lpRoot.transform, new Vector3(-12.6f, 0f, 1.3f), 0.62f, 80f, true, true, false);
             InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-13.6f, 0f, -0.6f), 0.34f, 40f, false, true, false);
-            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(13.6f, 0f, 0.9f), 0.36f, -35f, false, true, false);
+            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(14.15f, 0f, 0.45f), 0.36f, -35f, false, true, false);
 
             // 4. 翠绿灌木丛（点缀南侧围栏底角与外围边缘，增加画面前景层次）
             GameObject bushRoot = new GameObject("MeadowBushes");
@@ -1585,12 +1586,12 @@ namespace GuduRehab.EditorTools
                 }
             }
 
-            // 效果图重点野花丛点缀（左下草坪、右下角花田外、东北大风车草地）
+            // 效果图重点野花丛点缀（左下草坪、右下角花田外、分类台北侧草地）
             Vector3[] accentWildflowers =
             {
                 new Vector3(-8.2f, 0f, -7.8f), new Vector3(-7.4f, 0f, -7.3f),
                 new Vector3(4.2f, 0f, -8.2f),  new Vector3(5.0f, 0f, -8.6f),
-                new Vector3(11.8f, 0f, 3.6f),  new Vector3(12.5f, 0f, 4.3f)
+                new Vector3(12.4f, 0f, 6.0f),  new Vector3(13.2f, 0f, 6.5f)
             };
             for (int i = 0; i < accentWildflowers.Length; i++)
             {
@@ -1660,16 +1661,16 @@ namespace GuduRehab.EditorTools
         {
             // 右下互动花田及入口工具区（含围栏缓冲区）
             if (wx >= 4.6f && wx <= 13.0f && wz >= -8.0f && wz <= -1.2f) return true;
-            // 东侧果蔬颜色分类台草坪缓冲区（适配放大版 4.65×3.25m 木地垫，防止野草穿模）
-            if (wx >= 7.8f && wx <= 13.4f && wz >= -0.9f && wz <= 3.9f) return true;
+            // 东侧果蔬颜色分类台草坪缓冲区（适配超宽敞 5.30×5.10m 木地垫，防止野草穿模）
+            if (wx >= 7.1f && wx <= 14.0f && wz >= -1.0f && wz <= 5.8f) return true;
             // 西侧温馨木屋 & 左下丰收手推车区
             if (wx >= -13.2f && wx <= -6.8f && wz >= -8.0f && wz <= -0.2f) return true;
             // 西北红顶谷仓
             if (wx >= -13.2f && wx <= -7.2f && wz >= 4.5f && wz <= 10.2f) return true;
             // 3 座大风车基座
             if (Vector2.Distance(new Vector2(wx, wz), new Vector2(-6.3f, 2.0f)) < 2.2f) return true;
-            if (Vector2.Distance(new Vector2(wx, wz), new Vector2(6.2f, 2.0f)) < 2.2f) return true;
-            if (Vector2.Distance(new Vector2(wx, wz), new Vector2(10.6f, 7.6f)) < 2.5f) return true;
+            if (Vector2.Distance(new Vector2(wx, wz), new Vector2(5.35f, 2.10f)) < 1.55f) return true;
+            if (Vector2.Distance(new Vector2(wx, wz), new Vector2(10.7f, 8.45f)) < 1.95f) return true;
             // 4 棵苹果树树干
             if (Vector2.Distance(new Vector2(wx, wz), new Vector2(-2.9f, 4.2f)) < 1.3f) return true;
             if (Vector2.Distance(new Vector2(wx, wz), new Vector2(2.9f, 4.2f)) < 1.3f) return true;
