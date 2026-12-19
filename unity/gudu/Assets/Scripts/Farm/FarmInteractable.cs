@@ -14,7 +14,23 @@ namespace GuduRehab.Farm
         WateringCan = 1,
         FlowerPatch = 2,
         Windmill = 3,
-        SeedBag = 4
+        SeedBag = 4,
+        SortableProduce = 5,
+        SortingBasket = 6,
+        ScenicCurio = 7
+    }
+
+    public enum ProduceColorCategory
+    {
+        Red = 0,
+        YellowOrange = 1
+    }
+
+    public enum ScenicCurioKind
+    {
+        RedMushroom = 0,
+        CeramicJar = 1,
+        WoodenSignpost = 2
     }
 
     /// <summary>
@@ -42,7 +58,18 @@ namespace GuduRehab.Farm
         [Header("Windmill Blade Settings")]
         public Transform windmillBladePivot;
 
+        [Header("Produce Sorting Settings (Color / Category Executive Training)")]
+        public ProduceColorCategory produceCategory = ProduceColorCategory.Red;
+        public string produceDisplayName = "红苹果";
+        public string basketDisplayName = "红色果蔬篮";
+        public List<Transform> basketSlotAnchors = new List<Transform>();
+
+        [Header("Scenic Curio Settings (Q-Bounce + Ali Mini Science Fact)")]
+        public ScenicCurioKind curioKind = ScenicCurioKind.RedMushroom;
+        public string curioDisplayName = "小红蘑菇";
+
         public bool IsPickedUp { get; private set; }
+        public bool IsSorted { get; private set; }
         public int CurrentGrowthStage { get; private set; } // 0=空沃土, 1=已播种出嫩芽, 2=浇水后全部盛开
         public bool IsSeeded => propMode == FarmPropMode.FlowerPatch && CurrentGrowthStage >= 1;
         public bool IsFullyBloomed => propMode == FarmPropMode.FlowerPatch && CurrentGrowthStage >= 2;
@@ -58,9 +85,12 @@ namespace GuduRehab.Farm
         private bool _isPouring;
         private bool _isSowing;
         private bool _isBoostingWindmill;
+        private bool _isQBouncing;
+        private int _sortedPlacedCount;
 
         private readonly Quaternion _heldCanBaseLocalRot = Quaternion.Euler(0f, 18f, 0f);
         private readonly Quaternion _heldSeedBaseLocalRot = Quaternion.Euler(0f, -15f, 0f);
+        private readonly Quaternion _heldProduceBaseLocalRot = Quaternion.Euler(0f, 12f, 0f);
 
         private readonly List<Vector3> _flowerBaseScales = new List<Vector3>();
         private readonly List<Quaternion> _flowerBaseRots = new List<Quaternion>();
@@ -74,6 +104,10 @@ namespace GuduRehab.Farm
         private AudioClip _waterChime;
         private AudioClip _bloomChime;
         private AudioClip _windChime;
+        private AudioClip _curioPopClip;
+        private AudioClip _ceramicKnockClip;
+        private AudioClip _woodSignClip;
+        private AudioClip _gentleNudgeClip;
         private static Material _sharedDropletMat;
         private static Material _sharedSeedMat;
         private static Material _sharedSparkleMat;
@@ -107,6 +141,20 @@ namespace GuduRehab.Farm
                 {
                     return !_isBoostingWindmill && Time.time >= _cooldownUntil;
                 }
+                if (propMode == FarmPropMode.SortableProduce)
+                {
+                    return !IsPickedUp && !IsSorted && Time.time >= _cooldownUntil;
+                }
+                if (propMode == FarmPropMode.SortingBasket)
+                {
+                    FarmTaskManager mgr = FarmTaskManager.Instance;
+                    if (mgr != null && mgr.TaskSortProduceDone) return false;
+                    return Time.time >= _cooldownUntil;
+                }
+                if (propMode == FarmPropMode.ScenicCurio)
+                {
+                    return Time.time >= _cooldownUntil;
+                }
                 return string.IsNullOrEmpty(bonusToastMessage) || Time.time >= _cooldownUntil;
             }
         }
@@ -127,6 +175,10 @@ namespace GuduRehab.Farm
                 _waterChime = WavUtility.CreateChimeClip(440f, 720f, 0.24f);
                 _bloomChime = WavUtility.CreateChimeClip(587.33f, 1046.5f, 0.36f);
                 _windChime = WavUtility.CreateChimeClip(659.25f, 987.77f, 0.28f);
+                _curioPopClip = WavUtility.CreateCurioPopClip();
+                _ceramicKnockClip = WavUtility.CreateCeramicKnockClip();
+                _woodSignClip = WavUtility.CreateWoodSignClip();
+                _gentleNudgeClip = WavUtility.CreateGentleNudgeClip();
             }
 
             if (propMode == FarmPropMode.FlowerPatch)
@@ -211,7 +263,7 @@ namespace GuduRehab.Farm
                 return;
             }
 
-            if ((propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag) && IsPickedUp)
+            if ((propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag || propMode == FarmPropMode.SortableProduce) && (IsPickedUp || IsSorted))
             {
                 SetDiscoveryCueVisible(false);
                 SetEmissionGlowIntensity(0f, Color.black);
@@ -221,6 +273,12 @@ namespace GuduRehab.Farm
             if (propMode == FarmPropMode.Windmill)
             {
                 // 分体大风车保持塔身稳固不缩放整体，用明显的发光呼吸 + 地面光环 + 微风星光提示玩家
+                UpdateDiscoveryBreathingAndCue();
+                return;
+            }
+
+            if (_isQBouncing)
+            {
                 UpdateDiscoveryBreathingAndCue();
                 return;
             }
@@ -424,13 +482,20 @@ namespace GuduRehab.Farm
                     : new Color(0.42f, 0.92f, 0.96f, 1f); // 等待浇水：清亮水蓝
             }
             if (propMode == FarmPropMode.Windmill) return new Color(0.68f, 0.96f, 0.58f, 1f);
+            if (propMode == FarmPropMode.SortableProduce || propMode == FarmPropMode.SortingBasket)
+            {
+                return produceCategory == ProduceColorCategory.Red
+                    ? new Color(1.00f, 0.42f, 0.36f, 1f)  // 珊瑚红
+                    : new Color(1.00f, 0.80f, 0.24f, 1f); // 暖阳黄橙
+            }
+            if (propMode == FarmPropMode.ScenicCurio) return new Color(1.00f, 0.88f, 0.54f, 1f);
             return new Color(1.00f, 0.82f, 0.32f, 1f); // 果篮及其他：暖阳金
         }
 
         private void UpdateDiscoveryBreathingAndCue()
         {
-            bool canShowCue = CanInteract && _hintEffectActive;
-            if ((propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag) && IsPickedUp)
+            bool canShowCue = CanInteract && _hintEffectActive && propMode != FarmPropMode.ScenicCurio;
+            if ((propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag || propMode == FarmPropMode.SortableProduce) && (IsPickedUp || IsSorted))
             {
                 canShowCue = false;
             }
@@ -602,6 +667,35 @@ namespace GuduRehab.Farm
                     : "按 E 让果园入口的大风车欢快加速转动";
             }
 
+            if (propMode == FarmPropMode.SortableProduce)
+            {
+                if (mgr != null && mgr.HasSortingProduce)
+                {
+                    return $"手里正抱着「{mgr.HeldSortingProduce.produceDisplayName}」，先放到对应颜色的果蔬篮里吧！";
+                }
+                return $"按 E 抱起「{produceDisplayName}」（按颜色放进旁边分类篮）";
+            }
+
+            if (propMode == FarmPropMode.SortingBasket)
+            {
+                if (mgr != null && mgr.HasSortingProduce)
+                {
+                    return $"按 E 把「{mgr.HeldSortingProduce.produceDisplayName}」放进【{basketDisplayName}】";
+                }
+                return $"【{basketDisplayName}】— 先从旁边木台上按 E 抱起一颗果蔬吧";
+            }
+
+            if (propMode == FarmPropMode.ScenicCurio)
+            {
+                switch (curioKind)
+                {
+                    case ScenicCurioKind.RedMushroom: return "按 E 轻碰路边的小红蘑菇";
+                    case ScenicCurioKind.CeramicJar: return "按 E 轻轻敲一敲陶瓷罐";
+                    case ScenicCurioKind.WoodenSignpost: return "按 E 看看十字路口的小路牌";
+                    default: return $"按 E 看看{curioDisplayName}";
+                }
+            }
+
             return defaultPrompt;
         }
 
@@ -628,6 +722,24 @@ namespace GuduRehab.Farm
             if (propMode == FarmPropMode.Windmill)
             {
                 BoostWindmill();
+                return;
+            }
+
+            if (propMode == FarmPropMode.SortableProduce)
+            {
+                PickupSortableProduce(player);
+                return;
+            }
+
+            if (propMode == FarmPropMode.SortingBasket)
+            {
+                InteractWithSortingBasket(player);
+                return;
+            }
+
+            if (propMode == FarmPropMode.ScenicCurio)
+            {
+                InteractWithScenicCurio();
                 return;
             }
 
@@ -915,21 +1027,273 @@ namespace GuduRehab.Farm
             _isBoostingWindmill = false;
         }
 
+        private void PickupSortableProduce(PlayerController player)
+        {
+            if (IsPickedUp || IsSorted || player == null) return;
+            FarmTaskManager mgr = FarmTaskManager.Instance;
+            if (mgr != null && mgr.HasSortingProduce)
+            {
+                _cooldownUntil = Time.time + 0.6f;
+                PlayLocalClip(_gentleNudgeClip, 0.7f);
+                mgr.NotifyBonusInteraction($"手里已经抱着「{mgr.HeldSortingProduce.produceDisplayName}」啦，先把它放进对应颜色的果蔬篮吧～");
+                return;
+            }
+
+            IsPickedUp = true;
+            SetHighlighted(false);
+            SetHintEffectActive(false);
+
+            Transform attachParent = player.visualRoot != null ? player.visualRoot : player.transform;
+            transform.SetParent(attachParent, false);
+            transform.localPosition = new Vector3(0f, 0.70f, 0.56f);
+            transform.localRotation = _heldProduceBaseLocalRot;
+            transform.localScale = _baseScale * 0.76f;
+
+            PlayLocalClip(_pickupChime, 0.82f);
+            mgr?.NotifySortingProducePicked(this);
+        }
+
+        private void InteractWithSortingBasket(PlayerController player)
+        {
+            if (Time.time < _cooldownUntil) return;
+            FarmTaskManager mgr = FarmTaskManager.Instance;
+            if (mgr == null) return;
+
+            if (!mgr.HasSortingProduce)
+            {
+                _cooldownUntil = Time.time + 0.75f;
+                PlayLocalClip(_pickupChime, 0.5f);
+                PlayQBounce(0.10f, 0.32f);
+                mgr.NotifyBonusInteraction($"这里是【{basketDisplayName}】，先去旁边分类木台按 E 抱起一颗果蔬吧～");
+                return;
+            }
+
+            FarmInteractable held = mgr.HeldSortingProduce;
+            if (held == null) return;
+
+            bool matched = held.produceCategory == produceCategory;
+            if (matched)
+            {
+                _cooldownUntil = Time.time + 0.55f;
+                Vector3 slotLocalPos;
+                if (basketSlotAnchors != null && _sortedPlacedCount < basketSlotAnchors.Count && basketSlotAnchors[_sortedPlacedCount] != null)
+                {
+                    slotLocalPos = basketSlotAnchors[_sortedPlacedCount].localPosition;
+                }
+                else
+                {
+                    float offsetX = (_sortedPlacedCount % 2 == 0) ? -0.14f : 0.14f;
+                    float offsetZ = (_sortedPlacedCount < 2) ? -0.05f : 0.12f;
+                    slotLocalPos = new Vector3(offsetX, 0.44f, offsetZ);
+                }
+                _sortedPlacedCount++;
+
+                held.PlaceIntoSortingBasket(transform, slotLocalPos);
+                PlayLocalClip(_bloomChime, 0.85f);
+                PlayQBounce(0.14f, 0.42f);
+                SpawnBreezeSparkles(transform.position + Vector3.up * 0.65f, 14);
+                mgr.NotifySortingProducePlaced(held, this, true);
+            }
+            else
+            {
+                // 孤独症友好：无刺耳错误音、不扣分，轻晃提示 + 阿狸温柔颜色引导
+                _cooldownUntil = Time.time + 0.9f;
+                PlayLocalClip(_gentleNudgeClip, 0.78f);
+                held.PlayGentleWrongWobble();
+                PlayQBounce(0.05f, 0.28f);
+                mgr.NotifySortingProducePlaced(held, this, false);
+            }
+        }
+
+        public void PlaceIntoSortingBasket(Transform basketTransform, Vector3 targetLocalPos)
+        {
+            IsPickedUp = false;
+            IsSorted = true;
+            SetHighlighted(false);
+            SetHintEffectActive(false);
+
+            transform.SetParent(basketTransform, true);
+            if (gameObject.activeInHierarchy)
+            {
+                StartCoroutine(ArcIntoBasketRoutine(targetLocalPos));
+            }
+            else
+            {
+                transform.localPosition = targetLocalPos;
+                transform.localScale = _baseScale * 0.74f;
+            }
+        }
+
+        private IEnumerator ArcIntoBasketRoutine(Vector3 targetLocalPos)
+        {
+            _isQBouncing = true;
+            Vector3 startPos = transform.localPosition;
+            Vector3 startScale = transform.localScale;
+            Vector3 endScale = _baseScale * 0.74f;
+            float duration = 0.34f;
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float u = Mathf.Clamp01(elapsed / duration);
+                float ease = 1f - Mathf.Pow(1f - u, 3f);
+                Vector3 pos = Vector3.Lerp(startPos, targetLocalPos, ease);
+                pos.y += Mathf.Sin(u * Mathf.PI) * 0.55f;
+                transform.localPosition = pos;
+                transform.localScale = Vector3.Lerp(startScale, endScale, ease);
+                yield return null;
+            }
+
+            transform.localPosition = targetLocalPos;
+            // 落篮后轻弹一下更有成就感
+            float popElapsed = 0f;
+            while (popElapsed < 0.22f)
+            {
+                popElapsed += Time.deltaTime;
+                float p = Mathf.Clamp01(popElapsed / 0.22f);
+                float bounce = 1f + Mathf.Sin(p * Mathf.PI) * 0.24f;
+                transform.localScale = endScale * bounce;
+                yield return null;
+            }
+            transform.localScale = endScale;
+            _isQBouncing = false;
+        }
+
+        public void PlayGentleWrongWobble()
+        {
+            if (!gameObject.activeInHierarchy) return;
+            StartCoroutine(GentleWrongWobbleRoutine());
+        }
+
+        private IEnumerator GentleWrongWobbleRoutine()
+        {
+            Vector3 basePos = transform.localPosition;
+            Quaternion baseRot = transform.localRotation;
+            float elapsed = 0f;
+            const float duration = 0.42f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float u = Mathf.Clamp01(elapsed / duration);
+                float sway = Mathf.Sin(u * Mathf.PI * 4f) * (1f - u);
+                transform.localPosition = basePos + new Vector3(sway * 0.09f, 0f, 0f);
+                transform.localRotation = baseRot * Quaternion.Euler(0f, 0f, sway * 16f);
+                yield return null;
+            }
+            transform.localPosition = basePos;
+            transform.localRotation = baseRot;
+        }
+
+        private void InteractWithScenicCurio()
+        {
+            if (Time.time < _cooldownUntil) return;
+            _cooldownUntil = Time.time + 1.65f;
+
+            switch (curioKind)
+            {
+                case ScenicCurioKind.RedMushroom:
+                    PlayLocalClip(_curioPopClip, 0.85f);
+                    PlayQBounce(0.24f, 0.48f);
+                    SpawnBreezeSparkles(transform.position + Vector3.up * 0.42f, 9);
+                    break;
+                case ScenicCurioKind.CeramicJar:
+                    PlayLocalClip(_ceramicKnockClip, 0.88f);
+                    PlayQBounce(0.18f, 0.44f);
+                    SpawnBreezeSparkles(transform.position + Vector3.up * 0.56f, 9);
+                    break;
+                case ScenicCurioKind.WoodenSignpost:
+                    PlayLocalClip(_woodSignClip, 0.85f);
+                    PlayQBounce(0.14f, 0.42f);
+                    SpawnBreezeSparkles(transform.position + Vector3.up * 1.15f, 10);
+                    break;
+            }
+
+            FarmTaskManager.Instance?.NotifyScenicCurioInteracted(curioKind, curioDisplayName);
+        }
+
+        public void PlayQBounce(float hopHeight = 0.22f, float duration = 0.46f)
+        {
+            if (!gameObject.activeInHierarchy) return;
+            StartCoroutine(QBounceRoutine(hopHeight, duration));
+        }
+
+        private IEnumerator QBounceRoutine(float hopHeight, float duration)
+        {
+            _isQBouncing = true;
+            Vector3 restPos = _initialLocalPos;
+            Vector3 restScale = _baseScale;
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float u = Mathf.Clamp01(elapsed / duration);
+
+                float scaleX;
+                float scaleY;
+                float offsetY;
+                if (u < 0.22f)
+                {
+                    // 蓄力压扁
+                    float k = u / 0.22f;
+                    scaleX = Mathf.Lerp(1f, 1.24f, k);
+                    scaleY = Mathf.Lerp(1f, 0.74f, k);
+                    offsetY = 0f;
+                }
+                else if (u < 0.62f)
+                {
+                    // Q 弹腾空拉长
+                    float k = (u - 0.22f) / 0.40f;
+                    float arc = Mathf.Sin(k * Mathf.PI);
+                    scaleX = Mathf.Lerp(1.20f, 0.88f, arc);
+                    scaleY = Mathf.Lerp(0.80f, 1.24f, arc);
+                    offsetY = arc * hopHeight;
+                }
+                else
+                {
+                    // 落地柔和回弹余震
+                    float k = (u - 0.62f) / 0.38f;
+                    float damp = Mathf.Sin(k * Mathf.PI * 1.5f) * (1f - k) * 0.14f;
+                    scaleX = 1f + damp;
+                    scaleY = 1f - damp;
+                    offsetY = 0f;
+                }
+
+                transform.localPosition = restPos + new Vector3(0f, offsetY, 0f);
+                transform.localScale = new Vector3(restScale.x * scaleX, restScale.y * scaleY, restScale.z * scaleX);
+                yield return null;
+            }
+
+            transform.localPosition = restPos;
+            transform.localScale = restScale;
+            _isQBouncing = false;
+        }
+
         public void ResetProp()
         {
             StopAllCoroutines();
             _isPouring = false;
             _isSowing = false;
             _isBoostingWindmill = false;
+            _isQBouncing = false;
+            _sortedPlacedCount = 0;
             _cooldownUntil = 0f;
             SetHighlighted(false);
             SetHintEffectActive(false);
 
-            if (propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag)
+            if (propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag || propMode == FarmPropMode.SortableProduce)
             {
                 IsPickedUp = false;
+                IsSorted = false;
                 gameObject.SetActive(true);
                 transform.SetParent(_initialParent, false);
+                transform.localPosition = _initialLocalPos;
+                transform.localRotation = _initialLocalRot;
+                transform.localScale = _baseScale;
+            }
+            else if (propMode == FarmPropMode.SortingBasket || propMode == FarmPropMode.ScenicCurio)
+            {
                 transform.localPosition = _initialLocalPos;
                 transform.localRotation = _initialLocalRot;
                 transform.localScale = _baseScale;

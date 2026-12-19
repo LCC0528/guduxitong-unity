@@ -18,7 +18,8 @@ namespace GuduRehab.Farm
         PickApples = 3,
         DeliverToBasket = 4,
         SpinWindmill = 5,
-        AllCompleted = 6
+        SortProduce = 6,
+        AllCompleted = 7
     }
 
     public enum GuideTargetKind
@@ -30,7 +31,8 @@ namespace GuduRehab.Farm
         NearestApple = 4,
         FruitBasket = 5,
         Windmill = 6,
-        NextTask = 7
+        NextTask = 7,
+        SortingStation = 8
     }
 
     /// <summary>
@@ -42,9 +44,10 @@ namespace GuduRehab.Farm
     {
         public static FarmTaskManager Instance { get; private set; }
 
-        public const int TotalTaskCount = 6;
+        public const int TotalTaskCount = 7;
 
         public int targetAppleCount = 3;
+        public int targetSortCount = 4;
         public Transform playerTransform;
         public AliCompanion aliCompanion;
         public FruitBasket fruitBasket;
@@ -52,6 +55,7 @@ namespace GuduRehab.Farm
         public Transform wateringCanTransform;
         public Transform flowerPatchTransform;
         public Transform windmillTransform;
+        public Transform sortingStationTransform;
         public AudioSource sfxAudioSource;
         public List<Transform> flutteringButterflies = new List<Transform>();
         public List<Transform> spinningWindmillBlades = new List<Transform>();
@@ -70,7 +74,41 @@ namespace GuduRehab.Farm
         private readonly List<Vector3> _butterflyCenters = new List<Vector3>();
         private readonly List<Transform> _butterflyLeftWings = new List<Transform>();
         private readonly List<Transform> _butterflyRightWings = new List<Transform>();
+        private readonly List<int> _butterflyStates = new List<int>(); // 0=Patrol, 1=ApproachPlayer, 2=OrbitPlayer, 3=ReturnHome
+        private readonly List<float> _butterflyStateTimers = new List<float>();
+        private readonly List<float> _butterflyCooldownUntil = new List<float>();
+        private readonly List<float> _butterflyOrbitStartAngle = new List<float>();
+        private readonly List<float> _butterflyOrbitDir = new List<float>();
+        private readonly List<Vector3> _butterflyTransitionStartPos = new List<Vector3>();
+        private readonly List<ParticleSystem> _butterflySparkleSystems = new List<ParticleSystem>();
         private readonly List<float> _windmillBoostSpeeds = new List<float>();
+        private float _lastButterflyGreetingAt = -99f;
+
+        private readonly HashSet<FarmInteractable> _mistakenProduces = new HashSet<FarmInteractable>();
+        private int _mushroomFactIndex;
+        private int _ceramicFactIndex;
+        private int _signpostFactIndex;
+
+        private static readonly string[] MushroomScienceFacts =
+        {
+            "小红伞蘑菇是雨后森林里的小精灵，它帮泥土分解落叶，不过野生蘑菇我们只欣赏不采摘哦！",
+            "蘑菇其实不是植物，它是奇妙的真菌宝宝，不需要阳光也能在湿润阴凉的小角落长大呢！",
+            "看它圆滚滚的红伞盖，像不像给小蚂蚁撑起的一把小雨伞呀？"
+        };
+
+        private static readonly string[] CeramicJarScienceFacts =
+        {
+            "轻轻敲一敲，听！陶瓷罐是用泥土经过高温烧制变硬的，所以能唱出清脆的咚咚歌呢！",
+            "以前的农场里，人们最喜欢用大陶罐装清凉的井水和干果，既透气又保鲜哦！",
+            "陶罐胖嘟嘟的肚子装满阳光，敲一下就好像在跟我们点头打招呼呢！"
+        };
+
+        private static readonly string[] SignpostScienceFacts =
+        {
+            "小路牌是农场里的方向小帮手！北边是红苹果树林，东边有阳光花田和果蔬分类台，西边是温馨小屋哦！",
+            "在外面玩耍时学会看看指示牌，就能像小小探险家一样自己找到想去的地方啦！",
+            "风吹过十字路口的小路牌，它一直稳稳地站在这里，陪着你和阿狸一起认路呢！"
+        };
 
         private float _lastInteractionTime;
         private FarmInteractable _activeHintInteractable;
@@ -83,16 +121,24 @@ namespace GuduRehab.Farm
 
         public FarmInteractable HeldSeedBag { get; private set; }
         public FarmInteractable HeldWateringCan { get; private set; }
+        public FarmInteractable HeldSortingProduce { get; private set; }
         public bool HasSeedBag => HeldSeedBag != null && !TaskSowPatchDone;
         public bool HasWateringCan => HeldWateringCan != null;
+        public bool HasSortingProduce => HeldSortingProduce != null;
 
-        // 6 项独立康复任务完成状态
+        // 7 项独立康复任务完成状态
         public bool TaskGreetDone { get; private set; }
         public bool TaskSowPatchDone { get; private set; }
         public bool TaskBloomPatchDone { get; private set; }
         public bool TaskPickDone { get; private set; }
         public bool TaskDeliverDone { get; private set; }
         public bool TaskWindmillDone { get; private set; }
+        public bool TaskSortProduceDone { get; private set; }
+
+        public int SortedProduceCount { get; private set; }
+        public int SortingMistakeCount { get; private set; }
+        public int SortingSelfCorrectionCount { get; private set; }
+        public int CurioExploredCount { get; private set; }
 
         public int CompletedTaskCount =>
             (TaskGreetDone ? 1 : 0) +
@@ -100,7 +146,8 @@ namespace GuduRehab.Farm
             (TaskBloomPatchDone ? 1 : 0) +
             (TaskPickDone ? 1 : 0) +
             (TaskDeliverDone ? 1 : 0) +
-            (TaskWindmillDone ? 1 : 0);
+            (TaskWindmillDone ? 1 : 0) +
+            (TaskSortProduceDone ? 1 : 0);
 
         public bool AllTasksCompleted => CompletedTaskCount >= TotalTaskCount;
 
@@ -114,7 +161,8 @@ namespace GuduRehab.Farm
                 if (!TaskBloomPatchDone) return FarmTaskStage.WaterAndBloomField;
                 if (!TaskPickDone) return FarmTaskStage.PickApples;
                 if (!TaskDeliverDone) return FarmTaskStage.DeliverToBasket;
-                return FarmTaskStage.SpinWindmill;
+                if (!TaskWindmillDone) return FarmTaskStage.SpinWindmill;
+                return FarmTaskStage.SortProduce;
             }
         }
 
@@ -155,6 +203,13 @@ namespace GuduRehab.Farm
             _butterflyCenters.Clear();
             _butterflyLeftWings.Clear();
             _butterflyRightWings.Clear();
+            _butterflyStates.Clear();
+            _butterflyStateTimers.Clear();
+            _butterflyCooldownUntil.Clear();
+            _butterflyOrbitStartAngle.Clear();
+            _butterflyOrbitDir.Clear();
+            _butterflyTransitionStartPos.Clear();
+            _butterflySparkleSystems.Clear();
 
             for (int i = 0; i < flutteringButterflies.Count; i++)
             {
@@ -164,6 +219,15 @@ namespace GuduRehab.Farm
                 _butterflyLeftWings.Add(leftWing);
                 _butterflyRightWings.Add(rightWing);
                 AttachButterflyFlightVfx(bf, i);
+
+                _butterflyStates.Add(0);
+                _butterflyStateTimers.Add(0f);
+                _butterflyCooldownUntil.Add(0f);
+                _butterflyOrbitStartAngle.Add(0f);
+                _butterflyOrbitDir.Add((i % 2 == 0) ? 1f : -1f);
+                _butterflyTransitionStartPos.Add(bf != null ? bf.position : Vector3.zero);
+                Transform sparkChild = bf != null ? bf.Find("ButterflySparkles") : null;
+                _butterflySparkleSystems.Add(sparkChild != null ? sparkChild.GetComponent<ParticleSystem>() : null);
             }
 
             _windmillBoostSpeeds.Clear();
@@ -532,9 +596,50 @@ namespace GuduRehab.Farm
                     return fruitBasket;
                 case GuideTargetKind.Windmill:
                     return windmillTransform != null ? windmillTransform.GetComponent<FarmInteractable>() : null;
+                case GuideTargetKind.SortingStation:
+                    return ResolveBestSortingHintInteractable();
                 default:
                     return null;
             }
+        }
+
+        private FarmInteractable ResolveBestSortingHintInteractable()
+        {
+            if (TaskSortProduceDone) return null;
+            FarmInteractable[] all = FindObjectsByType<FarmInteractable>();
+
+            // 如果小奥手里已经抱着一颗果蔬，直接点亮对应正确颜色的分类篮
+            if (HasSortingProduce)
+            {
+                ProduceColorCategory targetCat = HeldSortingProduce.produceCategory;
+                for (int i = 0; i < all.Length; i++)
+                {
+                    FarmInteractable item = all[i];
+                    if (item != null && item.propMode == FarmPropMode.SortingBasket && item.produceCategory == targetCat && item.CanInteract)
+                    {
+                        return item;
+                    }
+                }
+            }
+
+            // 否则点亮距离最近的未整理果蔬
+            Vector3 refPos = playerTransform != null ? playerTransform.position : Vector3.zero;
+            FarmInteractable bestProduce = null;
+            float bestSqr = float.MaxValue;
+            for (int i = 0; i < all.Length; i++)
+            {
+                FarmInteractable item = all[i];
+                if (item != null && item.propMode == FarmPropMode.SortableProduce && item.CanInteract)
+                {
+                    float sqr = (item.transform.position - refPos).sqrMagnitude;
+                    if (sqr < bestSqr)
+                    {
+                        bestSqr = sqr;
+                        bestProduce = item;
+                    }
+                }
+            }
+            return bestProduce;
         }
 
         private void ClearActiveHintsAndResetIdleTimer()
@@ -564,6 +669,7 @@ namespace GuduRehab.Farm
                 else if (ContainsAny(aliReplyText, "红苹果", "苹果", "果树", "摘果")) kind = GuideTargetKind.NearestApple;
                 else if (ContainsAny(aliReplyText, "果篮", "篮子")) kind = GuideTargetKind.FruitBasket;
                 else if (ContainsAny(aliReplyText, "大风车", "风车")) kind = GuideTargetKind.Windmill;
+                else if (ContainsAny(aliReplyText, "分类台", "果蔬分类", "颜色分类", "红彩椒", "香蕉", "橙子")) kind = GuideTargetKind.SortingStation;
             }
 
             if (kind == GuideTargetKind.None) return;
@@ -576,19 +682,39 @@ namespace GuduRehab.Farm
 
         private void UpdateButterflies()
         {
+            bool anyCuriousNow = false;
+            for (int k = 0; k < _butterflyStates.Count; k++)
+            {
+                if (_butterflyStates[k] == 1 || _butterflyStates[k] == 2)
+                {
+                    anyCuriousNow = true;
+                    break;
+                }
+            }
+
+            float dt = Time.deltaTime;
             for (int i = 0; i < flutteringButterflies.Count && i < _butterflyCenters.Count; i++)
             {
                 Transform bf = flutteringButterflies[i];
                 if (bf == null) continue;
 
-                float flapFreq = 12.5f + (i % 3) * 1.5f;
+                int state = i < _butterflyStates.Count ? _butterflyStates[i] : 0;
+                bool excited = state == 1 || state == 2;
+
+                float flapFreq = (12.5f + (i % 3) * 1.5f) * (excited ? 1.38f : 1f);
                 float flapWave = Mathf.Sin(Time.time * flapFreq + i * 2.1f);
-                float flapDeg = flapWave * 38f - 4f;
+                float flapDeg = flapWave * (excited ? 45f : 38f) - 4f;
 
                 Transform lw = i < _butterflyLeftWings.Count ? _butterflyLeftWings[i] : null;
                 Transform rw = i < _butterflyRightWings.Count ? _butterflyRightWings[i] : null;
                 if (lw != null) lw.localRotation = Quaternion.Euler(0f, 0f, -flapDeg);
                 if (rw != null) rw.localRotation = Quaternion.Euler(0f, 0f, flapDeg);
+
+                if (i < _butterflySparkleSystems.Count && _butterflySparkleSystems[i] != null)
+                {
+                    var em = _butterflySparkleSystems[i].emission;
+                    em.rateOverTime = excited ? 28f : 16f;
+                }
 
                 float speed = 0.68f + i * 0.10f;
                 float t = Time.time * speed + i * 1.6f;
@@ -596,10 +722,101 @@ namespace GuduRehab.Farm
                 float rz = 0.75f + (i % 2) * 0.25f;
                 float liftPulse = -flapWave * 0.035f;
 
-                Vector3 nextPos = _butterflyCenters[i] + new Vector3(
+                Vector3 patrolPos = _butterflyCenters[i] + new Vector3(
                     Mathf.Sin(t) * rx,
                     Mathf.Sin(t * 2.1f) * 0.22f + liftPulse,
                     Mathf.Sin(t * 2f) * rz);
+
+                Vector3 nextPos = patrolPos;
+
+                if (playerTransform != null && i < _butterflyStates.Count)
+                {
+                    Vector3 playerPos = playerTransform.position;
+                    Vector3 flatToPlayer = new Vector3(bf.position.x - playerPos.x, 0f, bf.position.z - playerPos.z);
+                    float distToPlayer = flatToPlayer.magnitude;
+
+                    if (state == 0)
+                    {
+                        // 小奥走近且该蝴蝶不在冷却期、当前无其他蝴蝶正在亲近小奥时，触发「好奇飞近绕半圈」
+                        if (!anyCuriousNow && distToPlayer < 2.85f && Time.time >= _butterflyCooldownUntil[i])
+                        {
+                            _butterflyStates[i] = 1;
+                            _butterflyStateTimers[i] = 0f;
+                            _butterflyTransitionStartPos[i] = bf.position;
+                            _butterflyOrbitStartAngle[i] = Mathf.Atan2(flatToPlayer.z, flatToPlayer.x);
+                            _butterflyOrbitDir[i] = (UnityEngine.Random.value > 0.5f) ? 1f : -1f;
+                            anyCuriousNow = true;
+
+                            if (Time.time - _lastButterflyGreetingAt > 24f)
+                            {
+                                _lastButterflyGreetingAt = Time.time;
+                                PlaySfx(_pickClip);
+                                string playerName = RehabDataManager.Instance != null ? RehabDataManager.Instance.ActiveNickname : "小奥";
+                                string line = $"快看呀{playerName}，小蝴蝶好喜欢你，特意飞过来绕着你打招呼呢！";
+                                _voiceChatController?.PresentAliAmbientLine(line, false, "butterfly_curio");
+                                OnSystemToast?.Invoke("彩翼小蝴蝶好奇地飞到你身边，轻轻绕着你转了一圈～");
+                            }
+                        }
+                    }
+                    else if (state == 1)
+                    {
+                        // 阶段 1：轻快飞近小奥肩头上方弧线起点（0.72s）
+                        _butterflyStateTimers[i] += dt;
+                        float u = Mathf.Clamp01(_butterflyStateTimers[i] / 0.72f);
+                        float ease = 1f - Mathf.Pow(1f - u, 3f);
+                        float orbitRadius = 1.08f;
+                        float ang = _butterflyOrbitStartAngle[i];
+                        Vector3 entryPos = playerPos + new Vector3(
+                            Mathf.Cos(ang) * orbitRadius,
+                            1.56f + Mathf.Sin(u * Mathf.PI) * 0.16f + liftPulse,
+                            Mathf.Sin(ang) * orbitRadius);
+                        nextPos = Vector3.Lerp(_butterflyTransitionStartPos[i], entryPos, ease);
+
+                        if (u >= 1f)
+                        {
+                            _butterflyStates[i] = 2;
+                            _butterflyStateTimers[i] = 0f;
+                        }
+                    }
+                    else if (state == 2)
+                    {
+                        // 阶段 2：绕着小奥温柔划半圈+（约 210° 弧线，时长 2.15s）
+                        _butterflyStateTimers[i] += dt;
+                        float u = Mathf.Clamp01(_butterflyStateTimers[i] / 2.15f);
+                        float sweepRad = Mathf.Deg2Rad * 210f * _butterflyOrbitDir[i] * u;
+                        float ang = _butterflyOrbitStartAngle[i] + sweepRad;
+                        float orbitRadius = Mathf.Lerp(1.08f, 1.24f, u);
+                        float bobY = 1.56f + Mathf.Sin(u * Mathf.PI * 2f) * 0.18f + liftPulse;
+                        nextPos = playerPos + new Vector3(
+                            Mathf.Cos(ang) * orbitRadius,
+                            bobY,
+                            Mathf.Sin(ang) * orbitRadius);
+
+                        if (u >= 1f)
+                        {
+                            _butterflyStates[i] = 3;
+                            _butterflyStateTimers[i] = 0f;
+                            _butterflyTransitionStartPos[i] = nextPos;
+                            _butterflyCooldownUntil[i] = Time.time + 14f;
+                        }
+                    }
+                    else if (state == 3)
+                    {
+                        // 阶段 3：轻盈飞回原本的花丛巡游轨迹（1.35s）
+                        _butterflyStateTimers[i] += dt;
+                        float u = Mathf.Clamp01(_butterflyStateTimers[i] / 1.35f);
+                        float ease = u * u * (3f - 2f * u);
+                        Vector3 arcPos = Vector3.Lerp(_butterflyTransitionStartPos[i], patrolPos, ease);
+                        arcPos.y += Mathf.Sin(u * Mathf.PI) * 0.32f;
+                        nextPos = arcPos;
+
+                        if (u >= 1f)
+                        {
+                            _butterflyStates[i] = 0;
+                            _butterflyStateTimers[i] = 0f;
+                        }
+                    }
+                }
 
                 Vector3 delta = nextPos - bf.position;
                 Vector3 horiz = new Vector3(delta.x, 0f, delta.z);
@@ -607,8 +824,8 @@ namespace GuduRehab.Farm
                 if (horiz.sqrMagnitude > 0.00001f)
                 {
                     Quaternion lookRot = Quaternion.LookRotation(horiz.normalized, Vector3.up);
-                    float pitchTilt = Mathf.Clamp(-delta.y * 28f, -12f, 12f);
-                    bf.rotation = Quaternion.Slerp(bf.rotation, lookRot * Quaternion.Euler(pitchTilt, 0f, 0f), Time.deltaTime * 5f);
+                    float pitchTilt = Mathf.Clamp(-delta.y * 28f, -14f, 14f);
+                    bf.rotation = Quaternion.Slerp(bf.rotation, lookRot * Quaternion.Euler(pitchTilt, 0f, 0f), dt * (excited ? 8f : 5f));
                 }
             }
         }
@@ -667,7 +884,7 @@ namespace GuduRehab.Farm
             aliCompanion?.PlayHappyHop();
 
             OnSystemToast?.Invoke(AllTasksCompleted
-                ? "太棒了小奥！今日六项农场康复任务全部完成，阿狸为你鼓掌！"
+                ? "太棒了！今日七项农场康复任务全部完成，阿狸为你鼓掌！"
                 : "任务 1 完成！接下来去花田入口旁拿起花种子袋，给右侧花田播种吧～");
             OnTaskStateChanged?.Invoke();
         }
@@ -699,7 +916,7 @@ namespace GuduRehab.Farm
                     ? "任务 2 完成！小芽冒出来啦，再按一次 E 用手里的小水壶浇水，花就会盛开哦！"
                     : "任务 2 完成！花种子播进沃土冒出小芽啦！快去入口旁按 E 拿起小水壶来浇水吧！";
                 OnSystemToast?.Invoke(AllTasksCompleted
-                    ? "太棒了小奥！今日六项农场康复任务全部完成！"
+                    ? "太棒了！今日七项农场康复任务全部完成！"
                     : nextHint);
             }
             OnTaskStateChanged?.Invoke();
@@ -733,7 +950,7 @@ namespace GuduRehab.Farm
                 aliCompanion?.PlayHappyHop();
 
                 OnSystemToast?.Invoke(AllTasksCompleted
-                    ? "太棒了小奥！今日六项农场康复任务全部完成，阳光花田开满鲜花啦！"
+                    ? "太棒了！今日七项农场康复任务全部完成，阳光花田开满鲜花啦！"
                     : "任务 3 完成！哗啦啦～整片花田 72 朵娇俏鲜花全部盛开啦，太美了！");
             }
             OnTaskStateChanged?.Invoke();
@@ -755,7 +972,7 @@ namespace GuduRehab.Farm
                 aliCompanion?.PlayHappyHop();
 
                 OnSystemToast?.Invoke(AllTasksCompleted
-                    ? "恭喜小奥！今日六项农场康复任务全部完成！"
+                    ? "恭喜！今日七项农场康复任务全部完成！"
                     : "任务 4 完成！红苹果摘够啦，快放到阿狸身旁的果篮里吧！");
             }
             else if (!TaskPickDone)
@@ -789,7 +1006,7 @@ namespace GuduRehab.Farm
                 aliCompanion?.PlayHappyHop();
 
                 OnSystemToast?.Invoke(AllTasksCompleted
-                    ? "恭喜小奥！今日六项农场康复任务全部完成，阿狸为你鼓掌！"
+                    ? "恭喜！今日七项农场康复任务全部完成，阿狸为你鼓掌！"
                     : "任务 5 完成！果篮装满红苹果啦，阿狸好开心！");
             }
             else if (!TaskDeliverDone)
@@ -836,7 +1053,7 @@ namespace GuduRehab.Farm
                 PlaySfx(_successClip);
 
                 OnSystemToast?.Invoke(AllTasksCompleted
-                    ? "恭喜小奥！今日六项农场康复任务全部完成，你真是个了不起的小农夫！"
+                    ? "恭喜！今日七项农场康复任务全部完成，你真是个了不起的小农夫！"
                     : "任务 6 完成！大风车的风叶呼呼地加速转起来啦，微风真舒服！");
                 OnTaskStateChanged?.Invoke();
             }
@@ -844,6 +1061,112 @@ namespace GuduRehab.Farm
             {
                 OnSystemToast?.Invoke("呼呼呼～大风车风叶又欢快地加速转了一大圈！");
             }
+        }
+
+        public void NotifySortingProducePicked(FarmInteractable produce)
+        {
+            HeldSortingProduce = produce;
+            _stageInteractions++;
+            ClearActiveHintsAndResetIdleTimer();
+            aliCompanion?.StopGuiding(true);
+            aliCompanion?.PlayHappyHop();
+
+            string colorHint = produce.produceCategory == ProduceColorCategory.Red ? "红彤彤的" : "黄澄澄的";
+            OnSystemToast?.Invoke($"抱起了{colorHint}「{produce.produceDisplayName}」！看看旁边哪个颜色的果蔬篮最适合它呢？");
+            OnTaskStateChanged?.Invoke();
+        }
+
+        public void NotifySortingProducePlaced(FarmInteractable produce, FarmInteractable basket, bool isCorrect)
+        {
+            _stageInteractions++;
+            ClearActiveHintsAndResetIdleTimer();
+            aliCompanion?.StopGuiding(true);
+
+            string playerName = RehabDataManager.Instance != null ? RehabDataManager.Instance.ActiveNickname : "小奥";
+
+            if (isCorrect)
+            {
+                HeldSortingProduce = null;
+                SortedProduceCount++;
+                if (_mistakenProduces.Contains(produce))
+                {
+                    SortingSelfCorrectionCount++;
+                    _mistakenProduces.Remove(produce);
+                }
+
+                aliCompanion?.PlayHappyHop();
+
+                if (!TaskSortProduceDone && SortedProduceCount >= targetSortCount)
+                {
+                    TaskSortProduceDone = true;
+                    float duration = Mathf.Max(0.5f, Time.time - _lastMilestoneTime);
+                    RehabDataManager.Instance?.RecordTaskCompletion(
+                        "sort_produce",
+                        "在东侧分类台按颜色整理果蔬",
+                        CurrentStageHelpCount,
+                        _stageInteractions,
+                        duration,
+                        SortingMistakeCount,
+                        SortingSelfCorrectionCount);
+                    CurrentStageHelpCount = 0;
+                    _stageInteractions = 0;
+                    _lastMilestoneTime = Time.time;
+
+                    PlaySfx(_successClip);
+                    string praise = AllTasksCompleted
+                        ? $"太棒啦{playerName}！所有果蔬都整整齐齐按颜色分好啦，今天七项农场任务全都完成啦！"
+                        : $"好厉害呀{playerName}！全部果蔬都按颜色整理进篮子啦，你的小眼睛真敏锐！";
+                    _voiceChatController?.PresentAliAmbientLine(praise, true, "sort_complete");
+                    OnSystemToast?.Invoke(AllTasksCompleted
+                        ? "恭喜！今日七项农场康复任务全部完成，你真是个细心又棒的小园丁！"
+                        : "任务 7 完成！所有果蔬都按颜色整整齐齐分进篮子啦！");
+                }
+                else
+                {
+                    OnSystemToast?.Invoke($"放对啦！「{produce.produceDisplayName}」住进了【{basket.basketDisplayName}】（{SortedProduceCount}/{targetSortCount}）");
+                }
+            }
+            else
+            {
+                // 温和纠错：不扣分、不批评，给出温暖的颜色线索并记录分错次数以便后续统计自我纠正
+                SortingMistakeCount++;
+                _mistakenProduces.Add(produce);
+
+                string desiredBasketName = produce.produceCategory == ProduceColorCategory.Red ? "红色果蔬篮" : "黄橙果蔬篮";
+                string colorAdj = produce.produceCategory == ProduceColorCategory.Red ? "红彤彤的" : "黄澄澄的";
+                string gentleLine = $"没关系呀{playerName}，你看这个「{produce.produceDisplayName}」{colorAdj}，好像更喜欢旁边的{desiredBasketName}哦，我们试试放那边吧！";
+                _voiceChatController?.PresentAliAmbientLine(gentleLine, true, "sort_gentle_hint");
+                OnSystemToast?.Invoke($"轻轻试一下：这个「{produce.produceDisplayName}」{colorAdj}，更适合放进【{desiredBasketName}】哦～");
+            }
+
+            OnTaskStateChanged?.Invoke();
+        }
+
+        public void NotifyScenicCurioInteracted(ScenicCurioKind kind, string displayName)
+        {
+            CurioExploredCount++;
+            _lastInteractionTime = Time.time;
+            _idleHintAnnounced = false;
+
+            string fact;
+            switch (kind)
+            {
+                case ScenicCurioKind.RedMushroom:
+                    fact = MushroomScienceFacts[_mushroomFactIndex % MushroomScienceFacts.Length];
+                    _mushroomFactIndex++;
+                    break;
+                case ScenicCurioKind.CeramicJar:
+                    fact = CeramicJarScienceFacts[_ceramicFactIndex % CeramicJarScienceFacts.Length];
+                    _ceramicFactIndex++;
+                    break;
+                default:
+                    fact = SignpostScienceFacts[_signpostFactIndex % SignpostScienceFacts.Length];
+                    _signpostFactIndex++;
+                    break;
+            }
+
+            _voiceChatController?.PresentAliAmbientLine(fact, true, "scenic_curio");
+            OnSystemToast?.Invoke($"发现农场小彩蛋【{displayName}】！阿狸为你讲了个小科普～");
         }
 
         public void RestartAllTasks()
@@ -854,11 +1177,18 @@ namespace GuduRehab.Farm
             TaskPickDone = false;
             TaskDeliverDone = false;
             TaskWindmillDone = false;
+            TaskSortProduceDone = false;
 
             HeldSeedBag = null;
             HeldWateringCan = null;
+            HeldSortingProduce = null;
             ApplesInBag = 0;
             ApplesDelivered = 0;
+            SortedProduceCount = 0;
+            SortingMistakeCount = 0;
+            SortingSelfCorrectionCount = 0;
+            CurioExploredCount = 0;
+            _mistakenProduces.Clear();
             CurrentStageHelpCount = 0;
             _stageInteractions = 0;
             _sessionStartTime = Time.time;
@@ -866,6 +1196,12 @@ namespace GuduRehab.Farm
             ClearActiveHintsAndResetIdleTimer();
 
             for (int i = 0; i < _windmillBoostSpeeds.Count; i++) _windmillBoostSpeeds[i] = 0f;
+            for (int i = 0; i < _butterflyStates.Count; i++)
+            {
+                _butterflyStates[i] = 0;
+                _butterflyStateTimers[i] = 0f;
+                _butterflyCooldownUntil[i] = 0f;
+            }
 
             AppleItem[] apples = FindObjectsByType<AppleItem>(FindObjectsInactive.Include);
             for (int i = 0; i < apples.Length; i++)
@@ -911,14 +1247,17 @@ namespace GuduRehab.Farm
         {
             if (AllTasksCompleted)
             {
-                return "今日农场六项小任务已全部完成！可以继续跟阿狸自由聊天～";
+                return "今日农场七项小任务已全部完成！可以继续跟阿狸自由探索和聊天～";
             }
             if (!TaskGreetDone) return "任务 1：按住 V 键向阿狸打招呼";
             if (!TaskSowPatchDone) return HasSeedBag ? "任务 2：提着种子袋去右侧花田按 E 播种" : "任务 2：去花田入口旁按 E 拿起花种子袋";
             if (!TaskBloomPatchDone) return HasWateringCan ? "任务 3：提着水壶去右侧花田按 E 浇水开花" : "任务 3：去花田入口旁按 E 拿起小水壶";
             if (!TaskPickDone) return $"任务 4：去果树下按 E 采摘红苹果（{Mathf.Min(TotalPickedApples, targetAppleCount)}/{targetAppleCount}）";
             if (!TaskDeliverDone) return $"任务 5：把红苹果放进阿狸身旁的果篮（{Mathf.Min(ApplesDelivered, targetAppleCount)}/{targetAppleCount}）";
-            return "任务 6：去果园入口按 E 加速转动大风车";
+            if (!TaskWindmillDone) return "任务 6：去果园入口按 E 加速转动大风车";
+            return HasSortingProduce
+                ? $"任务 7：把手里「{HeldSortingProduce.produceDisplayName}」放进对应颜色果蔬篮（{SortedProduceCount}/{targetSortCount}）"
+                : $"任务 7：去东侧草地分类台按颜色整理果蔬（{SortedProduceCount}/{targetSortCount}）";
         }
 
         public string GetLiveContextForAI()
@@ -931,8 +1270,9 @@ namespace GuduRehab.Farm
             sb.AppendLine($"- 任务4（采摘{targetAppleCount}个红苹果）：{(TaskPickDone ? "已完成" : $"进行中，已采 {TotalPickedApples}/{targetAppleCount}")}");
             sb.AppendLine($"- 任务5（把红苹果放进果篮）：{(TaskDeliverDone ? "已完成" : $"进行中，已放入 {ApplesDelivered}/{targetAppleCount}")}");
             sb.AppendLine($"- 任务6（加速转动果园入口大风车）：{(TaskWindmillDone ? "已完成" : "未完成")}");
+            sb.AppendLine($"- 任务7（东侧分类台按颜色整理{targetSortCount}颗果蔬）：{(TaskSortProduceDone ? "已完成" : $"进行中，已整理 {SortedProduceCount}/{targetSortCount}" + (HasSortingProduce ? $"，手里正抱着「{HeldSortingProduce.produceDisplayName}」" : ""))}");
             sb.AppendLine($"当前建议下一步：{GetCurrentTaskShortTitle()}");
-            sb.AppendLine($"背包红苹果：{ApplesInBag}，果篮红苹果：{ApplesDelivered}，累计求助：{TotalHelpCount}次，已体验：{Mathf.RoundToInt(Time.time - _sessionStartTime)}秒");
+            sb.AppendLine($"背包红苹果：{ApplesInBag}，果篮红苹果：{ApplesDelivered}，已分类果蔬：{SortedProduceCount}/{targetSortCount}，累计求助：{TotalHelpCount}次，已体验：{Mathf.RoundToInt(Time.time - _sessionStartTime)}秒");
 
             if (playerTransform != null)
             {
@@ -943,6 +1283,7 @@ namespace GuduRehab.Farm
                 if (flowerPatchTransform != null) sb.AppendLine($"右侧栅栏花田位置：{DescribeRelativeDirection(p, flowerPatchTransform.position)}");
                 if (fruitBasket != null) sb.AppendLine($"收获果篮位置：{DescribeRelativeDirection(p, fruitBasket.transform.position)}");
                 if (windmillTransform != null) sb.AppendLine($"果园大风车位置：{DescribeRelativeDirection(p, windmillTransform.position)}");
+                if (sortingStationTransform != null) sb.AppendLine($"东侧果蔬颜色分类台位置：{DescribeRelativeDirection(p, sortingStationTransform.position)}");
 
                 AppleItem nearest = FindNearestUnpickedApple(p);
                 if (nearest != null) sb.AppendLine($"最近的一颗未采摘红苹果位置：{DescribeRelativeDirection(p, nearest.transform.position)}");
@@ -1012,6 +1353,14 @@ namespace GuduRehab.Farm
                     return true;
                 }
             }
+            if (ContainsAny(t, "分类台", "果蔬分类", "分类", "香蕉", "橙子", "彩椒", "蔬菜", "颜色篮"))
+            {
+                if (hasLocationOrLeadCue || ContainsAny(t, "整理", "分", "放", "水果"))
+                {
+                    kind = GuideTargetKind.SortingStation;
+                    return true;
+                }
+            }
 
             // 2. 泛化迷茫/求带路意图（如“不知道做什么了”“带我去吧”“下一步干什么”）
             if (ContainsAny(t, "带我去", "带我走", "带路", "领我去", "不知道干什么", "不知道做什么", "不知道该做什么", "下一步", "帮帮我", "去哪里", "干什么"))
@@ -1053,6 +1402,12 @@ namespace GuduRehab.Farm
                     return GuideTargetKind.FruitBasket;
                 case "windmill":
                     return GuideTargetKind.Windmill;
+                case "sorting_station":
+                case "sortingstation":
+                case "sorting":
+                case "sort":
+                case "produce":
+                    return GuideTargetKind.SortingStation;
                 case "next":
                 case "next_task":
                     return GuideTargetKind.NextTask;
@@ -1164,6 +1519,20 @@ namespace GuduRehab.Farm
                         return true;
                     }
                     break;
+
+                case GuideTargetKind.SortingStation:
+                    if (sortingStationTransform != null)
+                    {
+                        Vector3 approachSpot = sortingStationTransform.position + new Vector3(-2.1f, 0f, -0.4f);
+                        string hint = HasSortingProduce
+                            ? $"把「{HeldSortingProduce.produceDisplayName}」按颜色放进对应篮子吧！"
+                            : "按 E 抱起木台上的果蔬，放进对应颜色的果蔬篮吧！";
+                        aliCompanion.StartGuidingTo(approachSpot, "果蔬颜色分类台", hint, 1.45f, 3.4f);
+                        OnSystemToast?.Invoke("小狸正在带你去东侧「果蔬颜色分类台」，跟着小狸走吧～");
+                        offlineLeadReply = $"果蔬颜色分类台就在你的{DescribeRelativeDirection(playerPos, approachSpot)}，跟着我走，我带你去按颜色整理果蔬吧！";
+                        return true;
+                    }
+                    break;
             }
 
             return false;
@@ -1176,6 +1545,7 @@ namespace GuduRehab.Farm
             if (!TaskPickDone) return GuideTargetKind.NearestApple;
             if (!TaskDeliverDone) return GuideTargetKind.FruitBasket;
             if (!TaskWindmillDone) return GuideTargetKind.Windmill;
+            if (!TaskSortProduceDone) return GuideTargetKind.SortingStation;
             return GuideTargetKind.FlowerPatch;
         }
 
@@ -1221,11 +1591,15 @@ namespace GuduRehab.Farm
                 {
                     return $"果园大风车就在你的{DescribeRelativeDirection(pos, windmillTransform.position)}，跟着我走，我带你去转风车吧！";
                 }
+                else if (kind == GuideTargetKind.SortingStation && sortingStationTransform != null)
+                {
+                    return $"果蔬颜色分类台就在你的{DescribeRelativeDirection(pos, sortingStationTransform.position)}，跟着我走，我带你去按颜色整理果蔬吧！";
+                }
             }
 
             if (AllTasksCompleted)
             {
-                return "小奥今天表现太棒啦！六项农场小任务全都完成啦，随时可以按住 V 键陪阿狸聊天哦！";
+                return "今天表现太棒啦！七项农场小任务全都完成啦，随时可以按住 V 键陪阿狸聊天，或者去碰碰红蘑菇和小蝴蝶哦！";
             }
 
             Vector3 p = playerTransform != null ? playerTransform.position : Vector3.zero;
@@ -1265,7 +1639,11 @@ namespace GuduRehab.Farm
             }
             if (!TaskWindmillDone && windmillTransform != null)
             {
-                return $"最后去果园入口的大风车（在你的{DescribeRelativeDirection(p, windmillTransform.position)}），跟着我走，按 E 让它加速转起来吧！";
+                return $"去果园入口的大风车（在你的{DescribeRelativeDirection(p, windmillTransform.position)}），跟着我走，按 E 让它加速转起来吧！";
+            }
+            if (!TaskSortProduceDone && sortingStationTransform != null)
+            {
+                return $"最后去东侧草地的果蔬颜色分类台（在你的{DescribeRelativeDirection(p, sortingStationTransform.position)}），跟着我走，把红、黄果蔬按颜色放进小篮子吧！";
             }
 
             return "你好呀小奥！阿狸一直陪着你，一步一步慢慢来就好哦！";

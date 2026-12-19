@@ -27,6 +27,8 @@ namespace GuduRehab.Data
         public string status;
         public int help_count;
         public int interaction_count;
+        public int mistake_count;
+        public int self_correction_count;
         public float duration_sec;
         public string completed_at;
     }
@@ -550,7 +552,9 @@ namespace GuduRehab.Data
             };
         }
 
-        public void RecordTaskCompletion(string taskCode, string taskName, int helpCount, int interactionCount, float durationSec)
+        public void RecordTaskCompletion(
+            string taskCode, string taskName, int helpCount, int interactionCount, float durationSec,
+            int mistakeCount = 0, int selfCorrectionCount = 0)
         {
             Archive.rehab_tasks.Add(new RehabTaskRecord
             {
@@ -561,6 +565,8 @@ namespace GuduRehab.Data
                 status = "completed",
                 help_count = helpCount,
                 interaction_count = interactionCount,
+                mistake_count = mistakeCount,
+                self_correction_count = selfCorrectionCount,
                 duration_sec = Mathf.Round(durationSec * 10f) / 10f,
                 completed_at = NowString()
             });

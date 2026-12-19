@@ -29,12 +29,12 @@ namespace GuduRehab.UI
         public Image taskCountBadgeBg;
         public Text taskCountBadgeText;
 
-        [Header("6 Task Rows")]
-        public Image[] taskRowBgs = new Image[6];
-        public Image[] taskIconImages = new Image[6];
-        public Image[] taskBadgeBgs = new Image[6];
-        public Text[] taskBadgeTexts = new Text[6];
-        public Text[] taskTitleTexts = new Text[6];
+        [Header("7 Task Rows")]
+        public Image[] taskRowBgs = new Image[7];
+        public Image[] taskIconImages = new Image[7];
+        public Image[] taskBadgeBgs = new Image[7];
+        public Text[] taskBadgeTexts = new Text[7];
+        public Text[] taskTitleTexts = new Text[7];
         public Text statsText;
 
         [Header("Top-Right Status Panel")]
@@ -118,7 +118,8 @@ namespace GuduRehab.UI
             "ui_icon_task_water",
             "ui_icon_task_apple",
             "ui_icon_task_basket",
-            "ui_icon_task_windmill"
+            "ui_icon_task_windmill",
+            "ui_icon_task_basket"
         };
 
         // 治愈柔和色板
@@ -1259,12 +1260,29 @@ namespace GuduRehab.UI
             UpdateTaskRow(4, taskManager.TaskDeliverDone, $"5. 把苹果放进阿狸身旁的果篮  {deliveredShown}/{target}{deliverExtra}");
             UpdateTaskRow(5, taskManager.TaskWindmillDone, "6. 按 E 让果园入口大风车加速转动");
 
+            string sortText = taskManager.TaskSortProduceDone
+                ? $"7. 东侧分类台：按颜色整理果蔬  {taskManager.targetSortCount}/{taskManager.targetSortCount}"
+                : (taskManager.HasSortingProduce
+                    ? $"7. 把「{taskManager.HeldSortingProduce.produceDisplayName}」放进对应颜色篮  {taskManager.SortedProduceCount}/{taskManager.targetSortCount}"
+                    : $"7. 东侧分类台：按颜色整理果蔬  {taskManager.SortedProduceCount}/{taskManager.targetSortCount}");
+            UpdateTaskRow(6, taskManager.TaskSortProduceDone, sortText);
+
             if (statsText != null)
             {
-                string toolState = taskManager.HasWateringCan
-                    ? (taskManager.HasSeedBag ? "种子袋+水壶" : "小水壶")
-                    : (taskManager.HasSeedBag ? "花种子袋" : "空手");
-                statsText.text = $"手持：{toolState}   ·   背包红苹果：{taskManager.ApplesInBag} 个   ·   求助：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 拿道具/播种/浇花/采摘/转风车   ·   按住 V 说话";
+                string toolState;
+                if (taskManager.HasSortingProduce)
+                {
+                    toolState = $"{taskManager.HeldSortingProduce.produceDisplayName}（待分类）";
+                }
+                else if (taskManager.HasWateringCan)
+                {
+                    toolState = taskManager.HasSeedBag ? "种子袋+水壶" : "小水壶";
+                }
+                else
+                {
+                    toolState = taskManager.HasSeedBag ? "花种子袋" : "空手";
+                }
+                statsText.text = $"手持：{toolState}   ·   背包红苹果：{taskManager.ApplesInBag} 个   ·   求助：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 互动/分类/探索彩蛋   ·   按住 V 跟阿狸说话";
             }
         }
 

@@ -200,5 +200,117 @@ namespace GuduRehab.AI
             clip.SetData(samples, 0);
             return clip;
         }
+
+        /// <summary>
+        /// 路边红蘑菇 Q 弹清脆波普音效（轻快上扬气泡音）。
+        /// </summary>
+        public static AudioClip CreateCurioPopClip()
+        {
+            const int sampleRate = 22050;
+            const float durationSec = 0.22f;
+            int count = Mathf.Max(1, Mathf.RoundToInt(sampleRate * durationSec));
+            float[] samples = new float[count];
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = (float)i / count;
+                float freq = Mathf.Lerp(360f, 1080f, Mathf.Pow(t, 0.55f));
+                phase += 2f * Mathf.PI * freq / sampleRate;
+                float env = Mathf.Sin(Mathf.Min(1f, t * 4.5f) * Mathf.PI * 0.5f) * Mathf.Exp(-t * 5.2f);
+                samples[i] = (Mathf.Sin(phase) * 0.8f + Mathf.Sin(phase * 2f) * 0.2f) * env * 0.34f;
+            }
+
+            AudioClip clip = AudioClip.Create("CurioPop", count, 1, sampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// 陶瓷罐温润清脆敲击音效（两声柔和空心咚咚声）。
+        /// </summary>
+        public static AudioClip CreateCeramicKnockClip()
+        {
+            const int sampleRate = 22050;
+            const float durationSec = 0.34f;
+            int count = Mathf.Max(1, Mathf.RoundToInt(sampleRate * durationSec));
+            float[] samples = new float[count];
+            int secondHitStart = Mathf.RoundToInt(sampleRate * 0.14f);
+
+            for (int i = 0; i < count; i++)
+            {
+                float s = 0f;
+                // 第一敲（稍低温润）
+                float t1 = i / (float)sampleRate;
+                if (t1 < 0.18f)
+                {
+                    float e1 = Mathf.Exp(-t1 * 22f);
+                    s += (Mathf.Sin(2f * Mathf.PI * 392f * t1) * 0.72f + Mathf.Sin(2f * Mathf.PI * 784f * t1) * 0.28f) * e1;
+                }
+                // 第二敲（略亮清脆）
+                if (i >= secondHitStart)
+                {
+                    float t2 = (i - secondHitStart) / (float)sampleRate;
+                    float e2 = Mathf.Exp(-t2 * 20f);
+                    s += (Mathf.Sin(2f * Mathf.PI * 523.25f * t2) * 0.70f + Mathf.Sin(2f * Mathf.PI * 1046.5f * t2) * 0.30f) * e2;
+                }
+                samples[i] = Mathf.Clamp(s * 0.34f, -0.95f, 0.95f);
+            }
+
+            AudioClip clip = AudioClip.Create("CeramicKnock", count, 1, sampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// 木质路牌清亮木鱼/马林巴叮咚声。
+        /// </summary>
+        public static AudioClip CreateWoodSignClip()
+        {
+            const int sampleRate = 22050;
+            const float durationSec = 0.28f;
+            int count = Mathf.Max(1, Mathf.RoundToInt(sampleRate * durationSec));
+            float[] samples = new float[count];
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)sampleRate;
+                float env = Mathf.Exp(-t * 14f);
+                float f1 = 587.33f; // D5
+                float f2 = 880.00f; // A5
+                float blend = t < 0.08f ? Mathf.Sin(2f * Mathf.PI * f1 * t) : Mathf.Sin(2f * Mathf.PI * f2 * t);
+                float overtone = Mathf.Sin(2f * Mathf.PI * f1 * 2.75f * t) * Mathf.Exp(-t * 28f) * 0.3f;
+                samples[i] = (blend * 0.75f + overtone) * env * 0.30f;
+            }
+
+            AudioClip clip = AudioClip.Create("WoodSign", count, 1, sampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// 分类放错时的温和无惩罚提示音（柔和暖木轻哼，绝不刺耳）。
+        /// </summary>
+        public static AudioClip CreateGentleNudgeClip()
+        {
+            const int sampleRate = 22050;
+            const float durationSec = 0.24f;
+            int count = Mathf.Max(1, Mathf.RoundToInt(sampleRate * durationSec));
+            float[] samples = new float[count];
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = (float)i / count;
+                float freq = Mathf.Lerp(349.23f, 293.66f, t); // F4 -> D4 柔和轻落
+                phase += 2f * Mathf.PI * freq / sampleRate;
+                float env = Mathf.Sin(t * Mathf.PI) * 0.9f;
+                samples[i] = Mathf.Sin(phase) * env * 0.22f;
+            }
+
+            AudioClip clip = AudioClip.Create("GentleNudge", count, 1, sampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
     }
 }

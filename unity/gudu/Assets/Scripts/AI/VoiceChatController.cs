@@ -97,6 +97,8 @@ namespace GuduRehab.AI
         private string _micDevice;
         private AudioClip _recordingClip;
         private float _recordStartTime;
+        private Coroutine _ambientSpeechRoutine;
+        private Coroutine _ambientBubbleResetRoutine;
         private readonly List<DeepSeekMessage> _history = new List<DeepSeekMessage>();
 
         private static string ActivePlayerName =>
@@ -173,6 +175,12 @@ namespace GuduRehab.AI
 
         private void BeginVoiceRecording()
         {
+            StopAmbientSpeech();
+            if (aliCompanion != null && aliCompanion.voiceAudioSource != null && aliCompanion.voiceAudioSource.isPlaying)
+            {
+                aliCompanion.voiceAudioSource.Stop();
+                aliCompanion.SetSpeakingState(false);
+            }
             if (Microphone.devices.Length == 0)
             {
                 OnVoiceStatusChanged?.Invoke("未检测到麦克风设备，请使用下方文字输入或快捷求助按钮～", false);
@@ -235,7 +243,83 @@ namespace GuduRehab.AI
         public void SendTextMessage(string userText, string inputMode = "text")
         {
             if (IsBusy || string.IsNullOrWhiteSpace(userText)) return;
+            StopAmbientSpeech();
             StartCoroutine(ProcessTextPipelineCoroutine(userText.Trim(), inputMode));
+        }
+
+        /// <summary>
+        /// 由场景彩蛋科普、果蔬分类温和颜色提示或蝴蝶环绕问候触发：
+        /// 以不阻塞主对话（不占用 IsBusy）的方式让阿狸顺口说一句温暖小话，并在空闲且已配置百度语音时轻声朗读。
+        /// </summary>
+        public void PresentAliAmbientLine(string aliText, bool playTtsIfReady = true, string inputMode = "ambient_curio")
+        {
+            if (string.IsNullOrWhiteSpace(aliText)) return;
+            string clean = aliText.Trim();
+
+            OnDialogueReceived?.Invoke("阿狸", clean);
+            FarmTaskManager taskMgr = FarmTaskManager.Instance;
+            RehabDataManager.Instance?.RecordDialogue("阿狸", clean, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
+
+            if (aliCompanion != null)
+            {
+                aliCompanion.PlayHappyHop();
+                if (!aliCompanion.IsGuiding && !IsRecording && !IsBusy)
+                {
+                    string shortBubble = clean.Length > 18 ? clean.Substring(0, 18) + "…" : clean;
+                    aliCompanion.SetStatusBubble(shortBubble);
+                    if (_ambientBubbleResetRoutine != null) StopCoroutine(_ambientBubbleResetRoutine);
+                    _ambientBubbleResetRoutine = StartCoroutine(RestoreAliBubbleAfterDelay(4.6f));
+                }
+            }
+
+            if (playTtsIfReady && !IsBusy && !IsRecording)
+            {
+                bool hasBaidu = _secrets != null &&
+                                SecretsLoader.IsKeyFilled(_secrets.baidu_cloud.api_key) &&
+                                SecretsLoader.IsKeyFilled(_secrets.baidu_cloud.secret_key);
+                if (hasBaidu)
+                {
+                    StopAmbientSpeech();
+                    _ambientSpeechRoutine = StartCoroutine(PlayAmbientTtsCoroutine(clean));
+                }
+            }
+        }
+
+        private void StopAmbientSpeech()
+        {
+            if (_ambientSpeechRoutine != null)
+            {
+                StopCoroutine(_ambientSpeechRoutine);
+                _ambientSpeechRoutine = null;
+            }
+            if (_ambientBubbleResetRoutine != null)
+            {
+                StopCoroutine(_ambientBubbleResetRoutine);
+                _ambientBubbleResetRoutine = null;
+            }
+        }
+
+        private IEnumerator RestoreAliBubbleAfterDelay(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+            if (!IsBusy && !IsRecording && aliCompanion != null && !aliCompanion.IsGuiding)
+            {
+                aliCompanion.SetStatusBubble("阿狸（按住 V 跟我说话）");
+            }
+            _ambientBubbleResetRoutine = null;
+        }
+
+        private IEnumerator PlayAmbientTtsCoroutine(string text)
+        {
+            string tokenErr = null;
+            yield return EnsureBaiduTokenCoroutine(err => tokenErr = err);
+            if (!string.IsNullOrEmpty(tokenErr) || IsBusy || IsRecording)
+            {
+                _ambientSpeechRoutine = null;
+                yield break;
+            }
+            yield return CallBaiduTtsAndPlayCoroutine(text);
+            _ambientSpeechRoutine = null;
         }
 
         private IEnumerator ProcessVoicePipelineCoroutine(byte[] wavBytes)
@@ -325,7 +409,7 @@ namespace GuduRehab.AI
 
             if (localGuideKind != GuideTargetKind.None)
             {
-                liveContext += $"\n特别说明：{playerName}正在询问某个交互点的位置或请求你带路！请温柔回答具体位置，并加上一句“跟着我走，我带你过去！”，并在回复末尾附带对应的领路指令标签（仅此一项，如 [GUIDE:watering_can] / [GUIDE:seed_bag] / [GUIDE:flower_patch] / [GUIDE:apple] / [GUIDE:basket] / [GUIDE:windmill] / [GUIDE:next]）。";
+                liveContext += $"\n特别说明：{playerName}正在询问某个交互点的位置或请求你带路！请温柔回答具体位置，并加上一句“跟着我走，我带你过去！”，并在回复末尾附带对应的领路指令标签（仅此一项，如 [GUIDE:watering_can] / [GUIDE:seed_bag] / [GUIDE:flower_patch] / [GUIDE:apple] / [GUIDE:basket] / [GUIDE:windmill] / [GUIDE:sorting_station] / [GUIDE:next]）。";
             }
 
             aliCompanion?.SetStatusBubble("阿狸思考中...");
@@ -589,13 +673,14 @@ namespace GuduRehab.AI
                 "说话要求：\n" +
                 "1. 语气非常温柔、耐心、鼓励式，绝不催促或责备；\n" +
                 "2. 回复简短清晰（1~2句话，不超过55个汉字），不要用Markdown符号或表情符号（方便语音合成朗读）；\n" +
-                $"3. 如果{playerName}问水壶/种子袋/花田/苹果/果篮/风车在哪里、怎么走、不知道做什么或让你带路，请根据下方【实时农场状态】告诉他方位并说“跟着我走，我带你过去！”，同时务必在回复最后加上对应的隐藏指令标签之一（系统会自动驱动你 3D 走过去并隐藏该标签）：\n" +
+                $"3. 如果{playerName}问水壶/种子袋/花田/苹果/果篮/风车/果蔬分类台在哪里、怎么走、不知道做什么或让你带路，请根据下方【实时农场状态】告诉他方位并说“跟着我走，我带你过去！”，同时务必在回复最后加上对应的隐藏指令标签之一（系统会自动驱动你 3D 走过去并隐藏该标签）：\n" +
                 "   - 带去拿小水壶：[GUIDE:watering_can]\n" +
                 "   - 带去拿花种子袋：[GUIDE:seed_bag]\n" +
                 "   - 带去右侧花田：[GUIDE:flower_patch]\n" +
                 "   - 带去摘红苹果：[GUIDE:apple]\n" +
                 "   - 带去收获果篮：[GUIDE:basket]\n" +
                 "   - 带去果园大风车：[GUIDE:windmill]\n" +
+                "   - 带去东侧果蔬颜色分类台：[GUIDE:sorting_station]\n" +
                 "   - 带去当前下一步任务：[GUIDE:next]\n" +
                 $"4. 若{playerName}只是普通打招呼或闲聊，不要加 [GUIDE:...] 标签。\n\n" +
                 "【实时农场状态】\n" + liveContext;

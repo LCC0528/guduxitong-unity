@@ -85,10 +85,15 @@ namespace GuduRehab.EditorTools
 
             // 3. 搭建农场环境（严格对标概念效果图：手绘渐变草地 + 柔边弯曲泥土小径 + 石板汀步 + 低模围栏 + 木屋/红谷仓 + 丰收角）
             GameObject envRoot = new GameObject("FarmEnvironment");
+            GameObject sysObj = new GameObject("GameSystems");
+            sysObj.AddComponent<RehabDataManager>();
+            AudioSource sfxSource = sysObj.AddComponent<AudioSource>();
+            sfxSource.playOnAwake = false;
+
             BuildGroundAndPaths(envRoot.transform, matGrass, matDirt);
             BuildFences(envRoot.transform, matWood, matWoodLight);
             BuildCozyCottage(envRoot.transform, new Vector3(-9.8f, 0f, -3.2f), matWall, matRoof, matWood);
-            BuildLowPolyNatureEnvironment(envRoot.transform);
+            BuildLowPolyNatureEnvironment(envRoot.transform, sfxSource);
 
             // 4. 创建 4 棵果树（2×2 夹道对称排列在北向泥土主路两侧，每棵挂 3 颗贴叶 3D 红苹果）
             GameObject orchardRoot = new GameObject("AppleOrchard");
@@ -136,23 +141,19 @@ namespace GuduRehab.EditorTools
             camObj.transform.position = player.transform.position + camFollow.offset;
             camObj.transform.rotation = Quaternion.Euler(camFollow.fixedEulerAngles);
 
-            // 9. 核心系统管理器
-            GameObject sysObj = new GameObject("GameSystems");
-            sysObj.AddComponent<RehabDataManager>();
-            AudioSource sfxSource = sysObj.AddComponent<AudioSource>();
-            sfxSource.playOnAwake = false;
-
-            // 9.5 布置 Assets/Art/Models 中的 3D 精美道具、种子袋、单水壶、右侧 36 朵繁花栅栏花田、旋转大风车与振翅蝴蝶
+            // 9. 核心系统管理器 + 布置 3D 精美道具、花田、风车、蝴蝶与东侧「果蔬颜色分类台」
             List<Transform> butterflies = BuildImportedArtDecorations(
-                envRoot.transform, sfxSource, matWood, matWoodLight, matFlowerSoil, matLeavesLight,
+                envRoot.transform, sfxSource, matWood, matWoodLight, matFlowerSoil, matLeavesLight, uiFont,
                 out Transform seedBagTransform,
                 out Transform wateringCanTransform,
                 out Transform flowerPatchTransform,
                 out Transform windmillTransform,
+                out Transform sortingStationTransform,
                 out List<Transform> windmillBlades);
 
             FarmTaskManager taskMgr = sysObj.AddComponent<FarmTaskManager>();
             taskMgr.targetAppleCount = 3;
+            taskMgr.targetSortCount = 4;
             taskMgr.playerTransform = player.transform;
             taskMgr.aliCompanion = ali;
             taskMgr.fruitBasket = basket;
@@ -160,6 +161,7 @@ namespace GuduRehab.EditorTools
             taskMgr.wateringCanTransform = wateringCanTransform;
             taskMgr.flowerPatchTransform = flowerPatchTransform;
             taskMgr.windmillTransform = windmillTransform;
+            taskMgr.sortingStationTransform = sortingStationTransform;
             taskMgr.sfxAudioSource = sfxSource;
             taskMgr.flutteringButterflies = butterflies;
             taskMgr.spinningWindmillBlades = windmillBlades;
@@ -187,12 +189,11 @@ namespace GuduRehab.EditorTools
 
             EditorUtility.DisplayDialog(
                 "场景更新成功",
-                "已完成「绘本 UI 美术 + 蝴蝶流光特效 + 指引光柱信标 + 可交互呼吸发光」全场景视觉升级！\n\n" +
-                "本次升级亮点：\n" +
-                "• 绘本风自定义 UI 精灵：手绘木纹奶油 9-Slice 卡片底板、阿狸/小奥水彩头像徽章、太阳嫩芽标题徽章、6 项专属任务插画圆标与柔和立体胶囊按钮\n" +
-                "• 蝴蝶飞舞特效：4 只振翅蝴蝶自带柔和彩虹流光尾迹 + 飘散四角星尘粒子流\n" +
-                "• 阿狸 3D 领路指引特效：目的地冲天暖金光柱 + 双层扩散脉冲波纹环 + 高空发光旋转指引箭头 + 螺旋星光粒子 + 阿狸领路星尘尾迹\n" +
-                "• 可交互物体明显呼吸发现感：种子袋/水壶/果篮/树冠红苹果/花田/风车全程自带呼吸缩放、暖光自发光脉动、地面呼吸光环与升空微光星尘\n\n" +
+                "已完成阶段 A5「果蔬颜色分类台 + 景物 Q 弹科普彩蛋 + 蝴蝶好奇环绕」全场景升级！\n\n" +
+                "本次新增亮点：\n" +
+                "• 东侧草地果蔬颜色分类台（第 7 项康复任务）：红苹果、红彩椒、黄香蕉、甜橙子按颜色归入「红色果蔬篮 / 黄橙果蔬篮」，放对欢呼落篮、放错无惩罚温和颜色引导，记录执行功能数据\n" +
+                "• 景物 Q 弹科普小彩蛋：走近路边红蘑菇、木屋前陶瓷罐、十字路口路牌按 E 触发 Q 弹跳动 + 专属清脆音效 + 阿狸趣味小科普\n" +
+                "• 彩翼蝴蝶好奇环绕：小奥走近蝴蝶时，蝴蝶会好奇飞到肩头上方温柔绕飞半圈再轻盈飞回花丛\n\n" +
                 "现在可以直接点击顶部 ▶ Play 按钮体验！",
                 "好的，马上体验");
         }
@@ -987,9 +988,9 @@ namespace GuduRehab.EditorTools
         }
 
         private static List<Transform> BuildImportedArtDecorations(
-            Transform envParent, AudioSource sfxSource, Material matWood, Material matWoodLight, Material matFlowerSoil, Material matSproutGreen,
+            Transform envParent, AudioSource sfxSource, Material matWood, Material matWoodLight, Material matFlowerSoil, Material matSproutGreen, Font uiFont,
             out Transform seedBagTransform, out Transform wateringCanTransform, out Transform flowerPatchTransform,
-            out Transform windmillTransform, out List<Transform> windmillBlades)
+            out Transform windmillTransform, out Transform sortingStationTransform, out List<Transform> windmillBlades)
         {
             GameObject decorRoot = new GameObject("ImportedArtDecorations");
             decorRoot.transform.SetParent(envParent);
@@ -999,6 +1000,7 @@ namespace GuduRehab.EditorTools
             wateringCanTransform = null;
             flowerPatchTransform = null;
             windmillTransform = null;
+            sortingStationTransform = null;
 
             // 1. 花种子袋（使用 农场物品模型/24. fertilizer.fbx 可爱暖黄绿叶种子袋，置于右下花田西南外侧，对标效果图）
             GameObject seedBag = InstantiateFarmPropModel("24. fertilizer.fbx", decorRoot.transform, new Vector3(5.4f, 0f, -5.5f), 0.72f, 162f, false, true);
@@ -1065,9 +1067,16 @@ namespace GuduRehab.EditorTools
                 true, true, null, false, false, true, out Transform blade3);
             if (blade3 != null) windmillBlades.Add(blade3);
 
-            // 5. 小屋门前台阶两侧陶瓷花盆（直立摆放，贴合效果图小屋门廊花盆）
-            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-7.7f, 0f, -4.4f), 0.62f, 15f, false, true);
-            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-8.5f, 0f, -5.6f), 0.54f, 60f, false, true);
+            // 5. 小屋门前台阶两侧陶瓷花盆（直立摆放，贴合效果图小屋门廊花盆，挂载按 E 敲击 Q 弹 + 科普彩蛋）
+            GameObject jar1 = InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-7.7f, 0f, -4.4f), 0.62f, 15f, false, true);
+            AttachScenicCurio(jar1, ScenicCurioKind.CeramicJar, "陶瓷罐", sfxSource, 2.5f);
+            GameObject jar2 = InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-8.5f, 0f, -5.6f), 0.54f, 60f, false, true);
+            AttachScenicCurio(jar2, ScenicCurioKind.CeramicJar, "小陶罐", sfxSource, 2.5f);
+
+            // 5.5 东侧开阔草地「果蔬颜色分类台」（玩家指定选址：花田北侧、两座东侧大风车与红蘑菇之间的开阔绿坪）
+            GameObject sortingStation = BuildProduceSortingStation(
+                decorRoot.transform, new Vector3(11.0f, 0f, 1.55f), matWood, matWoodLight, sfxSource, uiFont);
+            if (sortingStation != null) sortingStationTransform = sortingStation.transform;
 
             // 6. 动态振翅蝴蝶（2 只在右侧阳光花田上空飞舞，1 只在小屋门前，1 只在苹果树林荫大道）
             Vector3[] butterflyCenters =
@@ -1092,6 +1101,189 @@ namespace GuduRehab.EditorTools
             }
 
             return butterflyList;
+        }
+
+        private static void AttachScenicCurio(
+            GameObject target, ScenicCurioKind kind, string displayName, AudioSource sfxSource, float range)
+        {
+            if (target == null) return;
+            FarmInteractable curio = target.GetComponent<FarmInteractable>();
+            if (curio == null) curio = target.AddComponent<FarmInteractable>();
+            curio.propMode = FarmPropMode.ScenicCurio;
+            curio.curioKind = kind;
+            curio.curioDisplayName = displayName;
+            curio.bonusSfxSource = sfxSource;
+            curio.customRange = range;
+            curio.highlightScaleMultiplier = 1.12f;
+        }
+
+        /// <summary>
+        /// 在东侧开阔草地（(11.0, 0, 1.55)）建造「果蔬颜色分类台」（执行功能 + 规则理解训练）：
+        /// - 暖木地垫 + 矮木展示台 + 绘本风摊位顶牌
+        /// - 4 枚复用 3D 果蔬（红苹果、黄香蕉、红彩椒、甜橙子，红/黄交错摆放锻炼颜色识别）
+        /// - 2 组高辨识度色标分类篮（红色果蔬篮 / 黄橙果蔬篮），各带色标底座与悬浮标识牌
+        /// </summary>
+        private static GameObject BuildProduceSortingStation(
+            Transform parent, Vector3 center, Material matWood, Material matWoodLight, AudioSource sfxSource, Font uiFont)
+        {
+            GameObject stationRoot = new GameObject("ProduceSortingStation");
+            stationRoot.transform.SetParent(parent, false);
+            stationRoot.transform.position = center;
+            stationRoot.transform.rotation = Quaternion.Euler(0f, -18f, 0f);
+
+            Material matRedTag = GetOrCreateMat("Mat_SortRedBadge", new Color(0.92f, 0.28f, 0.24f), 0.25f);
+            Material matYellowTag = GetOrCreateMat("Mat_SortYellowBadge", new Color(0.96f, 0.72f, 0.16f), 0.25f);
+            Material matCreamBoard = GetOrCreateMat("Mat_SortCreamDeck", new Color(0.95f, 0.90f, 0.78f), 0.12f);
+
+            // 1. 暖木小摊地垫（无碰撞体，行走顺滑）
+            CreatePart(PrimitiveType.Cube, "WoodenDeckBase", stationRoot.transform,
+                new Vector3(0f, 0.025f, 0f), new Vector3(3.45f, 0.05f, 2.35f), matWoodLight, false);
+            CreatePart(PrimitiveType.Cube, "CreamRunnerMat", stationRoot.transform,
+                new Vector3(0f, 0.052f, 0f), new Vector3(3.18f, 0.012f, 2.08f), matCreamBoard, false);
+
+            // 2. 矮木果蔬展示台（靠北侧，桌面高 0.52m，便于 45° 视角清晰观察 4 枚果蔬）
+            GameObject tableRoot = new GameObject("SortingDisplayTable");
+            tableRoot.transform.SetParent(stationRoot.transform, false);
+            tableRoot.transform.localPosition = new Vector3(0f, 0.05f, 0.56f);
+
+            CreatePart(PrimitiveType.Cube, "TableTop", tableRoot.transform,
+                new Vector3(0f, 0.48f, 0f), new Vector3(2.68f, 0.09f, 0.78f), matWoodLight, true);
+            CreatePart(PrimitiveType.Cube, "TableTrimFront", tableRoot.transform,
+                new Vector3(0f, 0.42f, -0.36f), new Vector3(2.64f, 0.07f, 0.06f), matWood, false);
+            Vector3[] legOffsets =
+            {
+                new Vector3(-1.18f, 0.23f, -0.28f), new Vector3(1.18f, 0.23f, -0.28f),
+                new Vector3(-1.18f, 0.23f, 0.28f),  new Vector3(1.18f, 0.23f, 0.28f)
+            };
+            for (int i = 0; i < legOffsets.Length; i++)
+            {
+                CreatePart(PrimitiveType.Cube, $"TableLeg_{i + 1}", tableRoot.transform,
+                    legOffsets[i], new Vector3(0.11f, 0.46f, 0.11f), matWood, false);
+            }
+
+            // 摊位背板立柱与绘本小招牌
+            CreatePart(PrimitiveType.Cube, "SignPostL", tableRoot.transform,
+                new Vector3(-0.92f, 0.88f, 0.34f), new Vector3(0.08f, 0.92f, 0.08f), matWood, false);
+            CreatePart(PrimitiveType.Cube, "SignPostR", tableRoot.transform,
+                new Vector3(0.92f, 0.88f, 0.34f), new Vector3(0.08f, 0.92f, 0.08f), matWood, false);
+            CreatePart(PrimitiveType.Cube, "SignBeam", tableRoot.transform,
+                new Vector3(0f, 1.32f, 0.34f), new Vector3(2.04f, 0.09f, 0.10f), matWood, false);
+
+            Color stallColor = new Color(0.22f, 0.56f, 0.38f, 0.95f);
+            Transform stallLabel = CreateWorldLabel(
+                tableRoot.transform, new Vector3(0f, 1.46f, 0.34f), new Vector2(260f, 52f),
+                "☀ 果蔬颜色分类台", 24, stallColor, uiFont, out Image stallBg, out _);
+            WorldBillboard stallBb = stallLabel.gameObject.AddComponent<WorldBillboard>();
+            stallBb.backgroundImage = stallBg;
+            stallBb.pillColor = stallColor;
+
+            // 3. 在展示桌面上交错摆放 4 枚高辨识度 3D 果蔬（红 / 黄橙 / 红 / 黄橙）
+            string[] fbxNames = { "6. aple.fbx", "7. Banana.fbx", "5. paprika.fbx", "8. Orange.fbx" };
+            string[] produceNames = { "红苹果", "黄香蕉", "红彩椒", "甜橙子" };
+            ProduceColorCategory[] produceCats =
+            {
+                ProduceColorCategory.Red,
+                ProduceColorCategory.YellowOrange,
+                ProduceColorCategory.Red,
+                ProduceColorCategory.YellowOrange
+            };
+            float[] produceHeights = { 0.40f, 0.44f, 0.42f, 0.40f };
+            float[] produceXs = { -0.96f, -0.32f, 0.32f, 0.96f };
+            float[] produceYaws = { 12f, -25f, 22f, -12f };
+
+            for (int i = 0; i < fbxNames.Length; i++)
+            {
+                Vector3 localTablePos = new Vector3(produceXs[i], 0.525f, -0.02f);
+                Vector3 worldPos = tableRoot.transform.TransformPoint(localTablePos);
+                GameObject produce = InstantiateFarmPropModel(
+                    fbxNames[i], tableRoot.transform, worldPos, produceHeights[i],
+                    stationRoot.transform.eulerAngles.y + produceYaws[i], false, true);
+
+                if (produce == null)
+                {
+                    Material fallbackMat = produceCats[i] == ProduceColorCategory.Red ? matRedTag : matYellowTag;
+                    produce = CreatePart(PrimitiveType.Sphere, $"FallbackProduce_{i + 1}", tableRoot.transform,
+                        localTablePos + new Vector3(0f, 0.18f, 0f), Vector3.one * 0.34f, fallbackMat, false);
+                }
+
+                produce.name = $"SortProduce_{i + 1}_{produceNames[i]}";
+                FarmInteractable pi = produce.AddComponent<FarmInteractable>();
+                pi.propMode = FarmPropMode.SortableProduce;
+                pi.produceCategory = produceCats[i];
+                pi.produceDisplayName = produceNames[i];
+                pi.bonusSfxSource = sfxSource;
+                pi.customRange = 2.45f;
+                pi.highlightScaleMultiplier = 1.24f;
+            }
+
+            // 4. 在地垫前侧左右摆放 2 组色标果蔬分类篮（间距 2.1m，清晰不误触）
+            BuildSingleSortingBasket(
+                stationRoot.transform, new Vector3(-1.05f, 0.055f, -0.56f),
+                ProduceColorCategory.Red, "红色果蔬篮", "● 红色果蔬篮",
+                matRedTag, new Color(0.88f, 0.27f, 0.24f, 0.95f), sfxSource, uiFont);
+
+            BuildSingleSortingBasket(
+                stationRoot.transform, new Vector3(1.05f, 0.055f, -0.56f),
+                ProduceColorCategory.YellowOrange, "黄橙果蔬篮", "● 黄橙果蔬篮",
+                matYellowTag, new Color(0.90f, 0.62f, 0.14f, 0.96f), sfxSource, uiFont);
+
+            return stationRoot;
+        }
+
+        private static void BuildSingleSortingBasket(
+            Transform stationRoot, Vector3 localPos, ProduceColorCategory category,
+            string basketName, string badgeLabel, Material colorPadMat, Color badgeColor,
+            AudioSource sfxSource, Font uiFont)
+        {
+            GameObject basketRoot = new GameObject($"SortingBasket_{category}");
+            basketRoot.transform.SetParent(stationRoot, false);
+            basketRoot.transform.localPosition = localPos;
+            basketRoot.transform.localRotation = Quaternion.identity;
+
+            // 醒目色标圆垫，低龄儿童一眼区分颜色归属
+            CreatePart(PrimitiveType.Cylinder, "ColorBasePad", basketRoot.transform,
+                new Vector3(0f, 0.025f, 0f), new Vector3(1.08f, 0.025f, 1.08f), colorPadMat, false);
+
+            GameObject artBasket = InstantiateArtModel(
+                "篮子", basketRoot.transform, basketRoot.transform.position + Vector3.up * 0.045f,
+                0.68f, stationRoot.eulerAngles.y, true, true);
+            if (artBasket == null)
+            {
+                CreatePart(PrimitiveType.Cylinder, "FallbackBasketBody", basketRoot.transform,
+                    new Vector3(0f, 0.30f, 0f), new Vector3(0.76f, 0.28f, 0.76f), colorPadMat, true);
+            }
+
+            // 2 个篮内落点锚点（让分类完成的果蔬稳稳并排坐在篮子中）
+            List<Transform> slotAnchors = new List<Transform>();
+            Vector3[] slotLocalPositions =
+            {
+                new Vector3(-0.16f, 0.42f, -0.04f),
+                new Vector3(0.16f, 0.42f, 0.06f)
+            };
+            for (int i = 0; i < slotLocalPositions.Length; i++)
+            {
+                GameObject slot = new GameObject($"SortSlot_{i + 1}");
+                slot.transform.SetParent(basketRoot.transform, false);
+                slot.transform.localPosition = slotLocalPositions[i];
+                slotAnchors.Add(slot.transform);
+            }
+
+            // 上方悬浮绘本色标牌
+            Transform labelTr = CreateWorldLabel(
+                basketRoot.transform, new Vector3(0f, 1.16f, 0f), new Vector2(210f, 46f),
+                badgeLabel, 22, badgeColor, uiFont, out Image badgeBg, out _);
+            WorldBillboard badgeBb = labelTr.gameObject.AddComponent<WorldBillboard>();
+            badgeBb.backgroundImage = badgeBg;
+            badgeBb.pillColor = badgeColor;
+
+            FarmInteractable bi = basketRoot.AddComponent<FarmInteractable>();
+            bi.propMode = FarmPropMode.SortingBasket;
+            bi.produceCategory = category;
+            bi.basketDisplayName = basketName;
+            bi.basketSlotAnchors = slotAnchors;
+            bi.bonusSfxSource = sfxSource;
+            bi.customRange = 2.35f;
+            bi.highlightScaleMultiplier = 1.12f;
         }
 
         /// <summary>
@@ -1258,18 +1450,22 @@ namespace GuduRehab.EditorTools
         /// - 沿弯曲泥土小径边缘自动密布 110+ 簇 3D 青草与小雏菊野花（通过 EvaluatePathSignedDistance 严格避开泥土路与花田内部）
         /// - 4 棵标志性粉色花树 + 北/西/东三面层次丰富的翠绿森林（南侧完全通透不遮挡镜头）
         /// </summary>
-        private static void BuildLowPolyNatureEnvironment(Transform envParent)
+        private static void BuildLowPolyNatureEnvironment(Transform envParent, AudioSource sfxSource)
         {
             if (!AssetDatabase.IsValidFolder(LowPolyPrefabRoot)) return;
 
             GameObject lpRoot = new GameObject("LowPolyNatureEnvironment");
             lpRoot.transform.SetParent(envParent, false);
 
-            // 1. 中央十字路口木质路牌（置于小奥与阿狸中间，箭头指向东侧花田）
+            // 1. 中央十字路口木质路牌（置于小奥与阿狸中间，箭头指向东侧花田；挂载 Q 弹科普彩蛋）
             GameObject pointer = InstantiateLowPolyPrefab(
                 "Props/Pointer_01", lpRoot.transform, new Vector3(0.0f, 0f, -2.65f),
                 1.65f, 0f, false, true, false);
-            if (pointer != null) pointer.name = "VillageSignpost";
+            if (pointer != null)
+            {
+                pointer.name = "VillageSignpost";
+                AttachScenicCurio(pointer, ScenicCurioKind.WoodenSignpost, "十字路口小路牌", sfxSource, 2.75f);
+            }
 
             // 2. 四盏对称暖光木质路灯（环抱中央十字路口，与效果图构图 1:1 一致）
             Vector3[] lanternPositions =
@@ -1300,14 +1496,18 @@ namespace GuduRehab.EditorTools
                 }
             }
 
-            // 3. 效果图标志性木桩与红顶小蘑菇（左下草坪主木桩+双红蘑菇、左侧粉花树前木桩+蘑菇、右东森林边蘑菇）
+            // 3. 效果图标志性木桩与红顶小蘑菇（全部 4 朵路边红蘑菇挂载按 E Q 弹 + 阿狸趣味小科普彩蛋）
             InstantiateLowPolyPrefab("Nature/Stump_01", lpRoot.transform, new Vector3(-6.2f, 0f, -7.8f), 0.72f, 18f, true, true, false);
-            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-5.15f, 0f, -8.35f), 0.42f, 25f, false, true, false);
-            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-4.55f, 0f, -7.85f), 0.36f, 110f, false, true, false);
+            GameObject m1 = InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-5.15f, 0f, -8.35f), 0.42f, 25f, false, true, false);
+            AttachScenicCurio(m1, ScenicCurioKind.RedMushroom, "红伞小蘑菇", sfxSource, 2.4f);
+            GameObject m2 = InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-4.55f, 0f, -7.85f), 0.36f, 110f, false, true, false);
+            AttachScenicCurio(m2, ScenicCurioKind.RedMushroom, "小红蘑菇", sfxSource, 2.4f);
 
             InstantiateLowPolyPrefab("Nature/Stump_02", lpRoot.transform, new Vector3(-12.6f, 0f, 1.3f), 0.62f, 80f, true, true, false);
-            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-13.6f, 0f, -0.6f), 0.34f, 40f, false, true, false);
-            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(13.6f, 0f, 0.9f), 0.36f, -35f, false, true, false);
+            GameObject m3 = InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-13.6f, 0f, -0.6f), 0.34f, 40f, false, true, false);
+            AttachScenicCurio(m3, ScenicCurioKind.RedMushroom, "林边小红蘑菇", sfxSource, 2.4f);
+            GameObject m4 = InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(13.6f, 0f, 0.9f), 0.36f, -35f, false, true, false);
+            AttachScenicCurio(m4, ScenicCurioKind.RedMushroom, "东侧小红蘑菇", sfxSource, 2.4f);
 
             // 4. 翠绿灌木丛（点缀南侧围栏底角与外围边缘，增加画面前景层次）
             GameObject bushRoot = new GameObject("MeadowBushes");
@@ -1462,6 +1662,8 @@ namespace GuduRehab.EditorTools
         {
             // 右下互动花田及入口工具区（含围栏缓冲区）
             if (wx >= 4.6f && wx <= 13.0f && wz >= -8.0f && wz <= -1.2f) return true;
+            // 东侧果蔬颜色分类台草坪缓冲区（防止野草穿模木地垫）
+            if (wx >= 8.6f && wx <= 13.3f && wz >= -0.5f && wz <= 3.6f) return true;
             // 西侧温馨木屋 & 左下丰收手推车区
             if (wx >= -13.2f && wx <= -6.8f && wz >= -8.0f && wz <= -0.2f) return true;
             // 西北红顶谷仓
@@ -2141,11 +2343,11 @@ namespace GuduRehab.EditorTools
             Color accentOrange = new Color(0.91f, 0.44f, 0.20f, 1f);
 
             // =================================================================
-            // 1. 左上角：紧凑绘本风《今日农场康复任务卡》（可一键收起成迷你胶囊，绝不挡画面）
+            // 1. 左上角：紧凑绘本风《今日农场康复任务卡》（7 项独立任务，可一键收起成迷你胶囊，绝不挡画面）
             // =================================================================
             RectTransform taskPanel = CreatePanel(canvasObj.transform, "TaskPanel",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(18f, -16f), new Vector2(536f, 404f), cardIvory);
+                new Vector2(18f, -16f), new Vector2(536f, 428f), cardIvory);
             hud.taskCardBg = taskPanel.GetComponent<Image>();
             hud.taskPanelRoot = taskPanel.gameObject;
 
@@ -2166,7 +2368,7 @@ namespace GuduRehab.EditorTools
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-94f, 0f), new Vector2(96f, 28f), new Color(0.93f, 0.60f, 0.22f, 1f));
             hud.taskCountBadgeBg = countBadge.GetComponent<Image>();
-            hud.taskCountBadgeText = CreateStretchedText(countBadge, "CountText", "0 / 6", uiFont, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            hud.taskCountBadgeText = CreateStretchedText(countBadge, "CountText", "0 / 7", uiFont, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
             // 进度条轨道 + 填充条
             RectTransform track = CreatePanel(taskPanel, "ProgressTrack",
@@ -2185,7 +2387,7 @@ namespace GuduRehab.EditorTools
             fillRt.offsetMax = Vector2.zero;
             hud.taskProgressFill = fillImg;
 
-            // 6 条带专属绘本小图标的紧凑独立任务行
+            // 7 条带专属绘本小图标的紧凑独立任务行
             int taskCount = FarmTaskManager.TotalTaskCount;
             hud.taskRowBgs = new Image[taskCount];
             hud.taskIconImages = new Image[taskCount];
@@ -2199,34 +2401,35 @@ namespace GuduRehab.EditorTools
                 "3. 播完种后拿水壶浇水开花",
                 "4. 采摘成熟红苹果  0/3",
                 "5. 把苹果放进阿狸身旁的果篮  0/3",
-                "6. 按 E 让果园入口大风车加速转动"
+                "6. 按 E 让果园入口大风车加速转动",
+                "7. 东侧分类台：按颜色整理果蔬  0/4"
             };
 
             for (int i = 0; i < taskCount; i++)
             {
-                float y = -84f - i * 42f;
+                float y = -82f - i * 39f;
                 RectTransform row = CreatePanel(taskPanel, $"TaskRow_{i + 1}",
                     new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(18f, y), new Vector2(500f, 38f), new Color(0.98f, 0.96f, 0.91f, 0.94f));
+                    new Vector2(18f, y), new Vector2(500f, 35f), new Color(0.98f, 0.96f, 0.91f, 0.94f));
                 hud.taskRowBgs[i] = row.GetComponent<Image>();
 
                 RectTransform iconRt = CreatePanel(row, "TaskIcon",
                     new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(6f, 0f), new Vector2(30f, 30f), Color.white);
+                    new Vector2(6f, 0f), new Vector2(28f, 28f), Color.white);
                 hud.taskIconImages[i] = iconRt.GetComponent<Image>();
 
                 RectTransform badge = CreatePanel(row, "StatusBadge",
                     new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(42f, 0f), new Vector2(86f, 24f), new Color(0.93f, 0.60f, 0.22f, 1f));
+                    new Vector2(40f, 0f), new Vector2(84f, 23f), new Color(0.93f, 0.60f, 0.22f, 1f));
                 hud.taskBadgeBgs[i] = badge.GetComponent<Image>();
-                hud.taskBadgeTexts[i] = CreateStretchedText(badge, "BadgeText", "● 待完成", uiFont, 14, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                hud.taskBadgeTexts[i] = CreateStretchedText(badge, "BadgeText", "● 待完成", uiFont, 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
-                hud.taskTitleTexts[i] = CreateText(row, "TaskTitle", initTitles[i], uiFont, 16, FontStyle.Bold, darkText,
-                    new Vector2(136f, -4f), new Vector2(356f, 30f), TextAnchor.MiddleLeft);
+                hud.taskTitleTexts[i] = CreateText(row, "TaskTitle", initTitles[i], uiFont, 15, FontStyle.Bold, darkText,
+                    new Vector2(132f, -3f), new Vector2(360f, 28f), TextAnchor.MiddleLeft);
             }
 
-            hud.statsText = CreateText(taskPanel, "Stats", "", uiFont, 14, FontStyle.Normal, new Color(0.38f, 0.44f, 0.39f, 1f),
-                new Vector2(22f, -340f), new Vector2(492f, 48f), TextAnchor.UpperLeft);
+            hud.statsText = CreateText(taskPanel, "Stats", "", uiFont, 13, FontStyle.Normal, new Color(0.38f, 0.44f, 0.39f, 1f),
+                new Vector2(22f, -360f), new Vector2(492f, 52f), TextAnchor.UpperLeft);
 
             // =================================================================
             // 2. 右上角：紧凑 AI 状态与操作卡（防裁切、单行自适应防重叠）
