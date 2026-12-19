@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Text;
 using GuduRehab.AI;
 using GuduRehab.Companion;
+using GuduRehab.Core;
 using GuduRehab.Data;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace GuduRehab.Farm
 {
@@ -110,6 +112,8 @@ namespace GuduRehab.Farm
         private int _stageInteractions;
         private AudioClip _pickClip;
         private AudioClip _successClip;
+        private static Material _butterflyTrailMat;
+        private static Material _butterflySparkleMat;
 
         private void Awake()
         {
@@ -138,6 +142,7 @@ namespace GuduRehab.Farm
                 ResolveButterflyWingPivots(bf, out Transform leftWing, out Transform rightWing);
                 _butterflyLeftWings.Add(leftWing);
                 _butterflyRightWings.Add(rightWing);
+                AttachButterflyFlightVfx(bf, i);
             }
 
             _windmillBoostSpeeds.Clear();
@@ -216,6 +221,151 @@ namespace GuduRehab.Farm
                 if (isLeft && leftWing == null) leftWing = pivotObj.transform;
                 else if (!isLeft && rightWing == null) rightWing = pivotObj.transform;
             }
+        }
+
+        private static void AttachButterflyFlightVfx(Transform bf, int index)
+        {
+            if (bf == null) return;
+            if (bf.Find("ButterflyTrail") != null) return;
+
+            Color[] primaryColors =
+            {
+                new Color(1.00f, 0.86f, 0.42f, 1f), // 暖阳金桃
+                new Color(0.54f, 0.92f, 1.00f, 1f), // 晴空薄荷
+                new Color(0.90f, 0.72f, 1.00f, 1f), // 梦境薰衣草
+                new Color(1.00f, 0.72f, 0.82f, 1f)  // 樱花粉金
+            };
+            Color[] secondaryColors =
+            {
+                new Color(1.00f, 0.68f, 0.82f, 1f),
+                new Color(0.68f, 1.00f, 0.80f, 1f),
+                new Color(1.00f, 0.92f, 0.56f, 1f),
+                new Color(1.00f, 0.94f, 0.64f, 1f)
+            };
+            Color colA = primaryColors[index % primaryColors.Length];
+            Color colB = secondaryColors[index % secondaryColors.Length];
+
+            if (_butterflyTrailMat == null)
+            {
+                _butterflyTrailMat = FarmVfxHelper.CreateUrpVfxMaterial(
+                    FarmVfxHelper.GetSoftOrbTexture(),
+                    new Color(1.4f, 1.4f, 1.4f, 0.92f),
+                    true);
+            }
+            if (_butterflySparkleMat == null)
+            {
+                _butterflySparkleMat = FarmVfxHelper.CreateUrpVfxMaterial(
+                    FarmVfxHelper.GetSoftStarTexture(),
+                    new Color(1.65f, 1.65f, 1.65f, 1f),
+                    true);
+            }
+
+            // 1. 柔和梦幻流光尾迹（TrailRenderer）
+            GameObject trailObj = new GameObject("ButterflyTrail");
+            trailObj.transform.SetParent(bf, false);
+            trailObj.transform.localPosition = new Vector3(0f, 0.02f, -0.14f);
+
+            TrailRenderer trail = trailObj.AddComponent<TrailRenderer>();
+            trail.time = 1.05f;
+            trail.minVertexDistance = 0.05f;
+            trail.numCornerVertices = 4;
+            trail.numCapVertices = 4;
+            trail.shadowCastingMode = ShadowCastingMode.Off;
+            trail.receiveShadows = false;
+            trail.sharedMaterial = _butterflyTrailMat;
+
+            AnimationCurve widthCurve = new AnimationCurve(
+                new Keyframe(0f, 0.14f),
+                new Keyframe(0.35f, 0.09f),
+                new Keyframe(1f, 0.0f));
+            trail.widthCurve = widthCurve;
+
+            Gradient trailGrad = new Gradient();
+            trailGrad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(colA, 0f),
+                    new GradientColorKey(colB, 0.55f),
+                    new GradientColorKey(Color.white, 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.82f, 0f),
+                    new GradientAlphaKey(0.42f, 0.55f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            trail.colorGradient = trailGrad;
+
+            // 2. 飞舞洒落的星光花尘粒子流（ParticleSystem）
+            GameObject sparkObj = new GameObject("ButterflySparkles");
+            sparkObj.transform.SetParent(bf, false);
+            sparkObj.transform.localPosition = new Vector3(0f, 0.01f, -0.12f);
+
+            ParticleSystem ps = sparkObj.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.loop = true;
+            main.playOnAwake = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.85f, 1.35f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.28f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.28f);
+            main.startColor = new ParticleSystem.MinMaxGradient(colA, colB);
+            main.gravityModifier = -0.05f;
+            main.maxParticles = 64;
+
+            var emission = ps.emission;
+            emission.enabled = true;
+            emission.rateOverTime = 16f;
+
+            var shape = ps.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.10f;
+
+            var colLife = ps.colorOverLifetime;
+            colLife.enabled = true;
+            Gradient pGrad = new Gradient();
+            pGrad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(colA, 0f),
+                    new GradientColorKey(colB, 0.5f),
+                    new GradientColorKey(Color.white, 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(0.95f, 0.18f),
+                    new GradientAlphaKey(0.75f, 0.65f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            colLife.color = new ParticleSystem.MinMaxGradient(pGrad);
+
+            var sizeLife = ps.sizeOverLifetime;
+            sizeLife.enabled = true;
+            AnimationCurve sizeCurve = new AnimationCurve(
+                new Keyframe(0f, 0.35f),
+                new Keyframe(0.22f, 1.0f),
+                new Keyframe(0.70f, 0.72f),
+                new Keyframe(1f, 0f));
+            sizeLife.size = new ParticleSystem.MinMaxCurve(1f, sizeCurve);
+
+            var rotLife = ps.rotationOverLifetime;
+            rotLife.enabled = true;
+            rotLife.z = new ParticleSystem.MinMaxCurve(-1.8f, 1.8f);
+
+            ParticleSystemRenderer psr = sparkObj.GetComponent<ParticleSystemRenderer>();
+            if (psr != null)
+            {
+                psr.renderMode = ParticleSystemRenderMode.Billboard;
+                psr.sharedMaterial = _butterflySparkleMat;
+                psr.shadowCastingMode = ShadowCastingMode.Off;
+                psr.receiveShadows = false;
+            }
+
+            ps.Play();
         }
 
         private void Update()

@@ -172,7 +172,8 @@ namespace GuduRehab.EditorTools
             esObj.AddComponent<EventSystem>();
             esObj.AddComponent<InputSystemUIInputModule>();
 
-            // 11. 搭建美化后的圆角中文 HUD Canvas
+            // 11. 配置自定义 UI 贴图导入为 Sprite 并搭建手绘治愈中文 HUD Canvas
+            ConfigureUISpriteImporters();
             BuildHUDCanvas(player, taskMgr, voiceCtrl, uiFont);
 
             // 12. 保存场景并加入 Build Settings
@@ -186,11 +187,12 @@ namespace GuduRehab.EditorTools
 
             EditorUtility.DisplayDialog(
                 "场景更新成功",
-                "已按照目标效果图完成「手绘渐变草地 + 柔边弯曲泥土路 + 1:1 构图重排」场景大升级！\n\n" +
+                "已完成「绘本 UI 美术 + 蝴蝶流光特效 + 指引光柱信标 + 可交互呼吸发光」全场景视觉升级！\n\n" +
                 "本次升级亮点：\n" +
-                "• 程序化手绘草地与柔边泥土小径（Tex_FarmGround.png）：多层暖阳草色渐变 + 弯曲十字主路/木屋谷仓支路/花田风车支路 + 树下软投影，彻底告别直角方块泥巴路\n" +
-                "• 沿路边自然密布 100+ 簇 3D 低模青草与零星小雏菊，自动避开道路中心与花田沃土\n" +
-                "• 1:1 复刻效果图构图：中央路牌+4 盏对称路灯+小奥/阿狸/果篮、正北 2×2 苹果树大道（红苹果贴挂绿叶）、左/右/右上 3 座旋转风车、西南木屋与丰收手推车、西北红谷仓、右下木栅栏花田（暖黄绿叶种子袋+小水壶+园艺铲）、4 棵浪漫粉色花树\n\n" +
+                "• 绘本风自定义 UI 精灵：手绘木纹奶油 9-Slice 卡片底板、阿狸/小奥水彩头像徽章、太阳嫩芽标题徽章、6 项专属任务插画圆标与柔和立体胶囊按钮\n" +
+                "• 蝴蝶飞舞特效：4 只振翅蝴蝶自带柔和彩虹流光尾迹 + 飘散四角星尘粒子流\n" +
+                "• 阿狸 3D 领路指引特效：目的地冲天暖金光柱 + 双层扩散脉冲波纹环 + 高空发光旋转指引箭头 + 螺旋星光粒子 + 阿狸领路星尘尾迹\n" +
+                "• 可交互物体明显呼吸发现感：种子袋/水壶/果篮/树冠红苹果/花田/风车全程自带呼吸缩放、暖光自发光脉动、地面呼吸光环与升空微光星尘\n\n" +
                 "现在可以直接点击顶部 ▶ Play 按钮体验！",
                 "好的，马上体验");
         }
@@ -2050,6 +2052,70 @@ namespace GuduRehab.EditorTools
             return canvasObj.transform;
         }
 
+        private static void ConfigureUISpriteImporters()
+        {
+            const string uiResFolder = "Assets/Resources/UI";
+            if (!AssetDatabase.IsValidFolder(uiResFolder)) return;
+
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { uiResFolder });
+            bool anyReimported = false;
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer == null) continue;
+
+                bool dirty = false;
+                if (importer.textureType != TextureImporterType.Sprite)
+                {
+                    importer.textureType = TextureImporterType.Sprite;
+                    dirty = true;
+                }
+                if (importer.spriteImportMode != SpriteImportMode.Single)
+                {
+                    importer.spriteImportMode = SpriteImportMode.Single;
+                    dirty = true;
+                }
+                if (!importer.alphaIsTransparency)
+                {
+                    importer.alphaIsTransparency = true;
+                    dirty = true;
+                }
+                if (importer.mipmapEnabled)
+                {
+                    importer.mipmapEnabled = false;
+                    dirty = true;
+                }
+                if (importer.textureCompression != TextureImporterCompression.Uncompressed)
+                {
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    dirty = true;
+                }
+
+                Vector4 desiredBorder = Vector4.zero;
+                if (path.EndsWith("ui_panel_farm_card.png")) desiredBorder = new Vector4(54f, 54f, 54f, 54f);
+                else if (path.EndsWith("ui_banner_header.png")) desiredBorder = new Vector4(28f, 28f, 28f, 28f);
+                else if (path.EndsWith("ui_btn_glossy_pill.png")) desiredBorder = new Vector4(42f, 42f, 42f, 42f);
+
+                if (desiredBorder.sqrMagnitude > 0.1f && (importer.spriteBorder - desiredBorder).sqrMagnitude > 0.5f)
+                {
+                    importer.spriteBorder = desiredBorder;
+                    dirty = true;
+                }
+
+                if (dirty)
+                {
+                    importer.SaveAndReimport();
+                    anyReimported = true;
+                }
+            }
+
+            if (anyReimported)
+            {
+                AssetDatabase.Refresh();
+            }
+        }
+
         private static void BuildHUDCanvas(
             PlayerController player, FarmTaskManager taskMgr, VoiceChatController voiceCtrl, Font uiFont)
         {
@@ -2075,31 +2141,36 @@ namespace GuduRehab.EditorTools
             Color accentOrange = new Color(0.91f, 0.44f, 0.20f, 1f);
 
             // =================================================================
-            // 1. 左上角：圆角治愈风《今日农场康复任务卡》（含进度条 + 6 条独立任务行）
+            // 1. 左上角：手绘木纹治愈风《今日农场康复任务卡》（含太阳嫩芽徽章 + 进度条 + 6 条手绘图标任务行）
             // =================================================================
             RectTransform taskPanel = CreatePanel(canvasObj.transform, "TaskPanel",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(26f, -20f), new Vector2(560f, 428f), cardIvory);
+                new Vector2(24f, -18f), new Vector2(616f, 456f), cardIvory);
             hud.taskCardBg = taskPanel.GetComponent<Image>();
 
             RectTransform headerStrip = CreatePanel(taskPanel, "HeaderStrip",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(14f, -12f), new Vector2(532f, 48f), new Color(0.90f, 0.96f, 0.92f, 1f));
+                new Vector2(22f, -20f), new Vector2(572f, 52f), new Color(0.90f, 0.96f, 0.92f, 1f));
             hud.taskHeaderBg = headerStrip.GetComponent<Image>();
 
+            RectTransform emblemRt = CreatePanel(headerStrip, "FarmEmblem",
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(12f, 0f), new Vector2(40f, 40f), Color.white);
+            hud.farmEmblemImage = emblemRt.GetComponent<Image>();
+
             CreateText(headerStrip, "Title", "阳光小农场 · 康复小任务", uiFont, 23, FontStyle.Bold, accentGreen,
-                new Vector2(18f, -6f), new Vector2(360f, 36f), TextAnchor.MiddleLeft);
+                new Vector2(60f, -8f), new Vector2(360f, 36f), TextAnchor.MiddleLeft);
 
             RectTransform countBadge = CreatePanel(headerStrip, "CountBadge",
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-12f, 0f), new Vector2(124f, 32f), new Color(0.93f, 0.62f, 0.24f, 1f));
+                new Vector2(-12f, 0f), new Vector2(124f, 32f), new Color(0.93f, 0.60f, 0.22f, 1f));
             hud.taskCountBadgeBg = countBadge.GetComponent<Image>();
             hud.taskCountBadgeText = CreateStretchedText(countBadge, "CountText", "0 / 6", uiFont, 17, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
             // 进度条轨道 + 填充条
             RectTransform track = CreatePanel(taskPanel, "ProgressTrack",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(18f, -68f), new Vector2(524f, 10f), new Color(0.85f, 0.90f, 0.87f, 1f));
+                new Vector2(26f, -80f), new Vector2(564f, 11f), new Color(0.86f, 0.90f, 0.84f, 1f));
             hud.taskProgressTrack = track.GetComponent<Image>();
 
             GameObject fillObj = new GameObject("ProgressFill");
@@ -2113,9 +2184,10 @@ namespace GuduRehab.EditorTools
             fillRt.offsetMax = Vector2.zero;
             hud.taskProgressFill = fillImg;
 
-            // 6 条独立彩色任务行
+            // 6 条带专属绘本小图标的独立任务行
             int taskCount = FarmTaskManager.TotalTaskCount;
             hud.taskRowBgs = new Image[taskCount];
+            hud.taskIconImages = new Image[taskCount];
             hud.taskBadgeBgs = new Image[taskCount];
             hud.taskBadgeTexts = new Text[taskCount];
             hud.taskTitleTexts = new Text[taskCount];
@@ -2131,56 +2203,61 @@ namespace GuduRehab.EditorTools
 
             for (int i = 0; i < taskCount; i++)
             {
-                float y = -88f - i * 45f;
+                float y = -100f - i * 47f;
                 RectTransform row = CreatePanel(taskPanel, $"TaskRow_{i + 1}",
                     new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(16f, y), new Vector2(528f, 40f), new Color(0.96f, 0.96f, 0.93f, 0.95f));
+                    new Vector2(22f, y), new Vector2(572f, 42f), new Color(0.98f, 0.96f, 0.91f, 0.94f));
                 hud.taskRowBgs[i] = row.GetComponent<Image>();
+
+                RectTransform iconRt = CreatePanel(row, "TaskIcon",
+                    new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    new Vector2(8f, 0f), new Vector2(34f, 34f), Color.white);
+                hud.taskIconImages[i] = iconRt.GetComponent<Image>();
 
                 RectTransform badge = CreatePanel(row, "StatusBadge",
                     new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(10f, 0f), new Vector2(96f, 26f), new Color(0.93f, 0.62f, 0.24f, 1f));
+                    new Vector2(50f, 0f), new Vector2(94f, 26f), new Color(0.93f, 0.60f, 0.22f, 1f));
                 hud.taskBadgeBgs[i] = badge.GetComponent<Image>();
                 hud.taskBadgeTexts[i] = CreateStretchedText(badge, "BadgeText", "● 待完成", uiFont, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
                 hud.taskTitleTexts[i] = CreateText(row, "TaskTitle", initTitles[i], uiFont, 18, FontStyle.Bold, darkText,
-                    new Vector2(118f, -4f), new Vector2(400f, 32f), TextAnchor.MiddleLeft);
+                    new Vector2(154f, -5f), new Vector2(408f, 32f), TextAnchor.MiddleLeft);
             }
 
-            hud.statsText = CreateText(taskPanel, "Stats", "", uiFont, 16, FontStyle.Normal, new Color(0.38f, 0.45f, 0.42f, 1f),
-                new Vector2(18f, -364f), new Vector2(524f, 52f), TextAnchor.UpperLeft);
+            hud.statsText = CreateText(taskPanel, "Stats", "", uiFont, 15, FontStyle.Normal, new Color(0.38f, 0.44f, 0.39f, 1f),
+                new Vector2(26f, -386f), new Vector2(564f, 52f), TextAnchor.UpperLeft);
 
             // =================================================================
             // 2. 右上角：紧凑 AI 状态与操作卡
             // =================================================================
             RectTransform statusPanel = CreatePanel(canvasObj.transform, "StatusPanel",
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-28f, -24f), new Vector2(476f, 152f), cardIvory);
+                new Vector2(-24f, -18f), new Vector2(492f, 166f), cardIvory);
             hud.statusCardBg = statusPanel.GetComponent<Image>();
 
             RectTransform dot = CreatePanel(statusPanel, "StatusDot",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(20f, -24f), new Vector2(16f, 16f), new Color(0.22f, 0.66f, 0.42f, 1f));
+                new Vector2(26f, -30f), new Vector2(16f, 16f), new Color(0.22f, 0.66f, 0.42f, 1f));
             hud.keyStatusDot = dot.GetComponent<Image>();
 
             hud.keyStatusText = CreateText(statusPanel, "KeyStatus", "AI 状态读取中...", uiFont, 19, FontStyle.Bold, darkText,
-                new Vector2(46f, -15f), new Vector2(414f, 34f), TextAnchor.MiddleLeft);
+                new Vector2(52f, -21f), new Vector2(416f, 34f), TextAnchor.MiddleLeft);
 
-            hud.archiveStatusText = CreateText(statusPanel, "ArchiveStatus", "档案已同步：database/rehab_archive.json", uiFont, 17, FontStyle.Normal, accentGreen,
-                new Vector2(20f, -52f), new Vector2(436f, 30f), TextAnchor.MiddleLeft);
+            hud.archiveStatusText = CreateText(statusPanel, "ArchiveStatus", "档案已同步：database/rehab_archive.json", uiFont, 16, FontStyle.Normal, accentGreen,
+                new Vector2(26f, -58f), new Vector2(440f, 30f), TextAnchor.MiddleLeft);
 
             hud.reloadKeysButton = CreateButton(statusPanel, "BtnReloadKeys", "重载密钥", uiFont, 18,
-                new Color(0.25f, 0.54f, 0.76f, 1f), Color.white, new Vector2(20f, -92f), new Vector2(210f, 42f));
+                new Color(0.27f, 0.57f, 0.78f, 1f), Color.white, new Vector2(26f, -98f), new Vector2(212f, 44f));
 
             hud.restartButton = CreateButton(statusPanel, "BtnRestart", "重新开始本轮", uiFont, 18,
-                accentOrange, Color.white, new Vector2(246f, -92f), new Vector2(210f, 42f));
+                accentOrange, Color.white, new Vector2(254f, -98f), new Vector2(212f, 44f));
 
             // =================================================================
             // 3. 中上方：柔和圆角 Toast 鼓励条
             // =================================================================
             RectTransform toastPanel = CreatePanel(canvasObj.transform, "ToastPanel",
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -26f), new Vector2(720f, 56f), new Color(0.18f, 0.56f, 0.37f, 0.96f));
+                new Vector2(0f, -24f), new Vector2(736f, 56f), new Color(0.19f, 0.58f, 0.38f, 0.97f));
             hud.toastRoot = toastPanel.gameObject;
             hud.toastBg = toastPanel.GetComponent<Image>();
             hud.toastText = CreateStretchedText(toastPanel, "ToastText", "", uiFont, 21, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
@@ -2190,55 +2267,55 @@ namespace GuduRehab.EditorTools
             // =================================================================
             RectTransform promptPanel = CreatePanel(canvasObj.transform, "InteractPrompt",
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 326f), new Vector2(540f, 52f), new Color(0.13f, 0.22f, 0.19f, 0.92f));
+                new Vector2(0f, 336f), new Vector2(560f, 54f), new Color(0.14f, 0.25f, 0.20f, 0.94f));
             hud.interactPromptRoot = promptPanel.gameObject;
             hud.interactPromptBg = promptPanel.GetComponent<Image>();
-            hud.interactPromptText = CreateStretchedText(promptPanel, "PromptText", "▸ 按 E 交互", uiFont, 22, FontStyle.Bold, new Color(1f, 0.93f, 0.56f, 1f), TextAnchor.MiddleCenter);
+            hud.interactPromptText = CreateStretchedText(promptPanel, "PromptText", "▸ 按 E 交互", uiFont, 22, FontStyle.Bold, new Color(1f, 0.94f, 0.58f, 1f), TextAnchor.MiddleCenter);
 
             // =================================================================
-            // 5. 底部：阿狸圆角对话卡 + 头像徽章 + 语音状态胶囊 + 快捷求助 + 文字输入
+            // 5. 底部：阿狸绘本圆角对话卡 + 定制插画头像 + 语音状态胶囊 + 快捷求助 + 文字输入
             // =================================================================
             RectTransform chatPanel = CreatePanel(canvasObj.transform, "BottomChatPanel",
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 20f), new Vector2(1140f, 286f), cardIvory);
+                new Vector2(0f, 18f), new Vector2(1156f, 300f), cardIvory);
             hud.chatCardBg = chatPanel.GetComponent<Image>();
 
-            // 圆形头像徽章
+            // 圆形手绘插画头像徽章（阿狸 / 小奥）
             RectTransform avatar = CreatePanel(chatPanel, "SpeakerAvatar",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(22f, -20f), new Vector2(68f, 68f), accentOrange);
+                new Vector2(26f, -24f), new Vector2(82f, 82f), Color.white);
             hud.speakerAvatarBg = avatar.GetComponent<Image>();
             hud.speakerAvatarText = CreateStretchedText(avatar, "AvatarLabel", "阿狸", uiFont, 21, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
             hud.dialogueSpeakerText = CreateText(chatPanel, "Speaker", "阿狸（AI 陪伴伙伴）", uiFont, 20, FontStyle.Bold, accentOrange,
-                new Vector2(106f, -16f), new Vector2(360f, 30f), TextAnchor.MiddleLeft);
+                new Vector2(122f, -22f), new Vector2(380f, 30f), TextAnchor.MiddleLeft);
 
             hud.dialogueBodyText = CreateText(chatPanel, "DialogueBody", "", uiFont, 23, FontStyle.Normal, darkText,
-                new Vector2(106f, -48f), new Vector2(1008f, 68f), TextAnchor.UpperLeft);
+                new Vector2(122f, -54f), new Vector2(1006f, 68f), TextAnchor.UpperLeft);
 
             // 语音状态胶囊条
             RectTransform voiceBar = CreatePanel(chatPanel, "VoiceStatusBar",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(22f, -124f), new Vector2(1096f, 42f), new Color(0.19f, 0.45f, 0.35f, 0.96f));
+                new Vector2(26f, -132f), new Vector2(1104f, 42f), new Color(0.20f, 0.49f, 0.37f, 0.96f));
             hud.voiceIndicatorBg = voiceBar.GetComponent<Image>();
             hud.voiceStatusText = CreateText(voiceBar, "VoiceText", "● 语音交互 · 按住 V 键跟阿狸语音说话", uiFont, 19, FontStyle.Bold, Color.white,
-                new Vector2(20f, -4f), new Vector2(1056f, 34f), TextAnchor.MiddleLeft);
+                new Vector2(22f, -4f), new Vector2(1060f, 34f), TextAnchor.MiddleLeft);
 
             // 3 个快捷求助胶囊按钮
             hud.quickGreetButton = CreateButton(chatPanel, "BtnQuickGreet", "快捷 · 跟阿狸打招呼", uiFont, 17,
-                new Color(0.94f, 0.55f, 0.24f, 1f), Color.white, new Vector2(22f, -176f), new Vector2(204f, 38f));
+                new Color(0.94f, 0.55f, 0.24f, 1f), Color.white, new Vector2(26f, -184f), new Vector2(210f, 38f));
             hud.quickWhatToDoButton = CreateButton(chatPanel, "BtnQuickHelp", "快捷 · 我不知道干什么了", uiFont, 17,
-                new Color(0.22f, 0.58f, 0.45f, 1f), Color.white, new Vector2(238f, -176f), new Vector2(234f, 38f));
+                new Color(0.23f, 0.59f, 0.46f, 1f), Color.white, new Vector2(248f, -184f), new Vector2(238f, 38f));
             hud.quickWhereAppleButton = CreateButton(chatPanel, "BtnQuickWhere", "快捷 · 红苹果在哪里？", uiFont, 17,
-                new Color(0.84f, 0.34f, 0.30f, 1f), Color.white, new Vector2(484f, -176f), new Vector2(216f, 38f));
+                new Color(0.85f, 0.35f, 0.31f, 1f), Color.white, new Vector2(498f, -184f), new Vector2(220f, 38f));
 
             // 备用文字输入框 + 发送按钮
             hud.fallbackInputField = CreateInputField(chatPanel, "FallbackInput", "备用文字输入：点此输入想对阿狸说的话，按回车发送...",
-                uiFont, new Vector2(22f, -224f), new Vector2(936f, 44f), out Image inputBg);
+                uiFont, new Vector2(26f, -232f), new Vector2(944f, 44f), out Image inputBg);
             hud.fallbackInputBg = inputBg;
 
             hud.sendTextButton = CreateButton(chatPanel, "BtnSendText", "发送", uiFont, 19,
-                accentGreen, Color.white, new Vector2(972f, -224f), new Vector2(146f, 44f));
+                accentGreen, Color.white, new Vector2(984f, -232f), new Vector2(146f, 44f));
         }
 
         private static GameObject CreateDecorativeBox(string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)

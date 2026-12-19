@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using GuduRehab.Core;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 namespace GuduRehab.Companion
@@ -54,9 +55,24 @@ namespace GuduRehab.Companion
         private float _lastWaitHopTime;
 
         private GameObject _beaconRoot;
-        private Transform _beaconRing;
+        private Transform _beaconBaseRing;
+        private Transform _beaconOuterBeam;
+        private Transform _beaconCoreBeam;
+        private Transform _beaconPointerGroup;
         private Transform _beaconDiamond;
-        private static Material _beaconMat;
+        private readonly Transform[] _beaconRipples = new Transform[2];
+        private readonly Material[] _beaconRippleMats = new Material[2];
+        private ParticleSystem _beaconSparkles;
+        private Light _beaconLight;
+        private TrailRenderer _aliGuideTrail;
+        private ParticleSystem _aliGuideSparkles;
+
+        private static Material _beaconArrowMat;
+        private static Material _beaconBeamOuterMat;
+        private static Material _beaconBeamCoreMat;
+        private static Material _beaconRingMat;
+        private static Material _beaconSparkleMat;
+        private static Material _aliTrailMat;
 
         private void Awake()
         {
@@ -142,7 +158,11 @@ namespace GuduRehab.Companion
             {
                 _beaconRoot.SetActive(true);
                 _beaconRoot.transform.position = new Vector3(_guideTargetPos.x, 0.04f, _guideTargetPos.z);
+                if (_beaconSparkles != null) _beaconSparkles.Play();
             }
+
+            EnsureAliGuideTrail();
+            SetAliGuideTrailActive(true);
 
             SetStatusBubble($"跟我走！带你去找{CurrentGuideTargetLabel} →");
             PlayHappyHop();
@@ -162,8 +182,10 @@ namespace GuduRehab.Companion
 
             if (_beaconRoot != null)
             {
+                if (_beaconSparkles != null) _beaconSparkles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 _beaconRoot.SetActive(false);
             }
+            SetAliGuideTrailActive(false);
             if (resetIdleBubble)
             {
                 SetStatusBubble("阿狸（按住 V 跟我说话）");
@@ -365,51 +387,339 @@ namespace GuduRehab.Companion
             visualBody.localPosition = _bodyBasePos + new Vector3(0f, bobY, 0f);
         }
 
+        private void EnsureAliGuideTrail()
+        {
+            if (_aliGuideTrail != null) return;
+
+            if (_aliTrailMat == null)
+            {
+                _aliTrailMat = FarmVfxHelper.CreateUrpVfxMaterial(
+                    FarmVfxHelper.GetSoftOrbTexture(),
+                    new Color(1.55f, 1.32f, 0.45f, 0.95f),
+                    true);
+            }
+            if (_beaconSparkleMat == null)
+            {
+                _beaconSparkleMat = FarmVfxHelper.CreateUrpVfxMaterial(
+                    FarmVfxHelper.GetSoftStarTexture(),
+                    new Color(1.85f, 1.65f, 0.72f, 1f),
+                    true);
+            }
+
+            GameObject trailObj = new GameObject("AliGuideTrail");
+            trailObj.transform.SetParent(transform, false);
+            trailObj.transform.localPosition = new Vector3(0f, 0.22f, -0.18f);
+
+            _aliGuideTrail = trailObj.AddComponent<TrailRenderer>();
+            _aliGuideTrail.time = 1.25f;
+            _aliGuideTrail.minVertexDistance = 0.08f;
+            _aliGuideTrail.numCornerVertices = 4;
+            _aliGuideTrail.numCapVertices = 4;
+            _aliGuideTrail.shadowCastingMode = ShadowCastingMode.Off;
+            _aliGuideTrail.receiveShadows = false;
+            _aliGuideTrail.sharedMaterial = _aliTrailMat;
+            _aliGuideTrail.widthCurve = new AnimationCurve(
+                new Keyframe(0f, 0.26f),
+                new Keyframe(0.45f, 0.16f),
+                new Keyframe(1f, 0f));
+
+            Gradient grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(1f, 0.88f, 0.34f), 0f),
+                    new GradientColorKey(new Color(1f, 0.68f, 0.24f), 0.6f),
+                    new GradientColorKey(Color.white, 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.85f, 0f),
+                    new GradientAlphaKey(0.42f, 0.6f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            _aliGuideTrail.colorGradient = grad;
+            _aliGuideTrail.emitting = false;
+
+            GameObject sparkObj = new GameObject("AliGuideSparkles");
+            sparkObj.transform.SetParent(transform, false);
+            sparkObj.transform.localPosition = new Vector3(0f, 0.35f, -0.12f);
+
+            _aliGuideSparkles = sparkObj.AddComponent<ParticleSystem>();
+            _aliGuideSparkles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = _aliGuideSparkles.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.75f, 1.15f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1f, 0.90f, 0.36f, 1f),
+                new Color(1f, 0.72f, 0.26f, 1f));
+            main.gravityModifier = -0.12f;
+            main.maxParticles = 48;
+
+            var em = _aliGuideSparkles.emission;
+            em.enabled = false;
+            em.rateOverTime = 14f;
+
+            var sh = _aliGuideSparkles.shape;
+            sh.enabled = true;
+            sh.shapeType = ParticleSystemShapeType.Sphere;
+            sh.radius = 0.22f;
+
+            var colLife = _aliGuideSparkles.colorOverLifetime;
+            colLife.enabled = true;
+            Gradient pGrad = new Gradient();
+            pGrad.SetKeys(
+                new[] { new GradientColorKey(new Color(1f, 0.92f, 0.42f), 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f), new GradientAlphaKey(0f, 1f) });
+            colLife.color = new ParticleSystem.MinMaxGradient(pGrad);
+
+            ParticleSystemRenderer psr = sparkObj.GetComponent<ParticleSystemRenderer>();
+            if (psr != null)
+            {
+                psr.renderMode = ParticleSystemRenderMode.Billboard;
+                psr.sharedMaterial = _beaconSparkleMat;
+                psr.shadowCastingMode = ShadowCastingMode.Off;
+                psr.receiveShadows = false;
+            }
+        }
+
+        private void SetAliGuideTrailActive(bool active)
+        {
+            if (_aliGuideTrail != null)
+            {
+                if (active) _aliGuideTrail.Clear();
+                _aliGuideTrail.emitting = active;
+            }
+            if (_aliGuideSparkles != null)
+            {
+                var em = _aliGuideSparkles.emission;
+                em.enabled = active;
+                if (active) _aliGuideSparkles.Play();
+                else _aliGuideSparkles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+        }
+
         private void EnsureBeaconObject()
         {
             if (_beaconRoot != null) return;
 
             _beaconRoot = new GameObject("AliGuideBeacon");
 
-            if (_beaconMat == null)
+            if (_beaconArrowMat == null)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Lit")
-                                ?? Shader.Find("Universal Render Pipeline/Simple Lit")
-                                ?? Shader.Find("Standard");
-                _beaconMat = new Material(shader);
-                Color gold = new Color(1f, 0.84f, 0.24f, 1f);
-                _beaconMat.color = gold;
-                if (_beaconMat.HasProperty("_BaseColor")) _beaconMat.SetColor("_BaseColor", gold);
-                if (_beaconMat.HasProperty("_EmissionColor"))
-                {
-                    _beaconMat.EnableKeyword("_EMISSION");
-                    _beaconMat.SetColor("_EmissionColor", new Color(1f, 0.72f, 0.14f) * 1.4f);
-                }
-                if (_beaconMat.HasProperty("_Smoothness")) _beaconMat.SetFloat("_Smoothness", 0.35f);
+                _beaconArrowMat = FarmVfxHelper.CreateUrpEmissiveMaterial(
+                    new Color(1f, 0.86f, 0.24f, 1f),
+                    new Color(1f, 0.74f, 0.14f) * 2.15f);
+            }
+            if (_beaconBeamOuterMat == null)
+            {
+                _beaconBeamOuterMat = FarmVfxHelper.CreateUrpVfxMaterial(
+                    FarmVfxHelper.GetVerticalBeamTexture(),
+                    new Color(1.0f, 0.84f, 0.28f, 0.48f),
+                    true);
+            }
+            if (_beaconBeamCoreMat == null)
+            {
+                _beaconBeamCoreMat = FarmVfxHelper.CreateUrpVfxMaterial(
+                    FarmVfxHelper.GetVerticalBeamTexture(),
+                    new Color(1.0f, 0.95f, 0.62f, 0.62f),
+                    true);
+            }
+            if (_beaconRingMat == null)
+            {
+                _beaconRingMat = FarmVfxHelper.CreateUrpVfxMaterial(
+                    FarmVfxHelper.GetGlowRingTexture(),
+                    new Color(1.45f, 1.15f, 0.34f, 0.96f),
+                    true);
+            }
+            if (_beaconSparkleMat == null)
+            {
+                _beaconSparkleMat = FarmVfxHelper.CreateUrpVfxMaterial(
+                    FarmVfxHelper.GetSoftStarTexture(),
+                    new Color(1.85f, 1.65f, 0.72f, 1f),
+                    true);
             }
 
-            // 地面扁平发光圆盘光环
-            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ring.name = "BeaconRing";
-            ring.transform.SetParent(_beaconRoot.transform, false);
-            ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-            ring.transform.localScale = new Vector3(1.45f, 0.025f, 1.45f);
-            ring.GetComponent<Renderer>().sharedMaterial = _beaconMat;
-            Collider ringCol = ring.GetComponent<Collider>();
-            if (ringCol != null) Destroy(ringCol);
-            _beaconRing = ring.transform;
+            // 1. 冲天暖金半透明光柱（外层柔光柱 + 内层高光核心柱，跨越全农场一眼可见）
+            Mesh beamMesh = FarmVfxHelper.GetOpenBeamCylinderMesh();
 
-            // 上方悬浮旋转金菱形指引标
+            GameObject outerBeam = new GameObject("BeaconOuterBeam");
+            outerBeam.transform.SetParent(_beaconRoot.transform, false);
+            outerBeam.transform.localPosition = Vector3.zero;
+            outerBeam.transform.localScale = new Vector3(2.05f, 5.6f, 2.05f);
+            outerBeam.AddComponent<MeshFilter>().sharedMesh = beamMesh;
+            MeshRenderer outerMr = outerBeam.AddComponent<MeshRenderer>();
+            outerMr.sharedMaterial = _beaconBeamOuterMat;
+            outerMr.shadowCastingMode = ShadowCastingMode.Off;
+            outerMr.receiveShadows = false;
+            _beaconOuterBeam = outerBeam.transform;
+
+            GameObject coreBeam = new GameObject("BeaconCoreBeam");
+            coreBeam.transform.SetParent(_beaconRoot.transform, false);
+            coreBeam.transform.localPosition = Vector3.zero;
+            coreBeam.transform.localScale = new Vector3(0.86f, 4.8f, 0.86f);
+            coreBeam.AddComponent<MeshFilter>().sharedMesh = beamMesh;
+            MeshRenderer coreMr = coreBeam.AddComponent<MeshRenderer>();
+            coreMr.sharedMaterial = _beaconBeamCoreMat;
+            coreMr.shadowCastingMode = ShadowCastingMode.Off;
+            coreMr.receiveShadows = false;
+            _beaconCoreBeam = coreBeam.transform;
+
+            // 2. 地面主魔法光环（贴地旋转呼吸）
+            GameObject baseRing = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            baseRing.name = "BeaconBaseRing";
+            baseRing.transform.SetParent(_beaconRoot.transform, false);
+            baseRing.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+            baseRing.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            baseRing.transform.localScale = new Vector3(2.35f, 2.35f, 1f);
+            MeshRenderer baseRingMr = baseRing.GetComponent<MeshRenderer>();
+            baseRingMr.sharedMaterial = _beaconRingMat;
+            baseRingMr.shadowCastingMode = ShadowCastingMode.Off;
+            baseRingMr.receiveShadows = false;
+            Collider brCol = baseRing.GetComponent<Collider>();
+            if (brCol != null) Destroy(brCol);
+            _beaconBaseRing = baseRing.transform;
+
+            // 3. 双层向外扩散的声呐脉冲波纹环
+            for (int i = 0; i < _beaconRipples.Length; i++)
+            {
+                GameObject rip = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                rip.name = $"BeaconRipple_{i}";
+                rip.transform.SetParent(_beaconRoot.transform, false);
+                rip.transform.localPosition = new Vector3(0f, 0.06f + i * 0.01f, 0f);
+                rip.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                rip.transform.localScale = new Vector3(1.5f, 1.5f, 1f);
+                Material ripMat = FarmVfxHelper.CreateUrpVfxMaterial(
+                    FarmVfxHelper.GetGlowRingTexture(),
+                    new Color(1.55f, 1.28f, 0.36f, 0.9f),
+                    true);
+                MeshRenderer ripMr = rip.GetComponent<MeshRenderer>();
+                ripMr.sharedMaterial = ripMat;
+                ripMr.shadowCastingMode = ShadowCastingMode.Off;
+                ripMr.receiveShadows = false;
+                Collider rCol = rip.GetComponent<Collider>();
+                if (rCol != null) Destroy(rCol);
+                _beaconRipples[i] = rip.transform;
+                _beaconRippleMats[i] = ripMat;
+            }
+
+            // 4. 高空悬浮大号向下发光指引箭头 + 旋转金星晶钻（清晰高于栅栏与道具）
+            GameObject pointerGroup = new GameObject("BeaconPointerGroup");
+            pointerGroup.transform.SetParent(_beaconRoot.transform, false);
+            pointerGroup.transform.localPosition = new Vector3(0f, 2.25f, 0f);
+            _beaconPointerGroup = pointerGroup.transform;
+
+            GameObject arrowHead = new GameObject("BeaconArrowHead");
+            arrowHead.transform.SetParent(pointerGroup.transform, false);
+            arrowHead.transform.localPosition = new Vector3(0f, -0.15f, 0f);
+            arrowHead.transform.localScale = new Vector3(0.82f, 0.78f, 0.82f);
+            arrowHead.AddComponent<MeshFilter>().sharedMesh = FarmVfxHelper.GetDownwardArrowHeadMesh();
+            MeshRenderer headMr = arrowHead.AddComponent<MeshRenderer>();
+            headMr.sharedMaterial = _beaconArrowMat;
+            headMr.shadowCastingMode = ShadowCastingMode.Off;
+
+            GameObject arrowStem = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            arrowStem.name = "BeaconArrowStem";
+            arrowStem.transform.SetParent(pointerGroup.transform, false);
+            arrowStem.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+            arrowStem.transform.localScale = new Vector3(0.24f, 0.34f, 0.24f);
+            arrowStem.GetComponent<Renderer>().sharedMaterial = _beaconArrowMat;
+            Collider stemCol = arrowStem.GetComponent<Collider>();
+            if (stemCol != null) Destroy(stemCol);
+
             GameObject diamond = GameObject.CreatePrimitive(PrimitiveType.Cube);
             diamond.name = "BeaconDiamond";
-            diamond.transform.SetParent(_beaconRoot.transform, false);
-            diamond.transform.localPosition = new Vector3(0f, 1.45f, 0f);
+            diamond.transform.SetParent(pointerGroup.transform, false);
+            diamond.transform.localPosition = new Vector3(0f, 1.38f, 0f);
             diamond.transform.localRotation = Quaternion.Euler(45f, 45f, 45f);
             diamond.transform.localScale = new Vector3(0.32f, 0.32f, 0.32f);
-            diamond.GetComponent<Renderer>().sharedMaterial = _beaconMat;
+            diamond.GetComponent<Renderer>().sharedMaterial = _beaconArrowMat;
             Collider dCol = diamond.GetComponent<Collider>();
             if (dCol != null) Destroy(dCol);
             _beaconDiamond = diamond.transform;
+
+            // 5. 螺旋升空的金色星光粒子柱
+            GameObject sparkObj = new GameObject("BeaconSparkles");
+            sparkObj.transform.SetParent(_beaconRoot.transform, false);
+            sparkObj.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+
+            _beaconSparkles = sparkObj.AddComponent<ParticleSystem>();
+            _beaconSparkles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = _beaconSparkles.main;
+            main.loop = true;
+            main.playOnAwake = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.44f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1f, 0.92f, 0.38f, 1f),
+                new Color(1f, 0.76f, 0.22f, 1f));
+            main.maxParticles = 90;
+
+            var em = _beaconSparkles.emission;
+            em.enabled = true;
+            em.rateOverTime = 24f;
+
+            var sh = _beaconSparkles.shape;
+            sh.enabled = true;
+            sh.shapeType = ParticleSystemShapeType.Circle;
+            sh.radius = 1.05f;
+            sh.radiusThickness = 0.65f;
+            sh.rotation = new Vector3(-90f, 0f, 0f);
+
+            var vel = _beaconSparkles.velocityOverLifetime;
+            vel.enabled = true;
+            vel.y = new ParticleSystem.MinMaxCurve(1.45f, 2.35f);
+            vel.orbitalY = new ParticleSystem.MinMaxCurve(1.1f);
+
+            var colLife = _beaconSparkles.colorOverLifetime;
+            colLife.enabled = true;
+            Gradient sGrad = new Gradient();
+            sGrad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(1f, 0.88f, 0.30f), 0f),
+                    new GradientColorKey(new Color(1f, 0.98f, 0.72f), 0.5f),
+                    new GradientColorKey(Color.white, 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(1f, 0.18f),
+                    new GradientAlphaKey(0.85f, 0.72f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            colLife.color = new ParticleSystem.MinMaxGradient(sGrad);
+
+            var sizeLife = _beaconSparkles.sizeOverLifetime;
+            sizeLife.enabled = true;
+            sizeLife.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 0.3f),
+                new Keyframe(0.25f, 1f),
+                new Keyframe(1f, 0f)));
+
+            ParticleSystemRenderer psr = sparkObj.GetComponent<ParticleSystemRenderer>();
+            if (psr != null)
+            {
+                psr.renderMode = ParticleSystemRenderMode.Billboard;
+                psr.sharedMaterial = _beaconSparkleMat;
+                psr.shadowCastingMode = ShadowCastingMode.Off;
+                psr.receiveShadows = false;
+            }
+
+            // 6. 暖金环境点光源照亮目标区域
+            GameObject lightObj = new GameObject("BeaconPointLight");
+            lightObj.transform.SetParent(_beaconRoot.transform, false);
+            lightObj.transform.localPosition = new Vector3(0f, 1.35f, 0f);
+            _beaconLight = lightObj.AddComponent<Light>();
+            _beaconLight.type = LightType.Point;
+            _beaconLight.color = new Color(1f, 0.84f, 0.34f);
+            _beaconLight.range = 7.2f;
+            _beaconLight.intensity = 2.8f;
 
             _beaconRoot.SetActive(false);
         }
@@ -419,16 +729,58 @@ namespace GuduRehab.Companion
             if (_beaconRoot == null || !_beaconRoot.activeSelf) return;
             _beaconRoot.transform.position = new Vector3(_guideTargetPos.x, 0.04f, _guideTargetPos.z);
 
-            if (_beaconRing != null)
+            float t = Time.time;
+
+            if (_beaconOuterBeam != null)
             {
-                float pulse = 1.25f + Mathf.Sin(Time.time * 4.5f) * 0.22f;
-                _beaconRing.localScale = new Vector3(pulse, 0.025f, pulse);
+                float w = 1.95f + Mathf.Sin(t * 3.4f) * 0.22f;
+                _beaconOuterBeam.localScale = new Vector3(w, 5.6f, w);
+                _beaconOuterBeam.Rotate(Vector3.up, 34f * Time.deltaTime, Space.Self);
+            }
+            if (_beaconCoreBeam != null)
+            {
+                float cw = 0.80f + Mathf.Cos(t * 4.2f) * 0.14f;
+                _beaconCoreBeam.localScale = new Vector3(cw, 4.8f, cw);
+                _beaconCoreBeam.Rotate(Vector3.up, -52f * Time.deltaTime, Space.Self);
+            }
+            if (_beaconBaseRing != null)
+            {
+                float pulse = 2.25f + Mathf.Sin(t * 4.2f) * 0.28f;
+                _beaconBaseRing.localScale = new Vector3(pulse, pulse, 1f);
+                _beaconBaseRing.Rotate(Vector3.forward, 42f * Time.deltaTime, Space.Self);
+            }
+
+            // 交错向外扩散的声呐脉冲圆环
+            for (int i = 0; i < _beaconRipples.Length; i++)
+            {
+                if (_beaconRipples[i] == null || _beaconRippleMats[i] == null) continue;
+                float phase = Mathf.Repeat(t * 0.72f + i * 0.5f, 1f);
+                float ease = 1f - Mathf.Pow(1f - phase, 2f);
+                float scale = Mathf.Lerp(1.05f, 3.85f, ease);
+                _beaconRipples[i].localScale = new Vector3(scale, scale, 1f);
+
+                float alpha = Mathf.Sin(phase * Mathf.PI) * (1f - phase * 0.45f) * 0.92f;
+                Color c = new Color(1.55f, 1.28f, 0.36f, alpha);
+                _beaconRippleMats[i].color = c;
+                if (_beaconRippleMats[i].HasProperty("_BaseColor"))
+                {
+                    _beaconRippleMats[i].SetColor("_BaseColor", c);
+                }
+            }
+
+            if (_beaconPointerGroup != null)
+            {
+                float bobY = 2.25f + Mathf.Sin(t * 4.4f) * 0.30f;
+                _beaconPointerGroup.localPosition = new Vector3(0f, bobY, 0f);
+                _beaconPointerGroup.Rotate(Vector3.up, 95f * Time.deltaTime, Space.Self);
             }
             if (_beaconDiamond != null)
             {
-                float floatY = 1.42f + Mathf.Sin(Time.time * 3.8f) * 0.22f;
-                _beaconDiamond.localPosition = new Vector3(0f, floatY, 0f);
-                _beaconDiamond.Rotate(Vector3.up, 110f * Time.deltaTime, Space.World);
+                _beaconDiamond.Rotate(Vector3.up, 150f * Time.deltaTime, Space.World);
+            }
+            if (_beaconLight != null)
+            {
+                _beaconLight.intensity = 2.5f + Mathf.Sin(t * 4.2f) * 1.1f;
             }
         }
 

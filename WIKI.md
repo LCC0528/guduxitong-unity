@@ -14,7 +14,7 @@
 - **Web 评估端路径**：`docs/`（`index.html`、`styles.css`、`app.js`，纯静态适配 GitHub Pages）
 - **核心角色与视角**：玩家 **小奥** + 唯一 AI 伙伴 **阿狸**；45° 动森风固定斜俯视角
 - **下一步最优先动作（Next Action）**：
-  1. 在 Unity 中点击顶部菜单 **`孤独症康复平台 -> 一键生成农场演示场景`**，验证「1:1 对标概念效果图构图 + 程序化手绘渐变草地与柔边弯曲泥土路（`Tex_FarmGround.png`）+ 100+ 簇贴路边 3D 草丛 + 树冠挂果红苹果 + 可爱暖黄种子袋」全场景效果。
+  1. 在 Unity 中点击顶部菜单 **`孤独症康复平台 -> 一键生成农场演示场景`**，按 Play 验收本轮新增的 **绘本风 UI 精灵（木纹奶油卡片/阿狸小奥插画头像/太阳徽章/6 项任务图标）+ 蝴蝶彩虹流光星尘 + 阿狸指引冲天金光柱/波纹/箭头/尾迹 + 全场景可交互物体明显呼吸发光与地面光环**。
   2. 解决百度语音识别 `3302` 权限：在百度智能云「语音技术 → 应用列表」新建同时勾选「语音识别 + 语音合成」的应用，更新 `secrets.json` 后点「重载密钥」实测。
   3. 浏览器打开 [docs/index.html](file:///c:/UnityProjects/guduxitong2/docs/index.html) 实测导入 `database/rehab_archive.json`、五维雷达图、趋势折线图与导出 `farm_config.json`；确认后按需为 Unity 接入 `database/farm_config.json` 处方读取。
 
@@ -78,7 +78,8 @@
   - `Scripts/Farm/FarmInteractable.cs`（可交互基类 + `WateringCan` 水壶浇水 + `GrowableFlower` 花朵分阶段成长与水花特效）
   - `Scripts/Farm/AppleItem.cs`、`Scripts/Farm/FruitBasket.cs`
 - **AI 伙伴与语音**：`Scripts/Companion/AliCompanion.cs`（含 3D 主动领路、绕障小跑、回头等小奥、目标地面金光信标）、`Scripts/AI/VoiceChatController.cs`（语音/文字/DeepSeek `[GUIDE:...]` 指令解析）、`Scripts/AI/WavUtility.cs`
-- **UI 与样式**：`Scripts/UI/FarmHUDController.cs`、`Scripts/Core/UIStyleHelper.cs`、`Scripts/Core/ChineseFontHelper.cs`、`Scripts/Core/WorldBillboard.cs`
+- **UI 与样式**：`Scripts/UI/FarmHUDController.cs`、`Scripts/Core/UIStyleHelper.cs`（含 `UIStyleHelper` 绘本 UI 精灵加载与 `FarmVfxHelper` URP 粒子/光柱/光环程序化特效工厂）、`Scripts/Core/ChineseFontHelper.cs`、`Scripts/Core/WorldBillboard.cs`
+- **自定义 UI 美术资源**（`unity/gudu/Assets/Resources/UI/`）：12 张绘本风 PNG 精灵（`ui_panel_farm_card.png` 木纹奶油 9-Slice 卡片底板、`ui_banner_header.png` 嫩绿标题条、`ui_btn_glossy_pill.png` 立体光泽胶囊按钮、`ui_icon_farm_emblem.png` 太阳幼苗徽章、`ui_avatar_ali.png` 阿狸水彩头像、`ui_avatar_xiaoao.png` 小奥水彩头像、`ui_icon_task_greet/seed/water/apple/basket/windmill.png` 6 项任务插画圆标）
 - **配置与数据**：`Scripts/Config/SecretsLoader.cs`、`Scripts/Data/RehabDataManager.cs`
 
 ### 4.2 导入的 3D 美术模型清单（`unity/gudu/Assets/Art/Models/`）
@@ -121,6 +122,11 @@
 
 ## 6. 最近变更日志（Changelog）
 
+- **2026-12-19（第 9 轮：绘本风 UI 精灵升级 + 蝴蝶流光尾迹 + 指引光柱信标 + 可交互物体高可见度呼吸发光）**：
+  - **绘本风 UI 贴图与 HUD 升级**：在 `unity/gudu/Assets/Resources/UI/` 生成 12 张治愈水彩绘本风 PNG 精灵（阿狸/小奥圆框插画头像、6 项专属任务插画圆标、太阳嫩芽标题徽章、木纹奶油 9-Slice 卡片底板、嫩绿标题横幅与立体高光胶囊按钮）；升级 `UIStyleHelper.cs`（自动兼容 Sprite/Texture2D 九宫格加载并内置 `FarmVfxHelper` URP 特效纹理/网格工厂）、`FarmHUDController.cs`（任务图标、插画头像切换、Toast/提示条微动效）与 `FarmSceneBuilder.cs`（自动配置 Sprite/9-Slice 导入参数与宽敞绘本 HUD 布局）。
+  - **蝴蝶飞舞流光特效**：在 `FarmTaskManager.cs` 中为全部 4 只振翅蝴蝶挂载差异化柔和糖果色 URP Additive `TrailRenderer` 流光尾迹与世界空间飘散四角星尘 `ParticleSystem`。
+  - **阿狸指引目的地超醒目特效**：在 `AliCompanion.cs` 中将原有的小圆盘升级为「双层冲天暖金半透明光柱 + 地面旋转魔法主环 + 双层扩散声呐脉冲波纹 + 高空悬浮发光向下箭头与旋转星钻 + 螺旋升空星光粒子 + 暖金点光源」，并为阿狸领路过程新增随行金色星尘尾迹。
+  - **可交互物体全天候发现呼吸感**：在 `FarmInteractable.cs`（及 `AppleItem.cs`）中实现未靠近即持续生效的发现呼吸机制——种子袋/水壶/果篮/红苹果均具备明显呼吸缩放 + 材质 `_EmissionColor` 暖光脉动 + 地面呼吸光环（红苹果改为高空树冠星芒光晕）+ 轻盈升空微光星尘；同步补齐花田（按播种/浇水阶段自动切换暖金/水蓝光环与星尘）与交互大风车的发光呼吸发现提示，靠近聚焦时自动加强节奏，完成或拾取后自动收起。
 - **2026-12-19（阶段 B 升级：多用户个人专属档案隔离 + 6 项可切换对话模式）**：
   - 新增顶部「个人专属档案切换器 + 档案管理弹窗」（`gudu_profiles_store_v2`），支持新建、切换、删除多个儿童/用户档案；每个档案完全隔离保存自己的聊天记录、Unity 农场档案、五维评估、趋势折线图与康复任务处方（新建档案默认干净空白，导入 Unity 档案时自动检测 `user_uid` 防串档）。
   - 将阿狸下方 5 个表情按钮升级为 6 项真正的「对话模式切换」（`自动 / 平静 / 开心 / 倾听 / 安慰 / 鼓励`），选中后同步驱动 DeepSeek System Prompt 指令、演示模式专属回复风格与阿狸表情，并修复「朗读回复」胶囊按钮换行排版。

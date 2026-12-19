@@ -17,6 +17,7 @@ namespace GuduRehab.Farm
         private bool _isPicking;
 
         public override bool CanInteract => !IsPicked && !_isPicking;
+        protected override bool SuppressScaleReset => _isPicking;
 
         protected override void Awake()
         {

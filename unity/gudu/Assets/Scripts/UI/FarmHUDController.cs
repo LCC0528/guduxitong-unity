@@ -22,6 +22,7 @@ namespace GuduRehab.UI
         [Header("Styled Panels (Applied on Awake)")]
         public Image taskCardBg;
         public Image taskHeaderBg;
+        public Image farmEmblemImage;
         public Image taskProgressTrack;
         public Image taskProgressFill;
         public Image taskCountBadgeBg;
@@ -29,6 +30,7 @@ namespace GuduRehab.UI
 
         [Header("6 Task Rows")]
         public Image[] taskRowBgs = new Image[6];
+        public Image[] taskIconImages = new Image[6];
         public Image[] taskBadgeBgs = new Image[6];
         public Text[] taskBadgeTexts = new Text[6];
         public Text[] taskTitleTexts = new Text[6];
@@ -66,71 +68,137 @@ namespace GuduRehab.UI
         public Button quickWhereAppleButton;
 
         private float _toastHideAt;
+        private float _toastPopTimer;
+        private float _avatarPopTimer;
         private float _targetProgressFill;
+        private Sprite _aliAvatarSprite;
+        private Sprite _xiaoAoAvatarSprite;
+
+        private static readonly string[] TaskIconResourceNames =
+        {
+            "ui_icon_task_greet",
+            "ui_icon_task_seed",
+            "ui_icon_task_water",
+            "ui_icon_task_apple",
+            "ui_icon_task_basket",
+            "ui_icon_task_windmill"
+        };
 
         // 治愈柔和色板
-        private readonly Color _cardIvory = new Color(0.99f, 0.98f, 0.95f, 0.95f);
+        private readonly Color _cardIvory = new Color(0.99f, 0.98f, 0.95f, 0.96f);
         private readonly Color _cardBorder = new Color(0.79f, 0.85f, 0.80f, 0.72f);
         private readonly Color _headerSage = new Color(0.90f, 0.96f, 0.92f, 1f);
-        private readonly Color _rowPendingBg = new Color(0.96f, 0.96f, 0.93f, 0.95f);
-        private readonly Color _rowDoneBg = new Color(0.89f, 0.97f, 0.91f, 0.98f);
-        private readonly Color _badgePending = new Color(0.93f, 0.62f, 0.24f, 1f);
+        private readonly Color _rowPendingBg = new Color(0.98f, 0.96f, 0.91f, 0.94f);
+        private readonly Color _rowDoneBg = new Color(0.88f, 0.96f, 0.89f, 0.98f);
+        private readonly Color _badgePending = new Color(0.93f, 0.60f, 0.22f, 1f);
         private readonly Color _badgeDone = new Color(0.22f, 0.66f, 0.42f, 1f);
-        private readonly Color _textDark = new Color(0.18f, 0.23f, 0.20f, 1f);
+        private readonly Color _textDark = new Color(0.20f, 0.24f, 0.20f, 1f);
         private readonly Color _textDone = new Color(0.16f, 0.48f, 0.30f, 1f);
 
-        private readonly Color _idleVoiceColor = new Color(0.19f, 0.45f, 0.35f, 0.96f);
+        private readonly Color _idleVoiceColor = new Color(0.20f, 0.49f, 0.37f, 0.96f);
         private readonly Color _recordingVoiceColor = new Color(0.88f, 0.31f, 0.25f, 0.98f);
-        private readonly Color _aliColor = new Color(0.91f, 0.44f, 0.20f, 1f);
+        private readonly Color _aliColor = new Color(0.90f, 0.44f, 0.20f, 1f);
         private readonly Color _xiaoAoColor = new Color(0.22f, 0.54f, 0.84f, 1f);
 
         private void Awake()
         {
             ChineseFontHelper.ApplyToHierarchy(transform);
+            _aliAvatarSprite = UIStyleHelper.LoadCustomUISprite("ui_avatar_ali");
+            _xiaoAoAvatarSprite = UIStyleHelper.LoadCustomUISprite("ui_avatar_xiaoao");
             ApplyRoundedStyles();
         }
 
         private void ApplyRoundedStyles()
         {
-            UIStyleHelper.ApplyCardStyle(taskCardBg, _cardIvory, true, _cardBorder);
-            UIStyleHelper.ApplyCardStyle(taskHeaderBg, _headerSage, false);
-            UIStyleHelper.ApplyPillStyle(taskProgressTrack, new Color(0.85f, 0.90f, 0.87f, 1f));
+            UIStyleHelper.ApplyIllustratedCardStyle(taskCardBg, 0.97f, true);
+            UIStyleHelper.ApplyHeaderBannerStyle(taskHeaderBg, _headerSage);
+
+            if (farmEmblemImage != null)
+            {
+                Sprite emblem = UIStyleHelper.LoadCustomUISprite("ui_icon_farm_emblem");
+                if (emblem != null)
+                {
+                    farmEmblemImage.sprite = emblem;
+                    farmEmblemImage.type = Image.Type.Simple;
+                    farmEmblemImage.preserveAspect = true;
+                    farmEmblemImage.color = Color.white;
+                }
+            }
+
+            UIStyleHelper.ApplyPillStyle(taskProgressTrack, new Color(0.86f, 0.90f, 0.84f, 1f));
             UIStyleHelper.ApplyPillStyle(taskProgressFill, _badgeDone);
             UIStyleHelper.ApplyPillStyle(taskCountBadgeBg, _badgePending);
 
             for (int i = 0; i < FarmTaskManager.TotalTaskCount; i++)
             {
-                if (i < taskRowBgs.Length) UIStyleHelper.ApplyCardStyle(taskRowBgs[i], _rowPendingBg, false);
+                if (i < taskRowBgs.Length)
+                {
+                    UIStyleHelper.ApplyCardStyle(taskRowBgs[i], _rowPendingBg, false, new Color(0.86f, 0.82f, 0.72f, 0.55f));
+                }
                 if (i < taskBadgeBgs.Length) UIStyleHelper.ApplyPillStyle(taskBadgeBgs[i], _badgePending);
+
+                if (taskIconImages != null && i < taskIconImages.Length && taskIconImages[i] != null && i < TaskIconResourceNames.Length)
+                {
+                    Sprite iconSp = UIStyleHelper.LoadCustomUISprite(TaskIconResourceNames[i]);
+                    if (iconSp != null)
+                    {
+                        taskIconImages[i].sprite = iconSp;
+                        taskIconImages[i].type = Image.Type.Simple;
+                        taskIconImages[i].preserveAspect = true;
+                        taskIconImages[i].color = Color.white;
+                    }
+                }
             }
 
-            UIStyleHelper.ApplyCardStyle(statusCardBg, _cardIvory, true, _cardBorder);
+            UIStyleHelper.ApplyIllustratedCardStyle(statusCardBg, 0.97f, true);
             if (keyStatusDot != null)
             {
                 keyStatusDot.sprite = UIStyleHelper.GetCircleSprite();
                 keyStatusDot.type = Image.Type.Simple;
             }
 
-            StyleButton(reloadKeysButton, new Color(0.25f, 0.54f, 0.76f, 1f));
-            StyleButton(restartButton, new Color(0.91f, 0.46f, 0.24f, 1f));
+            StyleButton(reloadKeysButton, new Color(0.27f, 0.57f, 0.78f, 1f));
+            StyleButton(restartButton, new Color(0.92f, 0.48f, 0.25f, 1f));
 
-            UIStyleHelper.ApplyPillStyle(interactPromptBg, new Color(0.13f, 0.22f, 0.19f, 0.92f), true);
-            UIStyleHelper.ApplyPillStyle(toastBg, new Color(0.18f, 0.56f, 0.37f, 0.96f), true);
+            UIStyleHelper.ApplyPillStyle(interactPromptBg, new Color(0.14f, 0.25f, 0.20f, 0.94f), true);
+            UIStyleHelper.ApplyPillStyle(toastBg, new Color(0.19f, 0.58f, 0.38f, 0.97f), true);
 
-            UIStyleHelper.ApplyCardStyle(chatCardBg, _cardIvory, true, _cardBorder);
-            if (speakerAvatarBg != null)
+            UIStyleHelper.ApplyIllustratedCardStyle(chatCardBg, 0.97f, true);
+            ApplySpeakerAvatarVisual(false);
+
+            UIStyleHelper.ApplyPillStyle(voiceIndicatorBg, _idleVoiceColor, false);
+            UIStyleHelper.ApplyCardStyle(fallbackInputBg, new Color(0.95f, 0.96f, 0.92f, 1f), false, new Color(0.80f, 0.84f, 0.76f, 0.92f));
+
+            StyleButton(sendTextButton, new Color(0.22f, 0.60f, 0.40f, 1f));
+            StyleButton(quickGreetButton, new Color(0.94f, 0.55f, 0.24f, 1f));
+            StyleButton(quickWhatToDoButton, new Color(0.23f, 0.59f, 0.46f, 1f));
+            StyleButton(quickWhereAppleButton, new Color(0.85f, 0.35f, 0.31f, 1f));
+        }
+
+        private void ApplySpeakerAvatarVisual(bool isPlayer)
+        {
+            if (speakerAvatarBg == null) return;
+
+            Sprite portrait = isPlayer ? _xiaoAoAvatarSprite : _aliAvatarSprite;
+            if (portrait != null)
+            {
+                speakerAvatarBg.sprite = portrait;
+                speakerAvatarBg.type = Image.Type.Simple;
+                speakerAvatarBg.preserveAspect = true;
+                speakerAvatarBg.color = Color.white;
+                if (speakerAvatarText != null) speakerAvatarText.gameObject.SetActive(false);
+            }
+            else
             {
                 speakerAvatarBg.sprite = UIStyleHelper.GetCircleSprite();
                 speakerAvatarBg.type = Image.Type.Simple;
-                speakerAvatarBg.color = _aliColor;
+                speakerAvatarBg.color = isPlayer ? _xiaoAoColor : _aliColor;
+                if (speakerAvatarText != null)
+                {
+                    speakerAvatarText.gameObject.SetActive(true);
+                    speakerAvatarText.text = isPlayer ? "小奥" : "阿狸";
+                }
             }
-            UIStyleHelper.ApplyPillStyle(voiceIndicatorBg, _idleVoiceColor, false);
-            UIStyleHelper.ApplyCardStyle(fallbackInputBg, new Color(0.93f, 0.95f, 0.93f, 1f), false, new Color(0.80f, 0.85f, 0.82f, 0.9f));
-
-            StyleButton(sendTextButton, new Color(0.20f, 0.58f, 0.39f, 1f));
-            StyleButton(quickGreetButton, new Color(0.94f, 0.55f, 0.24f, 1f));
-            StyleButton(quickWhatToDoButton, new Color(0.22f, 0.58f, 0.45f, 1f));
-            StyleButton(quickWhereAppleButton, new Color(0.84f, 0.34f, 0.30f, 1f));
         }
 
         private static void StyleButton(Button btn, Color color)
@@ -186,9 +254,37 @@ namespace GuduRehab.UI
 
         private void Update()
         {
-            if (toastRoot != null && toastRoot.activeSelf && Time.time >= _toastHideAt)
+            if (toastRoot != null && toastRoot.activeSelf)
             {
-                toastRoot.SetActive(false);
+                if (Time.time >= _toastHideAt)
+                {
+                    toastRoot.SetActive(false);
+                }
+                else if (_toastPopTimer > 0f)
+                {
+                    _toastPopTimer = Mathf.Max(0f, _toastPopTimer - Time.deltaTime);
+                    float p = 1f - (_toastPopTimer / 0.28f);
+                    float s = 0.86f + Mathf.Sin(p * Mathf.PI * 0.82f) * 0.18f;
+                    toastRoot.transform.localScale = Vector3.one * Mathf.Lerp(s, 1f, p);
+                }
+                else
+                {
+                    toastRoot.transform.localScale = Vector3.one;
+                }
+            }
+
+            if (interactPromptRoot != null && interactPromptRoot.activeSelf)
+            {
+                float promptBreath = 1f + 0.032f * Mathf.Sin(Time.time * 4.4f);
+                interactPromptRoot.transform.localScale = Vector3.one * promptBreath;
+            }
+
+            if (_avatarPopTimer > 0f && speakerAvatarBg != null)
+            {
+                _avatarPopTimer = Mathf.Max(0f, _avatarPopTimer - Time.deltaTime);
+                float p = 1f - (_avatarPopTimer / 0.30f);
+                float bump = 1f + Mathf.Sin(p * Mathf.PI) * 0.12f;
+                speakerAvatarBg.transform.localScale = Vector3.one * bump;
             }
 
             // 进度条平滑动画
@@ -306,6 +402,7 @@ namespace GuduRehab.UI
             toastText.text = "★ " + message;
             toastRoot.SetActive(true);
             _toastHideAt = Time.time + 4.5f;
+            _toastPopTimer = 0.28f;
         }
 
         private void HandleKeyStatusUpdated(string status)
@@ -344,14 +441,8 @@ namespace GuduRehab.UI
         private void HandleDialogueReceived(string speaker, string content)
         {
             bool isPlayer = speaker == "小奥";
-            if (speakerAvatarBg != null)
-            {
-                speakerAvatarBg.color = isPlayer ? _xiaoAoColor : _aliColor;
-            }
-            if (speakerAvatarText != null)
-            {
-                speakerAvatarText.text = isPlayer ? "小奥" : "阿狸";
-            }
+            ApplySpeakerAvatarVisual(isPlayer);
+            _avatarPopTimer = 0.30f;
             if (dialogueSpeakerText != null)
             {
                 dialogueSpeakerText.text = isPlayer ? "小奥（你说）" : "阿狸（AI 陪伴伙伴）";

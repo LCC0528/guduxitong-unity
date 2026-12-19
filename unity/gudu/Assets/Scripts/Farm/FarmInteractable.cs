@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Collections.Generic;
 using GuduRehab.AI;
+using GuduRehab.Core;
 using GuduRehab.Player;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace GuduRehab.Farm
 {
@@ -74,6 +76,19 @@ namespace GuduRehab.Farm
         private static Material _sharedDropletMat;
         private static Material _sharedSeedMat;
         private static Material _sharedSparkleMat;
+        private static Material _sharedCueSparkleMat;
+
+        private float _breathPhase;
+        private readonly List<Material> _glowMaterials = new List<Material>();
+        private readonly List<Color> _glowBaseEmissions = new List<Color>();
+        private GameObject _discoveryCueRoot;
+        private Transform _discoveryRing;
+        private Material _discoveryRingMat;
+        private ParticleSystem _discoverySparkles;
+        private bool _discoveryUseBillboardGlint;
+        private bool _discoveryInitialized;
+
+        protected virtual bool SuppressScaleReset => false;
 
         public virtual bool CanInteract
         {
@@ -121,6 +136,13 @@ namespace GuduRehab.Farm
             {
                 windmillBladePivot = transform.Find("WindmillBladePivot");
             }
+
+            _breathPhase = (transform.position.x * 0.73f + transform.position.z * 0.59f) % (Mathf.PI * 2f);
+        }
+
+        protected virtual void Start()
+        {
+            InitDiscoveryVisuals();
         }
 
         private void InitFlowerPatch()
@@ -176,31 +198,342 @@ namespace GuduRehab.Farm
 
         protected virtual void Update()
         {
+            if (!_discoveryInitialized)
+            {
+                InitDiscoveryVisuals();
+            }
+
             if (propMode == FarmPropMode.FlowerPatch)
             {
                 UpdateFlowerPatchVisuals();
+                UpdateDiscoveryBreathingAndCue();
                 return;
             }
 
             if ((propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag) && IsPickedUp)
             {
+                SetDiscoveryCueVisible(false);
+                SetEmissionGlowIntensity(0f, Color.black);
                 return;
             }
 
             if (propMode == FarmPropMode.Windmill)
             {
-                // 分体大风车不要缩放整体，保持塔身稳固，风叶由 FarmTaskManager 持续旋转驱动
+                // 分体大风车保持塔身稳固不缩放整体，用明显的发光呼吸 + 地面光环 + 微风星光提示玩家
+                UpdateDiscoveryBreathingAndCue();
                 return;
             }
 
-            if (_highlighted)
+            bool isApple = this is AppleItem;
+            bool activeDiscoverable = CanInteract;
+
+            if (activeDiscoverable)
             {
-                float pulse = 1f + (highlightScaleMultiplier - 1f) * (0.65f + 0.35f * Mathf.Sin(Time.time * 6f));
-                transform.localScale = Vector3.Lerp(transform.localScale, _baseScale * pulse, Time.deltaTime * 12f);
+                float speed = _highlighted ? 5.8f : 3.2f;
+                float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * speed + _breathPhase);
+                float smoothWave = wave * wave * (3f - 2f * wave);
+
+                float minScale;
+                float maxScale;
+                if (isApple)
+                {
+                    minScale = _highlighted ? 1.14f : 1.00f;
+                    maxScale = _highlighted ? 1.38f : 1.24f;
+                }
+                else
+                {
+                    float focusedMax = Mathf.Max(highlightScaleMultiplier, 1.26f);
+                    minScale = _highlighted ? 1.10f : 1.00f;
+                    maxScale = _highlighted ? focusedMax : 1.17f;
+                }
+
+                float pulse = Mathf.Lerp(minScale, maxScale, smoothWave);
+                transform.localScale = Vector3.Lerp(transform.localScale, _baseScale * pulse, Time.deltaTime * 11f);
+            }
+            else if (!SuppressScaleReset)
+            {
+                transform.localScale = Vector3.Lerp(transform.localScale, _baseScale, Time.deltaTime * 10f);
+            }
+
+            UpdateDiscoveryBreathingAndCue();
+        }
+
+        private void InitDiscoveryVisuals()
+        {
+            if (_discoveryInitialized) return;
+            _discoveryInitialized = true;
+
+            bool isApple = this is AppleItem;
+            _discoveryUseBillboardGlint = isApple;
+
+            // 1. 收集自身可发光呼吸的材质实例（跳过花田的隐藏花朵与嫩芽）
+            _glowMaterials.Clear();
+            _glowBaseEmissions.Clear();
+            if (propMode != FarmPropMode.FlowerPatch)
+            {
+                HashSet<Transform> excludedRoots = new HashSet<Transform>();
+                Renderer[] renderers = GetComponentsInChildren<Renderer>(false);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    Renderer r = renderers[i];
+                    if (r == null) continue;
+                    if (r is ParticleSystemRenderer || r is TrailRenderer) continue;
+                    if (_discoveryCueRoot != null && r.transform.IsChildOf(_discoveryCueRoot.transform)) continue;
+                    if (excludedRoots.Contains(r.transform)) continue;
+
+                    Material[] mats = r.materials; // 仅对少量可交互物体实例化材质以独立驱动自发光
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        Material mat = mats[m];
+                        if (mat == null || !mat.HasProperty("_EmissionColor")) continue;
+                        mat.EnableKeyword("_EMISSION");
+                        Color baseEm = mat.GetColor("_EmissionColor");
+                        _glowMaterials.Add(mat);
+                        _glowBaseEmissions.Add(baseEm);
+                    }
+                }
+            }
+
+            // 2. 创建地面呼吸光环（苹果改为高空树冠柔和星芒光晕）+ 轻盈升空星尘粒子
+            if (_sharedCueSparkleMat == null)
+            {
+                _sharedCueSparkleMat = FarmVfxHelper.CreateUrpVfxMaterial(
+                    FarmVfxHelper.GetSoftStarTexture(),
+                    new Color(1.65f, 1.55f, 0.85f, 1f),
+                    true);
+            }
+
+            _discoveryCueRoot = new GameObject("InteractableDiscoveryCue");
+            _discoveryCueRoot.transform.SetParent(transform, false);
+
+            // 抵消父物体缩放影响，保持光环与粒子尺度精准稳定
+            Vector3 invScale = new Vector3(
+                Mathf.Abs(_baseScale.x) > 0.001f ? 1f / _baseScale.x : 1f,
+                Mathf.Abs(_baseScale.y) > 0.001f ? 1f / _baseScale.y : 1f,
+                Mathf.Abs(_baseScale.z) > 0.001f ? 1f / _baseScale.z : 1f);
+            _discoveryCueRoot.transform.localScale = invScale;
+
+            Vector3 cueOffset = Vector3.zero;
+            if (propMode == FarmPropMode.FlowerPatch)
+            {
+                cueOffset = new Vector3(-1.35f, 0.09f, 0f);
+            }
+            else if (propMode == FarmPropMode.Windmill)
+            {
+                cueOffset = new Vector3(0f, 0.07f, 0f);
+            }
+            else if (isApple)
+            {
+                cueOffset = new Vector3(0f, 0.24f, 0f);
             }
             else
             {
-                transform.localScale = Vector3.Lerp(transform.localScale, _baseScale, Time.deltaTime * 10f);
+                cueOffset = new Vector3(0f, 0.06f, 0f);
+            }
+            _discoveryCueRoot.transform.localPosition = Vector3.Scale(cueOffset, invScale);
+
+            GameObject ringObj = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            ringObj.name = isApple ? "AppleShimmerGlint" : "GroundBreathRing";
+            ringObj.transform.SetParent(_discoveryCueRoot.transform, false);
+            ringObj.transform.localPosition = Vector3.zero;
+            ringObj.transform.localRotation = isApple ? Quaternion.identity : Quaternion.Euler(90f, 0f, 0f);
+
+            Texture2D ringTex = isApple ? FarmVfxHelper.GetSoftStarTexture() : FarmVfxHelper.GetGlowRingTexture();
+            _discoveryRingMat = FarmVfxHelper.CreateUrpVfxMaterial(ringTex, GetDiscoveryAccentColor(), true);
+
+            MeshRenderer ringMr = ringObj.GetComponent<MeshRenderer>();
+            ringMr.sharedMaterial = _discoveryRingMat;
+            ringMr.shadowCastingMode = ShadowCastingMode.Off;
+            ringMr.receiveShadows = false;
+            Collider ringCol = ringObj.GetComponent<Collider>();
+            if (ringCol != null) Destroy(ringCol);
+            _discoveryRing = ringObj.transform;
+
+            GameObject sparkObj = new GameObject("DiscoverySparkles");
+            sparkObj.transform.SetParent(_discoveryCueRoot.transform, false);
+            sparkObj.transform.localPosition = isApple ? Vector3.zero : new Vector3(0f, 0.14f, 0f);
+
+            _discoverySparkles = sparkObj.AddComponent<ParticleSystem>();
+            _discoverySparkles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = _discoverySparkles.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.95f, 1.55f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.12f, 0.35f);
+            main.startSize = isApple
+                ? new ParticleSystem.MinMaxCurve(0.16f, 0.28f)
+                : new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
+            main.gravityModifier = -0.14f;
+            main.maxParticles = 32;
+
+            var em = _discoverySparkles.emission;
+            em.enabled = true;
+            em.rateOverTime = isApple ? 3.5f : 5.5f;
+
+            var sh = _discoverySparkles.shape;
+            sh.enabled = true;
+            if (isApple)
+            {
+                sh.shapeType = ParticleSystemShapeType.Sphere;
+                sh.radius = 0.32f;
+            }
+            else
+            {
+                sh.shapeType = ParticleSystemShapeType.Circle;
+                sh.radius = propMode == FarmPropMode.FlowerPatch ? 1.35f : (propMode == FarmPropMode.Windmill ? 1.45f : 0.62f);
+                sh.rotation = new Vector3(-90f, 0f, 0f);
+            }
+
+            var colLife = _discoverySparkles.colorOverLifetime;
+            colLife.enabled = true;
+            Gradient g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.95f, 0.25f), new GradientAlphaKey(0f, 1f) });
+            colLife.color = new ParticleSystem.MinMaxGradient(g);
+
+            var sizeLife = _discoverySparkles.sizeOverLifetime;
+            sizeLife.enabled = true;
+            sizeLife.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 0.25f),
+                new Keyframe(0.3f, 1f),
+                new Keyframe(1f, 0f)));
+
+            ParticleSystemRenderer psr = sparkObj.GetComponent<ParticleSystemRenderer>();
+            if (psr != null)
+            {
+                psr.renderMode = ParticleSystemRenderMode.Billboard;
+                psr.sharedMaterial = _sharedCueSparkleMat;
+                psr.shadowCastingMode = ShadowCastingMode.Off;
+                psr.receiveShadows = false;
+            }
+        }
+
+        private Color GetDiscoveryAccentColor()
+        {
+            if (this is AppleItem) return new Color(1.00f, 0.56f, 0.30f, 1f);
+            if (propMode == FarmPropMode.WateringCan) return new Color(0.45f, 0.88f, 1.00f, 1f);
+            if (propMode == FarmPropMode.SeedBag) return new Color(1.00f, 0.84f, 0.30f, 1f);
+            if (propMode == FarmPropMode.FlowerPatch)
+            {
+                return CurrentGrowthStage <= 0
+                    ? new Color(1.00f, 0.84f, 0.30f, 1f)  // 等待撒种：暖金
+                    : new Color(0.42f, 0.92f, 0.96f, 1f); // 等待浇水：清亮水蓝
+            }
+            if (propMode == FarmPropMode.Windmill) return new Color(0.68f, 0.96f, 0.58f, 1f);
+            return new Color(1.00f, 0.82f, 0.32f, 1f); // 果篮及其他：暖阳金
+        }
+
+        private void UpdateDiscoveryBreathingAndCue()
+        {
+            bool shouldShow = CanInteract;
+            if ((propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag) && IsPickedUp)
+            {
+                shouldShow = false;
+            }
+            if (propMode == FarmPropMode.FlowerPatch && CurrentGrowthStage >= 2)
+            {
+                shouldShow = false;
+            }
+
+            if (!shouldShow)
+            {
+                SetDiscoveryCueVisible(false);
+                SetEmissionGlowIntensity(0f, Color.black);
+                return;
+            }
+
+            SetDiscoveryCueVisible(true);
+
+            // 风车完成任务 6 后保持较柔和的可再次互动呼吸，其余待完成任务均保持明显发现呼吸
+            bool windmillAlreadyDone = propMode == FarmPropMode.Windmill &&
+                                       FarmTaskManager.Instance != null &&
+                                       FarmTaskManager.Instance.TaskWindmillDone;
+
+            float speed = _highlighted ? 5.8f : 3.2f;
+            float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * speed + _breathPhase);
+            float smooth = wave * wave * (3f - 2f * wave);
+
+            Color accent = GetDiscoveryAccentColor();
+
+            // 1. 驱动物体材质暖光自发光呼吸
+            float minGlow = _highlighted ? 0.36f : (windmillAlreadyDone ? 0.04f : 0.10f);
+            float maxGlow = _highlighted ? 1.08f : (windmillAlreadyDone ? 0.24f : (this is AppleItem ? 0.68f : 0.56f));
+            SetEmissionGlowIntensity(Mathf.Lerp(minGlow, maxGlow, smooth), accent);
+
+            // 2. 驱动地面光环 / 苹果星芒光晕呼吸与旋转
+            if (_discoveryRing != null && _discoveryRingMat != null)
+            {
+                float baseRadius;
+                if (_discoveryUseBillboardGlint)
+                {
+                    baseRadius = _highlighted ? 1.15f : 0.88f;
+                    Camera cam = Camera.main;
+                    if (cam != null)
+                    {
+                        _discoveryRing.rotation = cam.transform.rotation * Quaternion.Euler(0f, 0f, Time.time * 42f + _breathPhase * 30f);
+                    }
+                }
+                else
+                {
+                    if (propMode == FarmPropMode.FlowerPatch) baseRadius = _highlighted ? 3.15f : 2.75f;
+                    else if (propMode == FarmPropMode.Windmill) baseRadius = _highlighted ? 3.35f : 2.85f;
+                    else if (this is FruitBasket) baseRadius = _highlighted ? 2.10f : 1.75f;
+                    else baseRadius = _highlighted ? 1.62f : 1.32f;
+
+                    _discoveryRing.Rotate(Vector3.forward, (_highlighted ? 52f : 26f) * Time.deltaTime, Space.Self);
+                }
+
+                float scaleBreath = baseRadius * Mathf.Lerp(0.88f, 1.16f, smooth);
+                _discoveryRing.localScale = new Vector3(scaleBreath, scaleBreath, 1f);
+
+                float alphaMin = _highlighted ? 0.62f : (windmillAlreadyDone ? 0.18f : 0.36f);
+                float alphaMax = _highlighted ? 1.00f : (windmillAlreadyDone ? 0.44f : 0.88f);
+                float alpha = Mathf.Lerp(alphaMin, alphaMax, smooth);
+                float hdrMul = _highlighted ? 1.55f : 1.28f;
+                Color ringColor = new Color(accent.r * hdrMul, accent.g * hdrMul, accent.b * hdrMul, alpha);
+                _discoveryRingMat.color = ringColor;
+                if (_discoveryRingMat.HasProperty("_BaseColor"))
+                {
+                    _discoveryRingMat.SetColor("_BaseColor", ringColor);
+                }
+            }
+
+            // 3. 动态同步升空星尘粒子的颜色与发射密度
+            if (_discoverySparkles != null)
+            {
+                var main = _discoverySparkles.main;
+                main.startColor = new ParticleSystem.MinMaxGradient(accent, Color.white);
+                var em = _discoverySparkles.emission;
+                float baseRate = _discoveryUseBillboardGlint ? 3.5f : (propMode == FarmPropMode.FlowerPatch ? 7.5f : 5.5f);
+                if (windmillAlreadyDone) baseRate = 2.5f;
+                em.rateOverTime = _highlighted ? baseRate * 2.1f : baseRate;
+            }
+        }
+
+        private void SetDiscoveryCueVisible(bool visible)
+        {
+            if (_discoveryCueRoot == null) return;
+            if (_discoveryCueRoot.activeSelf != visible)
+            {
+                _discoveryCueRoot.SetActive(visible);
+            }
+            if (_discoverySparkles != null)
+            {
+                if (visible && !_discoverySparkles.isPlaying) _discoverySparkles.Play();
+                else if (!visible && _discoverySparkles.isPlaying) _discoverySparkles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+        }
+
+        private void SetEmissionGlowIntensity(float intensity, Color tint)
+        {
+            for (int i = 0; i < _glowMaterials.Count && i < _glowBaseEmissions.Count; i++)
+            {
+                Material mat = _glowMaterials[i];
+                if (mat == null) continue;
+                Color c = _glowBaseEmissions[i] + tint * intensity;
+                mat.SetColor("_EmissionColor", c);
             }
         }
 
