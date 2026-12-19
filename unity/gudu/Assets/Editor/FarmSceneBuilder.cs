@@ -120,7 +120,7 @@ namespace GuduRehab.EditorTools
             sfxSource.playOnAwake = false;
 
             // 9.5 布置 Assets/Art/Models 中的 3D 精美道具与动态蝴蝶（小风车/花坛/花丛/花朵/树桩/水壶/陶瓷罐/蝴蝶）
-            BuildImportedArtDecorations(envRoot.transform, sfxSource);
+            List<Transform> butterflies = BuildImportedArtDecorations(envRoot.transform, sfxSource);
 
             FarmTaskManager taskMgr = sysObj.AddComponent<FarmTaskManager>();
             taskMgr.targetAppleCount = 3;
@@ -128,6 +128,7 @@ namespace GuduRehab.EditorTools
             taskMgr.aliCompanion = ali;
             taskMgr.fruitBasket = basket;
             taskMgr.sfxAudioSource = sfxSource;
+            taskMgr.flutteringButterflies = butterflies;
 
             VoiceChatController voiceCtrl = sysObj.AddComponent<VoiceChatController>();
             voiceCtrl.aliCompanion = ali;
@@ -412,10 +413,11 @@ namespace GuduRehab.EditorTools
             return basket;
         }
 
-        private static void BuildImportedArtDecorations(Transform envParent, AudioSource sfxSource)
+        private static List<Transform> BuildImportedArtDecorations(Transform envParent, AudioSource sfxSource)
         {
             GameObject decorRoot = new GameObject("ImportedArtDecorations");
             decorRoot.transform.SetParent(envParent);
+            List<Transform> butterflyList = new List<Transform>();
 
             // 1. 花坛 3.0（广场两侧与小屋前）
             InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(-4.8f, 0f, -2.0f), 1.05f, 12f, true, true);
@@ -425,18 +427,20 @@ namespace GuduRehab.EditorTools
             GameObject wateringCan1 = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(-3.3f, 0f, -2.9f), 0.72f, 35f, false, true);
             if (wateringCan1 != null)
             {
-                BonusPropInteractable bonus = wateringCan1.AddComponent<BonusPropInteractable>();
+                FarmInteractable bonus = wateringCan1.AddComponent<FarmInteractable>();
                 bonus.defaultPrompt = "按 E 用小水壶给花坛浇水";
-                bonus.actionToastMessage = "小奥用小水壶给花朵浇了水，花坛开得更灿烂啦！";
-                bonus.sfxSource = sfxSource;
+                bonus.bonusToastMessage = "小奥用小水壶给花朵浇了水，花坛开得更灿烂啦！";
+                bonus.bonusSfxSource = sfxSource;
+                bonus.customRange = 2.7f;
             }
             GameObject wateringCan2 = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(4.0f, 0f, -3.1f), 0.68f, -40f, false, true);
             if (wateringCan2 != null)
             {
-                BonusPropInteractable bonus2 = wateringCan2.AddComponent<BonusPropInteractable>();
+                FarmInteractable bonus2 = wateringCan2.AddComponent<FarmInteractable>();
                 bonus2.defaultPrompt = "按 E 提起小水壶给花朵浇水";
-                bonus2.actionToastMessage = "哗啦啦～花朵喝饱水啦，阿狸为你竖大拇指！";
-                bonus2.sfxSource = sfxSource;
+                bonus2.bonusToastMessage = "哗啦啦～花朵喝饱水啦，阿狸为你竖大拇指！";
+                bonus2.bonusSfxSource = sfxSource;
+                bonus2.customRange = 2.7f;
             }
 
             // 3. 小风车（果园入口与农场四角点缀）
@@ -499,14 +503,11 @@ namespace GuduRehab.EditorTools
                 if (bf != null)
                 {
                     bf.transform.position = butterflyCenters[i];
-                    ButterflyFloater floater = bf.AddComponent<ButterflyFloater>();
-                    floater.orbitRadiusX = 1.35f + (i % 2) * 0.45f;
-                    floater.orbitRadiusZ = 1.0f;
-                    floater.bobAmplitude = 0.24f;
-                    floater.speed = 0.72f + i * 0.11f;
-                    floater.phaseOffset = i * 1.6f;
+                    butterflyList.Add(bf.transform);
                 }
             }
+
+            return butterflyList;
         }
 
         /// <summary>

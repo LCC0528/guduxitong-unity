@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using GuduRehab.AI;
 using GuduRehab.Companion;
@@ -28,6 +29,9 @@ namespace GuduRehab.Farm
         public AliCompanion aliCompanion;
         public FruitBasket fruitBasket;
         public AudioSource sfxAudioSource;
+        public List<Transform> flutteringButterflies = new List<Transform>();
+
+        private readonly List<Vector3> _butterflyCenters = new List<Vector3>();
 
         public bool TaskGreetDone { get; private set; }
         public bool TaskPickDone { get; private set; }
@@ -77,7 +81,35 @@ namespace GuduRehab.Farm
 
         private void Start()
         {
+            _butterflyCenters.Clear();
+            for (int i = 0; i < flutteringButterflies.Count; i++)
+            {
+                _butterflyCenters.Add(flutteringButterflies[i] != null ? flutteringButterflies[i].position : Vector3.zero);
+            }
             OnTaskStateChanged?.Invoke();
+        }
+
+        private void Update()
+        {
+            for (int i = 0; i < flutteringButterflies.Count && i < _butterflyCenters.Count; i++)
+            {
+                Transform bf = flutteringButterflies[i];
+                if (bf == null) continue;
+                float speed = 0.72f + i * 0.11f;
+                float t = Time.time * speed + i * 1.6f;
+                float rx = 1.35f + (i % 2) * 0.45f;
+                Vector3 nextPos = _butterflyCenters[i] + new Vector3(
+                    Mathf.Sin(t) * rx,
+                    Mathf.Sin(t * 2.3f) * 0.24f,
+                    Mathf.Sin(t * 2f) * 0.5f);
+                Vector3 delta = nextPos - bf.position;
+                delta.y = 0f;
+                bf.position = nextPos;
+                if (delta.sqrMagnitude > 0.00001f)
+                {
+                    bf.rotation = Quaternion.Slerp(bf.rotation, Quaternion.LookRotation(delta.normalized, Vector3.up), Time.deltaTime * 4f);
+                }
+            }
         }
 
         public void NotifyPlayerAskedHelp()
