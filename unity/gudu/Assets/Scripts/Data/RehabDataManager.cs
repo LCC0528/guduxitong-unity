@@ -360,8 +360,11 @@ namespace GuduRehab.Data
             OnActiveProfileChanged?.Invoke(ActiveProfile);
         }
 
+        public string LastExportedFilePath { get; private set; }
+
         /// <summary>
-        /// 导出「仅包含本次体验 Session」的独立快照文件到 database/exports/，方便单次评估直接导入网页。
+        /// 导出「仅包含本次体验 Session」的独立快照文件到 database/exports/，
+        /// 采用直观中文命名：{昵称}_{yyyy-MM-dd}_{HH点mm分}_本轮农场档案_{N}项任务.json，方便一眼找到并导入网页。
         /// </summary>
         public string ExportCurrentSessionSnapshot()
         {
@@ -397,18 +400,54 @@ namespace GuduRehab.Data
                 }
             }
 
-            string fileName = $"rehab_{SanitizeUid(ActiveProfile.user_uid)}_{SessionId}.json";
-            string outPath = Path.Combine(ExportsDir, fileName);
+            string safeName = SanitizeFileNameSegment(ActiveProfile.nickname);
+            string datePart = DateTime.Now.ToString("yyyy-MM-dd_HH点mm分");
+            int taskCnt = snap.rehab_tasks.Count;
+            string baseFileName = $"{safeName}_{datePart}_本轮农场档案_{taskCnt}项任务";
+            string outPath = Path.Combine(ExportsDir, baseFileName + ".json");
+            if (File.Exists(outPath))
+            {
+                outPath = Path.Combine(ExportsDir, $"{baseFileName}_{DateTime.Now:ss}秒.json");
+            }
+
             try
             {
                 Directory.CreateDirectory(ExportsDir);
                 File.WriteAllText(outPath, JsonUtility.ToJson(snap, true), Encoding.UTF8);
+                LastExportedFilePath = outPath;
                 return outPath;
             }
             catch (Exception ex)
             {
                 Debug.LogError($"[RehabDataManager] 导出本轮快照失败: {ex.Message}");
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// 在系统文件资源管理器中打开导出目录（若有刚导出的文件则自动定位选中该文件）。
+        /// </summary>
+        public void OpenExportsFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(ExportsDir);
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+                if (!string.IsNullOrEmpty(LastExportedFilePath) && File.Exists(LastExportedFilePath))
+                {
+                    string winPath = LastExportedFilePath.Replace('/', '\\');
+                    System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{winPath}\"");
+                    return;
+                }
+                string winDir = ExportsDir.Replace('/', '\\');
+                System.Diagnostics.Process.Start("explorer.exe", $"\"{winDir}\"");
+#else
+                Application.OpenURL("file:///" + ExportsDir.Replace('\\', '/'));
+#endif
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[RehabDataManager] 打开导出目录失败: {ex.Message}");
             }
         }
 
@@ -602,6 +641,21 @@ namespace GuduRehab.Data
             }
 
             File.WriteAllText(targetPath, sb.ToString(), Encoding.UTF8);
+        }
+
+        private static string SanitizeFileNameSegment(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return "小奥";
+            char[] invalid = Path.GetInvalidFileNameChars();
+            StringBuilder sb = new StringBuilder(name.Length);
+            string trimmed = name.Trim();
+            for (int i = 0; i < trimmed.Length; i++)
+            {
+                char c = trimmed[i];
+                if (Array.IndexOf(invalid, c) >= 0 || char.IsWhiteSpace(c)) continue;
+                sb.Append(c);
+            }
+            return sb.Length > 0 ? sb.ToString() : "小奥";
         }
 
         private static string SanitizeUid(string uid)

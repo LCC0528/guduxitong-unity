@@ -131,6 +131,9 @@
   - 在 `汇报材料/` 下生成 8 页 16:9 宽屏可编辑汇报 PPT [小奥与阿狸_孤独症儿童智能评估与康复平台汇报.pptx](file:///c:/UnityProjects/guduxitong2/汇报材料/小奥与阿狸_孤独症儿童智能评估与康复平台汇报.pptx)：嵌入真实项目绘本插画素材（阳光农场场景图、小奥/阿狸水彩头像、太阳徽章与 6 项任务圆标），覆盖痛点破局、三层架构与双向数据流、Unity 6 项微任务与 AI 主动领路、55 秒 Unity 视频演示 16:9 专属影院页、Web 双视角思路、60 秒 Web 现场演示 4 步导览页与工程亮点总结，并在每页演讲者备注内置精确口播提词与计时。
   - 配套撰写 [5分钟演讲稿与演示手册.md](file:///c:/UnityProjects/guduxitong2/汇报材料/5分钟演讲稿与演示手册.md)：按 240 字/分精确校核总时长在 **4 分 35 秒～4 分 45 秒**（严控 5 分钟内），含全局时间轴、逐页精校口播稿、Unity 55 秒录屏分镜表、PPT 插视频步骤、Web 60 秒现场点击路线与断网兜底方案、评委高频 QA 备忘。
 
+- **2026-12-19（第 13 轮补充：快照直观中文命名 + 一键打开并高亮导出文件夹）**：
+  - 将 `RehabDataManager.ExportCurrentSessionSnapshot()` 导出文件名改为 `{昵称}_{yyyy-MM-dd}_{HH点mm分}_本轮农场档案_{N}项任务.json`（如 `小奥_2026-12-19_17点28分_本轮农场档案_6项任务.json`），一眼辨认孩子、时间与完成数。
+  - 在档案管理弹窗新增 **`📂 打开导出文件夹`** 按钮（调用 Windows `explorer.exe /select` 直接打开 `database/exports/` 并高亮选中刚导出的文件）。
 - **2026-12-19（第 13 轮：Unity 端全面升级为多玩家个人独立档案系统）**：
   - 升级 `RehabDataManager.cs` 为多用户档案存储引擎：维护 `database/profiles_index.json` 索引，每位儿童拥有完全隔离的 `database/profiles/rehab_archive_<user_uid>.json` 与独立 SQL 导出脚本（首次运行自动无损迁移原有 `rehab_archive.json` 到 `xiaoao_001`）；支持随时切换玩家、新建干净档案（自动生成唯一 `user_uid` 完美对接网页端防串档检测）、清空当前档案、删除档案以及一键导出「仅本轮 Session」的独立快照（`database/exports/rehab_<uid>_<session>.json`）。
   - 在 `FarmHUDController.cs` 中新增右上角 **`👤 <昵称> · 档案`** 按钮与绘本风「玩家个人档案管理弹窗」（支持滚动列表切换/删除、新建孩子昵称与年龄、导出本轮快照、清空当前记录，弹窗打开时自动暂停移动与按键交互，按 `Esc` 关闭）。

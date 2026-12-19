@@ -546,17 +546,17 @@ namespace GuduRehab.UI
                 _textDark, new Vector2(14f, -8f), new Vector2(624f, 24f), TextAnchor.MiddleLeft);
 
             Button exportBtn = CreateMiniPillButton(
-                infoStrip.transform, "BtnExportSession", "↗ 导出本轮独立快照", font, 14,
+                infoStrip.transform, "BtnExportSession", "↗ 导出本轮档案", font, 14,
                 new Color(0.22f, 0.58f, 0.42f, 1f), Color.white,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(14f, 8f), new Vector2(182f, 30f));
+                new Vector2(14f, 8f), new Vector2(152f, 30f));
             exportBtn.onClick.AddListener(() =>
             {
                 string path = RehabDataManager.Instance?.ExportCurrentSessionSnapshot();
                 if (!string.IsNullOrEmpty(path))
                 {
-                    string shortFile = ShortenMiddle(System.IO.Path.GetFileName(path), 30);
-                    ShowToast($"已导出本轮快照：{shortFile}（exports）");
+                    string shortFile = ShortenMiddle(System.IO.Path.GetFileName(path), 36);
+                    ShowToast($"已导出：{shortFile}（点「打开导出文件夹」直达）");
                 }
                 else
                 {
@@ -564,11 +564,18 @@ namespace GuduRehab.UI
                 }
             });
 
+            Button openDirBtn = CreateMiniPillButton(
+                infoStrip.transform, "BtnOpenExportsDir", "▤ 打开导出文件夹", font, 14,
+                new Color(0.24f, 0.54f, 0.78f, 1f), Color.white,
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(176f, 8f), new Vector2(162f, 30f));
+            openDirBtn.onClick.AddListener(() => RehabDataManager.Instance?.OpenExportsFolder());
+
             Button clearBtn = CreateMiniPillButton(
-                infoStrip.transform, "BtnClearCurrent", "↺ 清空当前档案记录", font, 14,
+                infoStrip.transform, "BtnClearCurrent", "↺ 清空当前记录", font, 14,
                 new Color(0.86f, 0.52f, 0.24f, 1f), Color.white,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(208f, 8f), new Vector2(178f, 30f));
+                new Vector2(348f, 8f), new Vector2(150f, 30f));
             clearBtn.onClick.AddListener(() =>
             {
                 RehabDataManager.Instance?.ResetCurrentProfileArchive();
