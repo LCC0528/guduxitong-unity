@@ -32,10 +32,10 @@ namespace GuduRehab.Farm
 
         [Header("Flower Patch Settings")]
         public List<Transform> patchFlowers = new List<Transform>();
+        public List<Vector3> flowerFullScales = new List<Vector3>();
         public int maxGrowthStage = 2;
-        public Vector3 budScaleMultiplier = new Vector3(0.42f, 0.44f, 0.42f);
-        public Vector3 sproutScaleMultiplier = new Vector3(0.82f, 0.86f, 0.82f);
-        public Vector3 bloomScaleMultiplier = new Vector3(1.28f, 1.20f, 1.28f);
+        public Vector3 budScaleMultiplier = new Vector3(0.40f, 0.48f, 0.40f);
+        public Vector3 bloomScaleMultiplier = new Vector3(1.0f, 1.0f, 1.0f);
 
         public bool IsPickedUp { get; private set; }
         public int CurrentGrowthStage { get; private set; }
@@ -119,15 +119,20 @@ namespace GuduRehab.Farm
             for (int i = 0; i < patchFlowers.Count; i++)
             {
                 Transform f = patchFlowers[i];
+                Vector3 fullScale = (i < flowerFullScales.Count && flowerFullScales[i].sqrMagnitude > 0.0001f)
+                    ? flowerFullScales[i]
+                    : (f != null && f.localScale.sqrMagnitude > 0.0001f ? f.localScale : Vector3.one);
+
+                _flowerBaseScales.Add(fullScale);
                 if (f != null)
                 {
-                    _flowerBaseScales.Add(f.localScale);
                     _flowerBaseRots.Add(f.localRotation);
-                    f.localScale = Vector3.Scale(f.localScale, budScaleMultiplier);
+                    // 浇水前完全隐藏收起，确保按 E 浇水前不会提前看到盛开的花朵
+                    f.localScale = Vector3.zero;
+                    f.gameObject.SetActive(false);
                 }
                 else
                 {
-                    _flowerBaseScales.Add(Vector3.one);
                     _flowerBaseRots.Add(Quaternion.identity);
                 }
                 _flowerPopTimers.Add(0f);
@@ -184,17 +189,17 @@ namespace GuduRehab.Farm
             {
                 if (mgr == null || !mgr.HasWateringCan)
                 {
-                    return "先去广场旁按 E 拿起小水壶，再来给花丛浇水哦";
+                    return "先去广场旁按 E 拿起小水壶，再来给栅栏花田浇水哦";
                 }
                 if (CurrentGrowthStage <= 0)
                 {
-                    return $"按 E 提水壶给这片花丛浇水（让花朵绽放 0/{maxGrowthStage}）";
+                    return $"按 E 提水壶给这片花田浇水（花丛冒芽 0/{maxGrowthStage}）";
                 }
                 if (CurrentGrowthStage < maxGrowthStage)
                 {
-                    return $"按 E 再浇一次水，让整片花丛完全盛开！（{CurrentGrowthStage}/{maxGrowthStage}）";
+                    return $"按 E 再浇一次水，让整片花田灿烂盛开！（{CurrentGrowthStage}/{maxGrowthStage}）";
                 }
-                return "这片阳光花丛已经完全盛开啦";
+                return "这片阳光花田已经繁花盛开啦";
             }
 
             if (propMode == FarmPropMode.Windmill)
@@ -307,17 +312,17 @@ namespace GuduRehab.Farm
             _cooldownUntil = Time.time + 0.85f;
             CurrentGrowthStage = Mathf.Min(maxGrowthStage, CurrentGrowthStage + 1);
 
-            // 触发小奥手里的水壶倾斜倒水动画 + 花丛上空水花雨
+            // 触发小奥手里的水壶倾斜倒水动画 + 花田上空水花雨
             if (mgr.HeldWateringCan != null)
             {
                 mgr.HeldWateringCan.PlayHeldPourAnimation(transform.position + Vector3.up * 0.5f);
             }
-            SpawnWaterDroplets(transform.position + Vector3.up * 1.15f, Vector3.zero, 16);
+            SpawnWaterDroplets(transform.position + Vector3.up * 1.25f, Vector3.zero, 20);
 
-            // 让整片花丛里的 8 朵花呈波浪式依次绽放长大
+            // 让整片花田里的全部花朵呈波浪式依次冒芽 / 盛放
             for (int i = 0; i < _flowerStartDelays.Count; i++)
             {
-                _flowerStartDelays[i] = i * 0.065f;
+                _flowerStartDelays[i] = i * 0.045f;
             }
 
             bool bloomedNow = CurrentGrowthStage >= maxGrowthStage;
@@ -344,33 +349,43 @@ namespace GuduRehab.Farm
                     if (_flowerStartDelays[i] <= 0f)
                     {
                         _flowerVisualStages[i] = CurrentGrowthStage;
-                        _flowerPopTimers[i] = 0.50f;
+                        _flowerPopTimers[i] = 0.52f;
+                        if (!f.gameObject.activeSelf)
+                        {
+                            f.gameObject.SetActive(true);
+                            f.localScale = Vector3.zero;
+                        }
                     }
                 }
 
                 int stage = _flowerVisualStages[i];
+                if (stage <= 0)
+                {
+                    continue;
+                }
+
                 Vector3 stageMult = GetStageScaleMultiplier(stage);
                 Vector3 targetScale = Vector3.Scale(_flowerBaseScales[i], stageMult);
 
                 if (_flowerPopTimers[i] > 0f)
                 {
                     _flowerPopTimers[i] = Mathf.Max(0f, _flowerPopTimers[i] - dt);
-                    float p = _flowerPopTimers[i] / 0.50f;
-                    targetScale *= (1f + Mathf.Sin(p * Mathf.PI) * 0.25f);
+                    float p = _flowerPopTimers[i] / 0.52f;
+                    targetScale *= (1f + Mathf.Sin(p * Mathf.PI) * 0.26f);
                 }
 
                 if (_highlighted && CanInteract)
                 {
-                    float pulse = 1f + 0.08f * (0.5f + 0.5f * Mathf.Sin(Time.time * 5.5f + i * 0.4f));
+                    float pulse = 1f + 0.07f * (0.5f + 0.5f * Mathf.Sin(Time.time * 5.5f + i * 0.35f));
                     targetScale *= pulse;
                 }
 
-                f.localScale = Vector3.Lerp(f.localScale, targetScale, dt * 7.5f);
+                f.localScale = Vector3.Lerp(f.localScale, targetScale, dt * 8.0f);
 
-                // 花开后随微风轻盈摇曳
-                float swayAmp = stage >= maxGrowthStage ? 5.0f : (1.5f + stage * 1.2f);
-                float swaySpeed = stage >= maxGrowthStage ? 2.5f : 1.7f;
-                float phase = i * 0.9f;
+                // 盛开后随微风轻盈摇曳
+                float swayAmp = stage >= maxGrowthStage ? 5.2f : 2.2f;
+                float swaySpeed = stage >= maxGrowthStage ? 2.4f : 1.7f;
+                float phase = i * 0.73f;
                 float sx = Mathf.Sin(Time.time * swaySpeed + phase) * swayAmp;
                 float sz = Mathf.Cos(Time.time * (swaySpeed * 0.85f) + phase) * (swayAmp * 0.7f);
                 f.localRotation = _flowerBaseRots[i] * Quaternion.Euler(sx, 0f, sz);
@@ -436,8 +451,9 @@ namespace GuduRehab.Farm
                 {
                     if (patchFlowers[i] != null)
                     {
-                        patchFlowers[i].localScale = Vector3.Scale(_flowerBaseScales[i], budScaleMultiplier);
+                        patchFlowers[i].localScale = Vector3.zero;
                         patchFlowers[i].localRotation = _flowerBaseRots[i];
+                        patchFlowers[i].gameObject.SetActive(false);
                     }
                     _flowerPopTimers[i] = 0f;
                     _flowerStartDelays[i] = 0f;
@@ -453,8 +469,8 @@ namespace GuduRehab.Farm
 
         private Vector3 GetStageScaleMultiplier(int stage)
         {
-            if (stage <= 0) return budScaleMultiplier;
-            if (stage == 1) return sproutScaleMultiplier;
+            if (stage <= 0) return Vector3.zero;
+            if (stage == 1) return budScaleMultiplier;
             return bloomScaleMultiplier;
         }
 

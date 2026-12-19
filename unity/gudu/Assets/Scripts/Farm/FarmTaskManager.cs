@@ -264,7 +264,7 @@ namespace GuduRehab.Farm
 
                 OnSystemToast?.Invoke(AllTasksCompleted
                     ? "太棒了小奥！今日六项农场康复任务全部完成！"
-                    : "任务 2 完成！小奥拿起了小水壶，快去左边的阳光花丛旁按 E 浇水让花儿开放吧！");
+                    : "任务 2 完成！小奥拿起了小水壶，快去右边的栅栏花田入口按 E 浇水让花儿盛开吧！");
             }
             OnTaskStateChanged?.Invoke();
         }
@@ -284,11 +284,11 @@ namespace GuduRehab.Farm
 
                 OnSystemToast?.Invoke(AllTasksCompleted
                     ? "太棒了小奥！今日六项农场康复任务全部完成，阳光小农场开满鲜花啦！"
-                    : "任务 3 完成！整片阳光花丛都灿烂盛开啦，花儿和蝴蝶都在谢谢你呢！");
+                    : "任务 3 完成！整片栅栏花田都繁花盛开啦，花儿和蝴蝶都在谢谢你呢！");
             }
             else
             {
-                OnSystemToast?.Invoke($"哗啦啦～花丛喝饱水长高啦！再按一次 E 就能让整片花丛完全盛开（{currentStage}/{targetWaterStages}）");
+                OnSystemToast?.Invoke($"哗啦啦～花田喝饱水冒出嫩芽啦！再按一次 E 就能让 20 朵鲜花全部盛开（{currentStage}/{targetWaterStages}）");
             }
             OnTaskStateChanged?.Invoke();
         }

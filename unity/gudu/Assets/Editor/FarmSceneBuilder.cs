@@ -36,6 +36,7 @@ namespace GuduRehab.EditorTools
             // 1. 准备 URP 材质
             Material matGrass = GetOrCreateMat("Mat_Grass", new Color(0.55f, 0.78f, 0.42f), 0.12f);
             Material matDirt = GetOrCreateMat("Mat_DirtPath", new Color(0.84f, 0.73f, 0.56f), 0.1f);
+            Material matFlowerSoil = GetOrCreateMat("Mat_FlowerSoil", new Color(0.46f, 0.32f, 0.21f), 0.08f);
             Material matWood = GetOrCreateMat("Mat_Wood", new Color(0.56f, 0.37f, 0.22f), 0.18f);
             Material matWoodLight = GetOrCreateMat("Mat_WoodLight", new Color(0.75f, 0.56f, 0.36f), 0.18f);
             Material matLeaves = GetOrCreateMat("Mat_Leaves", new Color(0.28f, 0.63f, 0.31f), 0.15f);
@@ -119,9 +120,9 @@ namespace GuduRehab.EditorTools
             AudioSource sfxSource = sysObj.AddComponent<AudioSource>();
             sfxSource.playOnAwake = false;
 
-            // 9.5 布置 Assets/Art/Models 中的 3D 精美道具、单水壶、阳光花丛、祈愿小风车与振翅蝴蝶
+            // 9.5 布置 Assets/Art/Models 中的 3D 精美道具、单水壶、右侧栅栏花田、祈愿小风车与振翅蝴蝶
             List<Transform> butterflies = BuildImportedArtDecorations(
-                envRoot.transform, sfxSource,
+                envRoot.transform, sfxSource, matWood, matWoodLight, matFlowerSoil,
                 out Transform wateringCanTransform,
                 out Transform flowerPatchTransform,
                 out Transform windmillTransform);
@@ -160,12 +161,12 @@ namespace GuduRehab.EditorTools
 
             EditorUtility.DisplayDialog(
                 "场景更新成功",
-                "已完成「单水壶拾取 + 大片阳光花丛浇水开花 + 六项康复任务」升级！\n\n" +
+                "已完成「右侧栅栏茂密花田 + 浇水前隐藏/浇水后绽放 + 单水壶 + 6 项任务」升级！\n\n" +
                 "本次升级亮点：\n" +
-                "• 广场旁保留唯一小水壶：按 E 真正拿在小奥手里随身携带\n" +
-                "• 左侧打造整片「阳光花丛」：拿到水壶后按 E 倾倒水花，8 朵花波浪式绽放\n" +
-                "• 康复任务扩展为 6 项（打招呼 / 拿水壶 / 花丛浇水 / 摘苹果 / 放果篮 / 转风车）\n" +
-                "• 全部 3D 模型直立贴地，4 只新版蝴蝶振翅盘旋\n\n" +
+                "• 右侧空地新增木栅栏围合的「阳光花田」（深色沃土 + 7 簇花丛 + 20 朵大小不一花朵）\n" +
+                "• 浇水前花朵隐藏在花丛中绝不提前盛开；拿起水壶按 E 浇水 2 次后整片繁花波浪绽放\n" +
+                "• 全场仅保留 1 个小水壶放在花田入口旁，按 E 真正拿在手里随身携带\n" +
+                "• 左上角升级为 6 项康复任务，全部 3D 模型直立贴地、4 只蝴蝶自然振翅\n\n" +
                 "现在可以直接点击顶部 ▶ Play 按钮体验！",
                 "好的，马上体验");
         }
@@ -423,7 +424,7 @@ namespace GuduRehab.EditorTools
         }
 
         private static List<Transform> BuildImportedArtDecorations(
-            Transform envParent, AudioSource sfxSource,
+            Transform envParent, AudioSource sfxSource, Material matWood, Material matWoodLight, Material matFlowerSoil,
             out Transform wateringCanTransform, out Transform flowerPatchTransform, out Transform windmillTransform)
         {
             GameObject decorRoot = new GameObject("ImportedArtDecorations");
@@ -433,8 +434,8 @@ namespace GuduRehab.EditorTools
             flowerPatchTransform = null;
             windmillTransform = null;
 
-            // 1. 唯一可拾取小水壶（放在广场左下显眼位置，按 E 拿在手里去给花丛浇水！）
-            GameObject wateringCan = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(-2.6f, 0f, -3.1f), 0.56f, 32f, false, true);
+            // 1. 唯一可拾取小水壶（放在广场右侧、通往栅栏花田的入口旁，按 E 拿在手里！）
+            GameObject wateringCan = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(4.1f, 0f, -4.5f), 0.56f, -32f, false, true);
             if (wateringCan != null)
             {
                 wateringCan.name = "Pickup_WateringCan";
@@ -446,51 +447,14 @@ namespace GuduRehab.EditorTools
                 wateringCanTransform = wateringCan.transform;
             }
 
-            // 2. 大片「阳光花丛区」（广场左侧：花坛 + 花丛绿植 + 8 朵簇拥花朵，拿水壶按 E 浇水让整片花丛波浪绽放！）
-            Vector3 patchCenter = new Vector3(-5.6f, 0f, -1.6f);
-            GameObject patchRoot = new GameObject("SunnyFlowerPatch");
-            patchRoot.transform.SetParent(decorRoot.transform, false);
-            patchRoot.transform.position = patchCenter;
+            // 2. 右侧木栅栏围合的茂密「阳光花田」（中心 (8.8, 0, -4.8)，宽 5.6m × 深 4.8m，西侧留入口）
+            Vector3 patchCenter = new Vector3(8.8f, 0f, -4.8f);
+            GameObject patchRoot = BuildFencedFlowerField(
+                decorRoot.transform, patchCenter, matWood, matWoodLight, matFlowerSoil, sfxSource);
             flowerPatchTransform = patchRoot.transform;
 
-            // 花丛区底座：花坛3.0 + 两侧花丛绿植环抱
-            InstantiateArtModel("花坛3.0", patchRoot.transform, new Vector3(-5.8f, 0f, -1.6f), 0.54f, 12f, true, true);
-            InstantiateArtModel("花丛", patchRoot.transform, new Vector3(-6.8f, 0f, -2.6f), 0.62f, 24f, false, true);
-            InstantiateArtModel("花丛", patchRoot.transform, new Vector3(-4.5f, 0f, -0.5f), 0.60f, -38f, false, true);
-
-            // 8 朵紧密成片的待开花朵（初始含苞待放，浇水后依次波浪式绽放长大！）
-            Vector3[] patchFlowerOffsets =
-            {
-                new Vector3(-1.35f, 0f, -0.75f),
-                new Vector3(-0.65f, 0f, -1.25f),
-                new Vector3(0.45f, 0f, -1.10f),
-                new Vector3(1.25f, 0f, -0.55f),
-                new Vector3(1.15f, 0f, 0.55f),
-                new Vector3(0.25f, 0f, 1.15f),
-                new Vector3(-0.95f, 0f, 1.05f),
-                new Vector3(-1.55f, 0f, 0.25f)
-            };
-            List<Transform> patchFlowers = new List<Transform>();
-            for (int i = 0; i < patchFlowerOffsets.Length; i++)
-            {
-                Vector3 fPos = patchCenter + patchFlowerOffsets[i];
-                GameObject flowerObj = InstantiateArtModel("花朵", patchRoot.transform, fPos, 0.80f + (i % 3) * 0.07f, i * 44f, false, true);
-                if (flowerObj != null)
-                {
-                    flowerObj.name = $"PatchFlower_{i + 1}";
-                    patchFlowers.Add(flowerObj.transform);
-                }
-            }
-
-            FarmInteractable patchInteract = patchRoot.AddComponent<FarmInteractable>();
-            patchInteract.propMode = FarmPropMode.FlowerPatch;
-            patchInteract.patchFlowers = patchFlowers;
-            patchInteract.maxGrowthStage = 2;
-            patchInteract.bonusSfxSource = sfxSource;
-            patchInteract.customRange = 3.6f;
-
-            // 东侧装饰花坛（平衡画面视觉）
-            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(5.2f, 0f, -2.2f), 0.56f, -15f, true, true);
+            // 西侧保留 1 座装饰花坛（平衡画面视觉）
+            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(-4.8f, 0f, -2.0f), 0.56f, 12f, true, true);
 
             // 3. 小风车（左侧入口小风车可按 E 转动完成任务 6！其余两座作为远景点缀）
             GameObject mainWindmill = InstantiateArtModel("小风车", decorRoot.transform, new Vector3(-3.4f, 0f, 1.5f), 2.15f, 20f, true, true);
@@ -510,12 +474,12 @@ namespace GuduRehab.EditorTools
             // 4. 陶瓷罐（小屋门口与广场角落，直立摆放）
             InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-6.4f, 0f, -5.2f), 0.78f, 15f, true, true);
             InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-5.5f, 0f, -5.9f), 0.58f, 60f, false, true);
-            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(3.6f, 0f, -5.6f), 0.70f, -25f, true, true);
+            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(3.6f, 0f, -6.2f), 0.70f, -25f, true, true);
 
-            // 5. 树桩（果园与小屋草坪，直立摆放）
+            // 5. 树桩（果园与小屋草坪，避开右侧花田区域）
             InstantiateArtModel("树桩", decorRoot.transform, new Vector3(-9.2f, 0f, 1.2f), 0.62f, 25f, true, true);
             InstantiateArtModel("树桩", decorRoot.transform, new Vector3(2.4f, 0f, 8.6f), 0.58f, 110f, true, true);
-            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(10.2f, 0f, -4.4f), 0.65f, -45f, true, true);
+            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(-8.6f, 0f, 8.2f), 0.65f, -45f, true, true);
 
             // 6. 围栏内侧装饰花丛（营造绿意环绕感）
             Vector3[] bushPositions =
@@ -524,7 +488,7 @@ namespace GuduRehab.EditorTools
                 new Vector3(-4.2f, 0f, 9.4f),
                 new Vector3(2.6f, 0f, 10.2f),
                 new Vector3(11.4f, 0f, 3.2f),
-                new Vector3(11.2f, 0f, -7.8f),
+                new Vector3(11.6f, 0f, -9.8f),
                 new Vector3(-3.8f, 0f, -8.5f)
             };
             for (int i = 0; i < bushPositions.Length; i++)
@@ -532,13 +496,13 @@ namespace GuduRehab.EditorTools
                 InstantiateArtModel("花丛", decorRoot.transform, bushPositions[i], 0.68f + (i % 2) * 0.12f, i * 57f, false, true);
             }
 
-            // 7. 动态振翅蝴蝶（2 只在阳光花丛上空飞舞，2 只在东侧花坛与果园上空盘旋）
+            // 7. 动态振翅蝴蝶（2 只在右侧阳光花田上空飞舞，1 只在西侧花坛，1 只在果园）
             Vector3[] butterflyCenters =
             {
-                new Vector3(-5.5f, 1.55f, -1.6f),
-                new Vector3(-4.9f, 1.85f, -1.2f),
-                new Vector3(5.0f, 1.65f, -2.0f),
-                new Vector3(2.0f, 2.05f, 5.2f)
+                new Vector3(8.3f, 1.65f, -4.4f),
+                new Vector3(9.6f, 1.95f, -5.3f),
+                new Vector3(-4.8f, 1.60f, -2.0f),
+                new Vector3(1.8f, 2.05f, 5.2f)
             };
             Quaternion butterflyFixRot = Quaternion.Euler(-90f, 180f, 0f);
             for (int i = 0; i < butterflyCenters.Length; i++)
@@ -555,6 +519,135 @@ namespace GuduRehab.EditorTools
             }
 
             return butterflyList;
+        }
+
+        /// <summary>
+        /// 在右侧空地建造木栅栏围合的茂密阳光花田：
+        /// - 低矮可爱木栅栏（西侧留 2.0m 入口）+ 深色沃土床
+        /// - 7 簇大小不一的绿色「花丛」打底
+        /// - 20 朵大小不一（0.50m~1.18m）、茂密错落的待开花朵，浇水前完全隐藏收起，按 E 浇水后波浪盛放！
+        /// </summary>
+        private static GameObject BuildFencedFlowerField(
+            Transform parent, Vector3 center, Material matWood, Material matWoodLight, Material matSoil, AudioSource sfxSource)
+        {
+            GameObject patchRoot = new GameObject("SunnyFlowerPatch");
+            patchRoot.transform.SetParent(parent, false);
+            patchRoot.transform.position = center;
+
+            const float halfW = 2.8f; // 总宽 5.6m
+            const float halfD = 2.4f; // 总深 4.8m
+            const float gateHalf = 1.0f; // 西侧入口宽 2.0m
+
+            // 1. 深色松软沃土床
+            CreatePart(PrimitiveType.Cube, "FlowerSoilBed", patchRoot.transform,
+                new Vector3(0f, 0.02f, 0f), new Vector3(halfW * 2f - 0.25f, 0.06f, halfD * 2f - 0.25f), matSoil, false);
+
+            // 2. 低矮木栅栏围栏（高 0.64m，不遮挡 45° 斜俯视线）
+            GameObject fenceGroup = new GameObject("FlowerFieldFence");
+            fenceGroup.transform.SetParent(patchRoot.transform, false);
+
+            // 北边与南边立柱 + 横杆
+            for (int i = 0; i <= 4; i++)
+            {
+                float x = Mathf.Lerp(-halfW, halfW, i / 4f);
+                CreatePart(PrimitiveType.Cube, $"Post_N_{i}", fenceGroup.transform, new Vector3(x, 0.32f, halfD), new Vector3(0.16f, 0.64f, 0.16f), matWood, false);
+                CreatePart(PrimitiveType.Cube, $"Post_S_{i}", fenceGroup.transform, new Vector3(x, 0.32f, -halfD), new Vector3(0.16f, 0.64f, 0.16f), matWood, false);
+            }
+            CreatePart(PrimitiveType.Cube, "Rail_N_Top", fenceGroup.transform, new Vector3(0f, 0.50f, halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, true);
+            CreatePart(PrimitiveType.Cube, "Rail_N_Mid", fenceGroup.transform, new Vector3(0f, 0.26f, halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, false);
+            CreatePart(PrimitiveType.Cube, "Rail_S_Top", fenceGroup.transform, new Vector3(0f, 0.50f, -halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, true);
+            CreatePart(PrimitiveType.Cube, "Rail_S_Mid", fenceGroup.transform, new Vector3(0f, 0.26f, -halfD), new Vector3(halfW * 2f, 0.09f, 0.09f), matWoodLight, false);
+
+            // 东边立柱 + 横杆
+            for (int i = 1; i <= 2; i++)
+            {
+                float z = Mathf.Lerp(-halfD, halfD, i / 3f);
+                CreatePart(PrimitiveType.Cube, $"Post_E_{i}", fenceGroup.transform, new Vector3(halfW, 0.32f, z), new Vector3(0.16f, 0.64f, 0.16f), matWood, false);
+            }
+            CreatePart(PrimitiveType.Cube, "Rail_E_Top", fenceGroup.transform, new Vector3(halfW, 0.50f, 0f), new Vector3(0.09f, 0.09f, halfD * 2f), matWoodLight, true);
+            CreatePart(PrimitiveType.Cube, "Rail_E_Mid", fenceGroup.transform, new Vector3(halfW, 0.26f, 0f), new Vector3(0.09f, 0.09f, halfD * 2f), matWoodLight, false);
+
+            // 西边带入口缺口（[-gateHalf, +gateHalf] 敞开迎接小奥）
+            float wingLen = halfD - gateHalf;
+            float wingCenterZ = gateHalf + wingLen * 0.5f;
+            CreatePart(PrimitiveType.Cube, "GatePost_N", fenceGroup.transform, new Vector3(-halfW, 0.38f, gateHalf), new Vector3(0.20f, 0.76f, 0.20f), matWood, true);
+            CreatePart(PrimitiveType.Cube, "GatePost_S", fenceGroup.transform, new Vector3(-halfW, 0.38f, -gateHalf), new Vector3(0.20f, 0.76f, 0.20f), matWood, true);
+            CreatePart(PrimitiveType.Cube, "Rail_WN_Top", fenceGroup.transform, new Vector3(-halfW, 0.50f, wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, true);
+            CreatePart(PrimitiveType.Cube, "Rail_WN_Mid", fenceGroup.transform, new Vector3(-halfW, 0.26f, wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, false);
+            CreatePart(PrimitiveType.Cube, "Rail_WS_Top", fenceGroup.transform, new Vector3(-halfW, 0.50f, -wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, true);
+            CreatePart(PrimitiveType.Cube, "Rail_WS_Mid", fenceGroup.transform, new Vector3(-halfW, 0.26f, -wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, false);
+
+            // 3. 花田内茂密的绿色花丛打底（7 簇大小错落）
+            Vector3[] bushSpecs =
+            {
+                new Vector3(-1.55f, 0.56f, 1.35f),
+                new Vector3(0.05f, 0.66f, 1.45f),
+                new Vector3(1.65f, 0.62f, 1.25f),
+                new Vector3(-1.55f, 0.58f, -1.35f),
+                new Vector3(0.15f, 0.64f, -1.40f),
+                new Vector3(1.70f, 0.60f, -1.25f),
+                new Vector3(0.65f, 0.70f, 0.05f)
+            };
+            for (int i = 0; i < bushSpecs.Length; i++)
+            {
+                Vector3 pos = center + new Vector3(bushSpecs[i].x, 0f, bushSpecs[i].z);
+                InstantiateArtModel("花丛", patchRoot.transform, pos, bushSpecs[i].y, i * 53f + 15f, false, true);
+            }
+
+            // 4. 20 朵大小不一、茂密错落的待开花朵（按距离西侧入口从近到远排序，浇水时呈由近及远波浪盛放！）
+            // Vector3(localX, matureHeight, localZ)
+            Vector3[] flowerSpecs =
+            {
+                new Vector3(-2.05f, 0.64f, 0.55f),
+                new Vector3(-1.95f, 0.54f, -0.50f),
+                new Vector3(-1.70f, 0.88f, 1.55f),
+                new Vector3(-1.60f, 0.76f, -1.45f),
+                new Vector3(-1.15f, 0.96f, 0.08f),
+                new Vector3(-0.95f, 0.58f, 0.92f),
+                new Vector3(-0.85f, 0.84f, -0.88f),
+                new Vector3(-0.35f, 1.12f, 1.62f),
+                new Vector3(-0.25f, 0.66f, -1.62f),
+                new Vector3(-0.15f, 0.92f, 0.35f),
+                new Vector3(0.10f, 0.52f, -0.45f),
+                new Vector3(0.55f, 1.18f, 1.15f),
+                new Vector3(0.65f, 0.78f, -1.15f),
+                new Vector3(0.85f, 0.62f, 0.22f),
+                new Vector3(1.15f, 1.04f, -0.35f),
+                new Vector3(1.25f, 0.74f, 1.58f),
+                new Vector3(1.35f, 0.94f, -1.55f),
+                new Vector3(1.85f, 1.10f, 0.72f),
+                new Vector3(1.95f, 0.68f, -0.68f),
+                new Vector3(2.05f, 0.86f, 0.05f)
+            };
+
+            List<Transform> patchFlowers = new List<Transform>();
+            List<Vector3> fullScales = new List<Vector3>();
+            for (int i = 0; i < flowerSpecs.Length; i++)
+            {
+                Vector3 fPos = center + new Vector3(flowerSpecs[i].x, 0.03f, flowerSpecs[i].z);
+                float matureHeight = flowerSpecs[i].y;
+                GameObject flowerObj = InstantiateArtModel("花朵", patchRoot.transform, fPos, matureHeight, i * 47f + 12f, false, true);
+                if (flowerObj != null)
+                {
+                    flowerObj.name = $"PatchFlower_{i + 1}";
+                    patchFlowers.Add(flowerObj.transform);
+                    fullScales.Add(flowerObj.transform.localScale);
+
+                    // 关键：在场景生成阶段即收起隐藏，保证按 E 浇水前绝不提前盛开！
+                    flowerObj.transform.localScale = Vector3.zero;
+                    flowerObj.SetActive(false);
+                }
+            }
+
+            FarmInteractable patchInteract = patchRoot.AddComponent<FarmInteractable>();
+            patchInteract.propMode = FarmPropMode.FlowerPatch;
+            patchInteract.patchFlowers = patchFlowers;
+            patchInteract.flowerFullScales = fullScales;
+            patchInteract.maxGrowthStage = 2;
+            patchInteract.bonusSfxSource = sfxSource;
+            patchInteract.customRange = 4.8f;
+
+            return patchRoot;
         }
 
         /// <summary>
