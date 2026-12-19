@@ -56,10 +56,19 @@ namespace GuduRehab.Farm
         public List<Transform> flutteringButterflies = new List<Transform>();
         public List<Transform> spinningWindmillBlades = new List<Transform>();
 
+        [Header("On-Demand Hint VFX (Idle Timeout or Ali Hint)")]
+        public float idleHintDelaySeconds = 8f;
+
         private readonly List<Vector3> _butterflyCenters = new List<Vector3>();
         private readonly List<Transform> _butterflyLeftWings = new List<Transform>();
         private readonly List<Transform> _butterflyRightWings = new List<Transform>();
         private readonly List<float> _windmillBoostSpeeds = new List<float>();
+
+        private float _lastInteractionTime;
+        private FarmInteractable _activeHintInteractable;
+        private GuideTargetKind _aliExplicitHintKind = GuideTargetKind.None;
+        private float _aliExplicitHintUntil;
+        private bool _idleHintAnnounced;
 
         public FarmInteractable HeldSeedBag { get; private set; }
         public FarmInteractable HeldWateringCan { get; private set; }
@@ -125,6 +134,7 @@ namespace GuduRehab.Farm
             Instance = this;
             _sessionStartTime = Time.time;
             _lastMilestoneTime = Time.time;
+            _lastInteractionTime = Time.time;
             _pickClip = WavUtility.CreateChimeClip(660f, 880f, 0.16f);
             _successClip = WavUtility.CreateChimeClip(523.25f, 1046.5f, 0.35f);
         }
@@ -372,6 +382,132 @@ namespace GuduRehab.Farm
         {
             UpdateButterflies();
             UpdateWindmillBlades();
+            UpdateOnDemandInteractableHints();
+        }
+
+        /// <summary>
+        /// 仅在「小狸主动提示/领路」或「玩家超过 idleHintDelaySeconds 秒未交互」时，
+        /// 才给目标可交互物体开启明显的呼吸发光、地面光环与星尘特效；平时保持自然清爽画面。
+        /// </summary>
+        private void UpdateOnDemandInteractableHints()
+        {
+            GuideTargetKind desiredKind = GuideTargetKind.None;
+
+            // 1. 优先响应小狸主动提示或正在领路的目标
+            if (_aliExplicitHintKind != GuideTargetKind.None)
+            {
+                bool stillGuiding = aliCompanion != null && aliCompanion.IsGuiding;
+                if (stillGuiding || Time.time < _aliExplicitHintUntil)
+                {
+                    desiredKind = _aliExplicitHintKind;
+                }
+                else
+                {
+                    _aliExplicitHintKind = GuideTargetKind.None;
+                }
+            }
+
+            // 2. 否则若玩家超过设定秒数仍未交互（且尚有未完成任务），自动为下一步推荐物体点亮提示特效
+            if (desiredKind == GuideTargetKind.None && !AllTasksCompleted)
+            {
+                float idleSec = Time.time - _lastInteractionTime;
+                if (idleSec >= Mathf.Max(2f, idleHintDelaySeconds))
+                {
+                    desiredKind = ResolveNextTaskGuideKind();
+                    if (!_idleHintAnnounced)
+                    {
+                        _idleHintAnnounced = true;
+                        aliCompanion?.PlayHappyHop();
+                    }
+                }
+            }
+
+            FarmInteractable targetInteractable = ResolveInteractableForKind(desiredKind);
+            if (_activeHintInteractable != targetInteractable)
+            {
+                if (_activeHintInteractable != null)
+                {
+                    _activeHintInteractable.SetHintEffectActive(false);
+                }
+                _activeHintInteractable = targetInteractable;
+                if (_activeHintInteractable != null)
+                {
+                    _activeHintInteractable.SetHintEffectActive(true);
+                }
+            }
+            else if (_activeHintInteractable != null && !_activeHintInteractable.IsHintEffectActive)
+            {
+                _activeHintInteractable.SetHintEffectActive(true);
+            }
+        }
+
+        private FarmInteractable ResolveInteractableForKind(GuideTargetKind kind)
+        {
+            if (kind == GuideTargetKind.None) return null;
+
+            GuideTargetKind resolved = kind == GuideTargetKind.NextTask ? ResolveNextTaskGuideKind() : kind;
+            if (resolved == GuideTargetKind.WateringCan && HasWateringCan) resolved = GuideTargetKind.FlowerPatch;
+            else if (resolved == GuideTargetKind.SeedBag && HasSeedBag) resolved = GuideTargetKind.FlowerPatch;
+            else if (resolved == GuideTargetKind.SeedBag && TaskSowPatchDone && !TaskBloomPatchDone)
+            {
+                resolved = HasWateringCan ? GuideTargetKind.FlowerPatch : GuideTargetKind.WateringCan;
+            }
+
+            switch (resolved)
+            {
+                case GuideTargetKind.SeedBag:
+                    return seedBagTransform != null ? seedBagTransform.GetComponent<FarmInteractable>() : null;
+                case GuideTargetKind.WateringCan:
+                    return wateringCanTransform != null ? wateringCanTransform.GetComponent<FarmInteractable>() : null;
+                case GuideTargetKind.FlowerPatch:
+                    return flowerPatchTransform != null ? flowerPatchTransform.GetComponent<FarmInteractable>() : null;
+                case GuideTargetKind.NearestApple:
+                    Vector3 p = playerTransform != null ? playerTransform.position : Vector3.zero;
+                    return FindNearestUnpickedApple(p);
+                case GuideTargetKind.FruitBasket:
+                    return fruitBasket;
+                case GuideTargetKind.Windmill:
+                    return windmillTransform != null ? windmillTransform.GetComponent<FarmInteractable>() : null;
+                default:
+                    return null;
+            }
+        }
+
+        private void ClearActiveHintsAndResetIdleTimer()
+        {
+            _lastInteractionTime = Time.time;
+            _idleHintAnnounced = false;
+            _aliExplicitHintKind = GuideTargetKind.None;
+            _aliExplicitHintUntil = 0f;
+            if (_activeHintInteractable != null)
+            {
+                _activeHintInteractable.SetHintEffectActive(false);
+                _activeHintInteractable = null;
+            }
+        }
+
+        /// <summary>
+        /// 当小狸通过语音/文字主动提示某个交互目标时，点亮对应物体的呼吸发光与光环特效。
+        /// </summary>
+        public void TriggerHintFromAliReply(string aliReplyText, GuideTargetKind explicitKind = GuideTargetKind.None)
+        {
+            GuideTargetKind kind = explicitKind;
+            if (kind == GuideTargetKind.None && !string.IsNullOrWhiteSpace(aliReplyText))
+            {
+                if (ContainsAny(aliReplyText, "种子袋", "花种子", "撒种", "播种")) kind = GuideTargetKind.SeedBag;
+                else if (ContainsAny(aliReplyText, "小水壶", "水壶", "浇水", "浇花")) kind = GuideTargetKind.WateringCan;
+                else if (ContainsAny(aliReplyText, "花田", "花圃", "鲜花")) kind = GuideTargetKind.FlowerPatch;
+                else if (ContainsAny(aliReplyText, "红苹果", "苹果", "果树", "摘果")) kind = GuideTargetKind.NearestApple;
+                else if (ContainsAny(aliReplyText, "果篮", "篮子")) kind = GuideTargetKind.FruitBasket;
+                else if (ContainsAny(aliReplyText, "大风车", "风车")) kind = GuideTargetKind.Windmill;
+            }
+
+            if (kind == GuideTargetKind.None) return;
+
+            _aliExplicitHintKind = kind;
+            _aliExplicitHintUntil = Time.time + 18f;
+            _lastInteractionTime = Time.time;
+            UpdateOnDemandInteractableHints();
         }
 
         private void UpdateButterflies()
@@ -447,6 +583,8 @@ namespace GuduRehab.Farm
         public void NotifyBonusInteraction(string toastMessage)
         {
             _stageInteractions++;
+            _lastInteractionTime = Time.time;
+            _idleHintAnnounced = false;
             if (!string.IsNullOrEmpty(toastMessage))
             {
                 OnSystemToast?.Invoke(toastMessage);
@@ -459,6 +597,7 @@ namespace GuduRehab.Farm
 
             TaskGreetDone = true;
             _stageInteractions++;
+            ClearActiveHintsAndResetIdleTimer();
             RecordCompletedTask("greet_ali", "向小伙伴阿狸打招呼");
             PlaySfx(_successClip);
             aliCompanion?.PlayHappyHop();
@@ -473,6 +612,7 @@ namespace GuduRehab.Farm
         {
             HeldSeedBag = bag;
             _stageInteractions++;
+            ClearActiveHintsAndResetIdleTimer();
             aliCompanion?.StopGuiding(true);
             aliCompanion?.PlayHappyHop();
             OnSystemToast?.Invoke("小奥拿起了花种子袋！快走到右边栅栏花田口按 E 撒下花种子吧～");
@@ -482,6 +622,7 @@ namespace GuduRehab.Farm
         public void NotifyFlowerPatchSeeded()
         {
             _stageInteractions++;
+            ClearActiveHintsAndResetIdleTimer();
             aliCompanion?.StopGuiding(true);
             if (!TaskSowPatchDone)
             {
@@ -504,6 +645,7 @@ namespace GuduRehab.Farm
         {
             HeldWateringCan = can;
             _stageInteractions++;
+            ClearActiveHintsAndResetIdleTimer();
             aliCompanion?.StopGuiding(true);
             aliCompanion?.PlayHappyHop();
 
@@ -517,6 +659,7 @@ namespace GuduRehab.Farm
         public void NotifyFlowerPatchBloomed()
         {
             _stageInteractions++;
+            ClearActiveHintsAndResetIdleTimer();
             aliCompanion?.StopGuiding(true);
             if (!TaskBloomPatchDone)
             {
@@ -536,6 +679,7 @@ namespace GuduRehab.Farm
         {
             ApplesInBag++;
             _stageInteractions++;
+            ClearActiveHintsAndResetIdleTimer();
             aliCompanion?.StopGuiding(true);
             PlaySfx(_pickClip);
 
@@ -569,6 +713,7 @@ namespace GuduRehab.Farm
             ApplesDelivered += ApplesInBag;
             ApplesInBag = 0;
             _stageInteractions++;
+            ClearActiveHintsAndResetIdleTimer();
             aliCompanion?.StopGuiding(true);
             PlaySfx(_pickClip);
 
@@ -600,6 +745,7 @@ namespace GuduRehab.Farm
         public void NotifyWindmillSpun(Transform boostedBlade = null)
         {
             _stageInteractions++;
+            ClearActiveHintsAndResetIdleTimer();
             aliCompanion?.StopGuiding(true);
             aliCompanion?.PlayHappyHop();
 
@@ -653,6 +799,7 @@ namespace GuduRehab.Farm
             _stageInteractions = 0;
             _sessionStartTime = Time.time;
             _lastMilestoneTime = Time.time;
+            ClearActiveHintsAndResetIdleTimer();
 
             for (int i = 0; i < _windmillBoostSpeeds.Count; i++) _windmillBoostSpeeds[i] = 0f;
 
@@ -876,6 +1023,12 @@ namespace GuduRehab.Farm
             {
                 resolved = HasWateringCan ? GuideTargetKind.FlowerPatch : GuideTargetKind.WateringCan;
             }
+
+            // 小狸出发带路时，同步为该目的地物体点亮明显的呼吸光环与星尘特效
+            _aliExplicitHintKind = resolved;
+            _aliExplicitHintUntil = Time.time + 30f;
+            _lastInteractionTime = Time.time;
+            UpdateOnDemandInteractableHints();
 
             switch (resolved)
             {

@@ -67,12 +67,36 @@ namespace GuduRehab.UI
         public Button quickWhatToDoButton;
         public Button quickWhereAppleButton;
 
+        [Header("Collapsible Panel Roots & Mini Pills (Auto-wired if null)")]
+        public GameObject taskPanelRoot;
+        public GameObject statusPanelRoot;
+        public GameObject chatPanelRoot;
+        public Button taskCollapseButton;
+        public Button statusCollapseButton;
+        public Button chatCollapseButton;
+        public Button taskMiniExpandButton;
+        public Text taskMiniExpandText;
+        public Button statusMiniExpandButton;
+        public Text statusMiniExpandText;
+        public Image statusMiniDot;
+        public Button chatMiniExpandButton;
+        public Text chatMiniExpandText;
+        public Image chatMiniAvatar;
+        public Button toggleAllHudButton;
+        public Text toggleAllHudText;
+
         private float _toastHideAt;
         private float _toastPopTimer;
         private float _avatarPopTimer;
         private float _targetProgressFill;
         private Sprite _aliAvatarSprite;
         private Sprite _xiaoAoAvatarSprite;
+
+        private bool _taskCollapsed;
+        private bool _statusCollapsed;
+        private bool _chatCollapsed;
+        private float _promptExpandedY = 286f;
+        private string _lastShortDialogue = "展开阿狸对话 ▲ · 按住 V 可直接说话";
 
         private static readonly string[] TaskIconResourceNames =
         {
@@ -246,10 +270,247 @@ namespace GuduRehab.UI
             if (quickWhatToDoButton != null) quickWhatToDoButton.onClick.AddListener(() => voiceChatController?.SendTextMessage("阿狸，我现在不知道该做什么了，能帮帮我吗？", "quick_button"));
             if (quickWhereAppleButton != null) quickWhereAppleButton.onClick.AddListener(() => voiceChatController?.SendTextMessage("阿狸，红苹果在哪里呀？", "quick_button"));
 
-            if (interactPromptRoot != null) interactPromptRoot.SetActive(false);
+            if (interactPromptRoot != null)
+            {
+                RectTransform prt = interactPromptRoot.GetComponent<RectTransform>();
+                if (prt != null) _promptExpandedY = prt.anchoredPosition.y;
+                interactPromptRoot.SetActive(false);
+            }
             if (toastRoot != null) toastRoot.SetActive(false);
 
+            EnsureCollapsibleControls();
             RefreshTaskPanel();
+            RefreshCollapseVisuals();
+        }
+
+        private void EnsureCollapsibleControls()
+        {
+            if (taskPanelRoot == null && taskCardBg != null) taskPanelRoot = taskCardBg.gameObject;
+            if (statusPanelRoot == null && statusCardBg != null) statusPanelRoot = statusCardBg.gameObject;
+            if (chatPanelRoot == null && chatCardBg != null) chatPanelRoot = chatCardBg.gameObject;
+
+            Font font = ChineseFontHelper.GetChineseFont();
+
+            // 1. 任务卡：标题栏右上角内置「收起 ▲」按钮 + 收起态迷你胶囊
+            if (taskCollapseButton == null && taskPanelRoot != null)
+            {
+                Transform btnParent = taskHeaderBg != null ? taskHeaderBg.transform : taskPanelRoot.transform;
+                if (taskHeaderBg != null && taskCountBadgeBg != null)
+                {
+                    RectTransform badgeRt = taskCountBadgeBg.rectTransform;
+                    badgeRt.anchoredPosition = new Vector2(-94f, 0f);
+                    badgeRt.sizeDelta = new Vector2(104f, 30f);
+                }
+                taskCollapseButton = CreateMiniPillButton(
+                    btnParent, "BtnCollapseTask", "收起 ▲", font, 14,
+                    new Color(0.24f, 0.54f, 0.40f, 0.94f), Color.white,
+                    new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                    new Vector2(-10f, 0f), new Vector2(76f, 30f));
+            }
+            if (taskMiniExpandButton == null)
+            {
+                taskMiniExpandButton = CreateMiniPillButton(
+                    transform, "TaskMiniPill", "☀ 任务 0/6 ▼", font, 16,
+                    new Color(0.98f, 0.96f, 0.89f, 0.96f), _textDark,
+                    new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(18f, -16f), new Vector2(168f, 42f));
+                taskMiniExpandText = taskMiniExpandButton.GetComponentInChildren<Text>();
+            }
+
+            // 2. 右上角状态卡：内置「收起 ▲」按钮 + 收起态迷你胶囊
+            if (statusCollapseButton == null && statusPanelRoot != null)
+            {
+                statusCollapseButton = CreateMiniPillButton(
+                    statusPanelRoot.transform, "BtnCollapseStatus", "收起 ▲", font, 14,
+                    new Color(0.35f, 0.52f, 0.64f, 0.92f), Color.white,
+                    new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                    new Vector2(-18f, -18f), new Vector2(78f, 28f));
+            }
+            if (statusMiniExpandButton == null)
+            {
+                statusMiniExpandButton = CreateMiniPillButton(
+                    transform, "StatusMiniPill", "● 设置 ▼", font, 16,
+                    new Color(0.98f, 0.96f, 0.89f, 0.96f), _textDark,
+                    new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                    new Vector2(-18f, -16f), new Vector2(126f, 42f));
+                statusMiniExpandText = statusMiniExpandButton.GetComponentInChildren<Text>();
+            }
+
+            // 3. 底部阿狸对话卡：内置「收起 ▼」按钮 + 收起态底部迷你胶囊（带阿狸头像与实时短消息）
+            if (chatCollapseButton == null && chatPanelRoot != null)
+            {
+                chatCollapseButton = CreateMiniPillButton(
+                    chatPanelRoot.transform, "BtnCollapseChat", "收起 ▼", font, 14,
+                    new Color(0.86f, 0.50f, 0.24f, 0.94f), Color.white,
+                    new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                    new Vector2(-22f, -20f), new Vector2(82f, 28f));
+            }
+            if (chatMiniExpandButton == null)
+            {
+                chatMiniExpandButton = CreateMiniPillButton(
+                    transform, "ChatMiniPill", _lastShortDialogue, font, 16,
+                    new Color(0.99f, 0.97f, 0.91f, 0.96f), _textDark,
+                    new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                    new Vector2(0f, 14f), new Vector2(460f, 46f));
+                chatMiniExpandText = chatMiniExpandButton.GetComponentInChildren<Text>();
+                if (chatMiniExpandText != null)
+                {
+                    RectTransform trt = chatMiniExpandText.rectTransform;
+                    trt.offsetMin = new Vector2(52f, 2f);
+                    trt.offsetMax = new Vector2(-14f, -2f);
+                    chatMiniExpandText.alignment = TextAnchor.MiddleLeft;
+                }
+
+                GameObject avObj = new GameObject("MiniAvatar");
+                avObj.transform.SetParent(chatMiniExpandButton.transform, false);
+                chatMiniAvatar = avObj.AddComponent<Image>();
+                RectTransform avRt = avObj.GetComponent<RectTransform>();
+                avRt.anchorMin = new Vector2(0f, 0.5f);
+                avRt.anchorMax = new Vector2(0f, 0.5f);
+                avRt.pivot = new Vector2(0f, 0.5f);
+                avRt.anchoredPosition = new Vector2(8f, 0f);
+                avRt.sizeDelta = new Vector2(34f, 34f);
+                if (_aliAvatarSprite != null)
+                {
+                    chatMiniAvatar.sprite = _aliAvatarSprite;
+                    chatMiniAvatar.preserveAspect = true;
+                    chatMiniAvatar.color = Color.white;
+                }
+                else
+                {
+                    chatMiniAvatar.sprite = UIStyleHelper.GetCircleSprite();
+                    chatMiniAvatar.color = _aliColor;
+                }
+            }
+
+            // 4. 全局一键收起/展开按钮（右上角顶部小胶囊，同步支持 Tab 键）
+            if (toggleAllHudButton == null)
+            {
+                toggleAllHudButton = CreateMiniPillButton(
+                    transform, "BtnToggleAllHud", "全收画面 (Tab)", font, 14,
+                    new Color(0.20f, 0.42f, 0.34f, 0.90f), Color.white,
+                    new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                    new Vector2(-154f, -16f), new Vector2(128f, 36f));
+                toggleAllHudText = toggleAllHudButton.GetComponentInChildren<Text>();
+            }
+
+            // 绑定点击事件
+            if (taskCollapseButton != null) taskCollapseButton.onClick.AddListener(() => SetTaskCollapsed(true));
+            if (taskMiniExpandButton != null) taskMiniExpandButton.onClick.AddListener(() => SetTaskCollapsed(false));
+            if (statusCollapseButton != null) statusCollapseButton.onClick.AddListener(() => SetStatusCollapsed(true));
+            if (statusMiniExpandButton != null) statusMiniExpandButton.onClick.AddListener(() => SetStatusCollapsed(false));
+            if (chatCollapseButton != null) chatCollapseButton.onClick.AddListener(() => SetChatCollapsed(true));
+            if (chatMiniExpandButton != null) chatMiniExpandButton.onClick.AddListener(() => SetChatCollapsed(false));
+            if (toggleAllHudButton != null) toggleAllHudButton.onClick.AddListener(ToggleAllPanelsCollapsed);
+        }
+
+        private static Button CreateMiniPillButton(
+            Transform parent, string name, string label, Font font, int fontSize,
+            Color bgColor, Color textColor,
+            Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot,
+            Vector2 anchoredPos, Vector2 size)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Image img = obj.AddComponent<Image>();
+            UIStyleHelper.ApplyPillStyle(img, bgColor, true);
+            Button btn = obj.AddComponent<Button>();
+
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+
+            GameObject txtObj = new GameObject("Text");
+            txtObj.transform.SetParent(obj.transform, false);
+            Text txt = txtObj.AddComponent<Text>();
+            txt.font = font;
+            txt.text = label;
+            txt.fontSize = fontSize;
+            txt.fontStyle = FontStyle.Bold;
+            txt.color = textColor;
+            txt.alignment = TextAnchor.MiddleCenter;
+            RectTransform trt = txtObj.GetComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(8f, 2f);
+            trt.offsetMax = new Vector2(-8f, -2f);
+
+            return btn;
+        }
+
+        public void SetTaskCollapsed(bool collapsed)
+        {
+            _taskCollapsed = collapsed;
+            RefreshCollapseVisuals();
+        }
+
+        public void SetStatusCollapsed(bool collapsed)
+        {
+            _statusCollapsed = collapsed;
+            RefreshCollapseVisuals();
+        }
+
+        public void SetChatCollapsed(bool collapsed)
+        {
+            _chatCollapsed = collapsed;
+            RefreshCollapseVisuals();
+        }
+
+        public void ToggleAllPanelsCollapsed()
+        {
+            bool allCollapsed = _taskCollapsed && _statusCollapsed && _chatCollapsed;
+            bool next = !allCollapsed;
+            _taskCollapsed = next;
+            _statusCollapsed = next;
+            _chatCollapsed = next;
+            RefreshCollapseVisuals();
+        }
+
+        private void RefreshCollapseVisuals()
+        {
+            if (taskPanelRoot != null) taskPanelRoot.SetActive(!_taskCollapsed);
+            if (taskMiniExpandButton != null) taskMiniExpandButton.gameObject.SetActive(_taskCollapsed);
+
+            if (statusPanelRoot != null) statusPanelRoot.SetActive(!_statusCollapsed);
+            if (statusMiniExpandButton != null) statusMiniExpandButton.gameObject.SetActive(_statusCollapsed);
+
+            if (chatPanelRoot != null) chatPanelRoot.SetActive(!_chatCollapsed);
+            if (chatMiniExpandButton != null) chatMiniExpandButton.gameObject.SetActive(_chatCollapsed);
+
+            // 动态调整「全收画面 (Tab)」胶囊的位置，避免与展开态右上角面板重叠
+            if (toggleAllHudButton != null)
+            {
+                RectTransform rt = toggleAllHudButton.GetComponent<RectTransform>();
+                if (rt != null)
+                {
+                    float statusW = 420f;
+                    if (statusPanelRoot != null)
+                    {
+                        RectTransform srt = statusPanelRoot.GetComponent<RectTransform>();
+                        if (srt != null && srt.sizeDelta.x > 100f) statusW = srt.sizeDelta.x;
+                    }
+                    float offsetX = _statusCollapsed ? -154f : -(statusW + 30f);
+                    rt.anchoredPosition = new Vector2(offsetX, -18f);
+                }
+            }
+            if (toggleAllHudText != null)
+            {
+                bool allCollapsed = _taskCollapsed && _statusCollapsed && _chatCollapsed;
+                toggleAllHudText.text = allCollapsed ? "展开界面 (Tab)" : "收起全部 (Tab)";
+            }
+
+            // 对话卡收起时，把交互提示条降到底部迷你条正上方，不挡中间农场视野
+            if (interactPromptRoot != null)
+            {
+                RectTransform prt = interactPromptRoot.GetComponent<RectTransform>();
+                if (prt != null)
+                {
+                    prt.anchoredPosition = new Vector2(0f, _chatCollapsed ? 72f : _promptExpandedY);
+                }
+            }
         }
 
         private void Update()
@@ -297,10 +558,17 @@ namespace GuduRehab.UI
             }
 
             Keyboard kb = Keyboard.current;
-            if (kb != null && fallbackInputField != null && fallbackInputField.isFocused &&
-                (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
+            if (kb != null)
             {
-                SendFromInputField();
+                bool typing = fallbackInputField != null && fallbackInputField.isFocused;
+                if (typing && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
+                {
+                    SendFromInputField();
+                }
+                else if (!typing && kb.tabKey.wasPressedThisFrame)
+                {
+                    ToggleAllPanelsCollapsed();
+                }
             }
         }
 
@@ -324,6 +592,10 @@ namespace GuduRehab.UI
             if (taskCountBadgeText != null)
             {
                 taskCountBadgeText.text = taskManager.AllTasksCompleted ? "★ 全部完成" : $"{doneCount} / {total}";
+            }
+            if (taskMiniExpandText != null)
+            {
+                taskMiniExpandText.text = taskManager.AllTasksCompleted ? "★ 任务完成 ▼" : $"☀ 任务 {doneCount}/{total} ▼";
             }
             if (taskCountBadgeBg != null)
             {
@@ -436,6 +708,10 @@ namespace GuduRehab.UI
             {
                 voiceIndicatorBg.color = recording ? _recordingVoiceColor : _idleVoiceColor;
             }
+            if (chatMiniExpandText != null && recording)
+            {
+                chatMiniExpandText.text = "● 正在录音中... 松开 V 键发送给阿狸";
+            }
         }
 
         private void HandleDialogueReceived(string speaker, string content)
@@ -451,6 +727,23 @@ namespace GuduRehab.UI
             if (dialogueBodyText != null)
             {
                 dialogueBodyText.text = content;
+            }
+
+            string brief = content ?? "";
+            if (brief.Length > 22) brief = brief.Substring(0, 22) + "…";
+            _lastShortDialogue = $"{(isPlayer ? "小奥" : "阿狸")}：{brief}  ▲";
+            if (chatMiniExpandText != null)
+            {
+                chatMiniExpandText.text = _lastShortDialogue;
+            }
+            if (chatMiniAvatar != null)
+            {
+                Sprite portrait = isPlayer ? _xiaoAoAvatarSprite : _aliAvatarSprite;
+                if (portrait != null)
+                {
+                    chatMiniAvatar.sprite = portrait;
+                    chatMiniAvatar.color = Color.white;
+                }
             }
         }
     }

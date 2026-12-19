@@ -358,11 +358,15 @@ namespace GuduRehab.AI
             OnDialogueReceived?.Invoke("阿狸", replyText);
             RehabDataManager.Instance?.RecordDialogue("阿狸", replyText, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
 
-            // 若识别到寻路/带路意图，立即让小狸出发带路前往目标（边说边带路，体验最自然！）
+            // 若识别到寻路/带路意图，立即让小狸出发带路前往目标；若只是口头提示某物体，也同步点亮该物体提示特效
             bool startedGuiding = false;
             if (taskMgr != null && finalGuideKind != GuideTargetKind.None)
             {
                 startedGuiding = taskMgr.TryStartAliGuide(finalGuideKind, out _);
+            }
+            if (!startedGuiding && taskMgr != null)
+            {
+                taskMgr.TriggerHintFromAliReply(replyText, finalGuideKind);
             }
             if (!startedGuiding)
             {

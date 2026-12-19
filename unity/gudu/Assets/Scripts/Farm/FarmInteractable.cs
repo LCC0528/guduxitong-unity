@@ -53,6 +53,7 @@ namespace GuduRehab.Farm
         private Vector3 _baseScale;
 
         private bool _highlighted;
+        private bool _hintEffectActive;
         private float _cooldownUntil;
         private bool _isPouring;
         private bool _isSowing;
@@ -226,10 +227,11 @@ namespace GuduRehab.Farm
 
             bool isApple = this is AppleItem;
             bool activeDiscoverable = CanInteract;
+            bool showStrongBreath = activeDiscoverable && (_hintEffectActive || _highlighted);
 
-            if (activeDiscoverable)
+            if (showStrongBreath)
             {
-                float speed = _highlighted ? 5.8f : 3.2f;
+                float speed = _highlighted ? 5.6f : 3.4f;
                 float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * speed + _breathPhase);
                 float smoothWave = wave * wave * (3f - 2f * wave);
 
@@ -237,14 +239,14 @@ namespace GuduRehab.Farm
                 float maxScale;
                 if (isApple)
                 {
-                    minScale = _highlighted ? 1.14f : 1.00f;
-                    maxScale = _highlighted ? 1.38f : 1.24f;
+                    minScale = _highlighted ? 1.12f : 1.00f;
+                    maxScale = _highlighted ? 1.36f : 1.26f;
                 }
                 else
                 {
-                    float focusedMax = Mathf.Max(highlightScaleMultiplier, 1.26f);
-                    minScale = _highlighted ? 1.10f : 1.00f;
-                    maxScale = _highlighted ? focusedMax : 1.17f;
+                    float focusedMax = Mathf.Max(highlightScaleMultiplier, 1.24f);
+                    minScale = _highlighted ? 1.08f : 1.00f;
+                    maxScale = _highlighted ? focusedMax : 1.19f;
                 }
 
                 float pulse = Mathf.Lerp(minScale, maxScale, smoothWave);
@@ -427,39 +429,46 @@ namespace GuduRehab.Farm
 
         private void UpdateDiscoveryBreathingAndCue()
         {
-            bool shouldShow = CanInteract;
+            bool canShowCue = CanInteract && _hintEffectActive;
             if ((propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag) && IsPickedUp)
             {
-                shouldShow = false;
+                canShowCue = false;
             }
             if (propMode == FarmPropMode.FlowerPatch && CurrentGrowthStage >= 2)
             {
-                shouldShow = false;
+                canShowCue = false;
             }
 
-            if (!shouldShow)
+            // 仅在「小狸提示」或「玩家超时未交互」时显示地面光环与星尘；平时仅靠近聚焦时给柔和自发光反馈
+            if (!canShowCue)
             {
                 SetDiscoveryCueVisible(false);
-                SetEmissionGlowIntensity(0f, Color.black);
+                if (CanInteract && _highlighted)
+                {
+                    float focusWave = 0.5f + 0.5f * Mathf.Sin(Time.time * 5.2f + _breathPhase);
+                    float maxFocusGlow = propMode == FarmPropMode.Windmill ? 0.14f : 0.42f;
+                    SetEmissionGlowIntensity(Mathf.Lerp(0.06f, maxFocusGlow, focusWave), GetDiscoveryAccentColor());
+                }
+                else
+                {
+                    SetEmissionGlowIntensity(0f, Color.black);
+                }
                 return;
             }
 
             SetDiscoveryCueVisible(true);
 
-            // 风车完成任务 6 后保持较柔和的可再次互动呼吸，其余待完成任务均保持明显发现呼吸
-            bool windmillAlreadyDone = propMode == FarmPropMode.Windmill &&
-                                       FarmTaskManager.Instance != null &&
-                                       FarmTaskManager.Instance.TaskWindmillDone;
-
-            float speed = _highlighted ? 5.8f : 3.2f;
+            float speed = _highlighted ? 5.6f : 3.4f;
             float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * speed + _breathPhase);
             float smooth = wave * wave * (3f - 2f * wave);
 
             Color accent = GetDiscoveryAccentColor();
 
-            // 1. 驱动物体材质暖光自发光呼吸
-            float minGlow = _highlighted ? 0.36f : (windmillAlreadyDone ? 0.04f : 0.10f);
-            float maxGlow = _highlighted ? 1.08f : (windmillAlreadyDone ? 0.24f : (this is AppleItem ? 0.68f : 0.56f));
+            // 1. 驱动物体材质柔和暖光自发光呼吸（大风车严格限幅避免塔身发白）
+            float minGlow = propMode == FarmPropMode.Windmill ? 0.03f : (_highlighted ? 0.22f : 0.08f);
+            float maxGlow = propMode == FarmPropMode.Windmill
+                ? (_highlighted ? 0.16f : 0.11f)
+                : (_highlighted ? 0.68f : (this is AppleItem ? 0.54f : 0.44f));
             SetEmissionGlowIntensity(Mathf.Lerp(minGlow, maxGlow, smooth), accent);
 
             // 2. 驱动地面光环 / 苹果星芒光晕呼吸与旋转
@@ -468,7 +477,7 @@ namespace GuduRehab.Farm
                 float baseRadius;
                 if (_discoveryUseBillboardGlint)
                 {
-                    baseRadius = _highlighted ? 1.15f : 0.88f;
+                    baseRadius = _highlighted ? 1.12f : 0.88f;
                     Camera cam = Camera.main;
                     if (cam != null)
                     {
@@ -477,21 +486,21 @@ namespace GuduRehab.Farm
                 }
                 else
                 {
-                    if (propMode == FarmPropMode.FlowerPatch) baseRadius = _highlighted ? 3.15f : 2.75f;
-                    else if (propMode == FarmPropMode.Windmill) baseRadius = _highlighted ? 3.35f : 2.85f;
-                    else if (this is FruitBasket) baseRadius = _highlighted ? 2.10f : 1.75f;
-                    else baseRadius = _highlighted ? 1.62f : 1.32f;
+                    if (propMode == FarmPropMode.FlowerPatch) baseRadius = _highlighted ? 2.35f : 2.05f;
+                    else if (propMode == FarmPropMode.Windmill) baseRadius = _highlighted ? 2.55f : 2.25f;
+                    else if (this is FruitBasket) baseRadius = _highlighted ? 1.85f : 1.55f;
+                    else baseRadius = _highlighted ? 1.48f : 1.22f;
 
-                    _discoveryRing.Rotate(Vector3.forward, (_highlighted ? 52f : 26f) * Time.deltaTime, Space.Self);
+                    _discoveryRing.Rotate(Vector3.forward, (_highlighted ? 48f : 26f) * Time.deltaTime, Space.Self);
                 }
 
-                float scaleBreath = baseRadius * Mathf.Lerp(0.88f, 1.16f, smooth);
+                float scaleBreath = baseRadius * Mathf.Lerp(0.88f, 1.15f, smooth);
                 _discoveryRing.localScale = new Vector3(scaleBreath, scaleBreath, 1f);
 
-                float alphaMin = _highlighted ? 0.62f : (windmillAlreadyDone ? 0.18f : 0.36f);
-                float alphaMax = _highlighted ? 1.00f : (windmillAlreadyDone ? 0.44f : 0.88f);
+                float alphaMin = _highlighted ? 0.48f : 0.28f;
+                float alphaMax = _highlighted ? 0.86f : 0.72f;
                 float alpha = Mathf.Lerp(alphaMin, alphaMax, smooth);
-                float hdrMul = _highlighted ? 1.55f : 1.28f;
+                float hdrMul = _highlighted ? 1.38f : 1.18f;
                 Color ringColor = new Color(accent.r * hdrMul, accent.g * hdrMul, accent.b * hdrMul, alpha);
                 _discoveryRingMat.color = ringColor;
                 if (_discoveryRingMat.HasProperty("_BaseColor"))
@@ -506,9 +515,8 @@ namespace GuduRehab.Farm
                 var main = _discoverySparkles.main;
                 main.startColor = new ParticleSystem.MinMaxGradient(accent, Color.white);
                 var em = _discoverySparkles.emission;
-                float baseRate = _discoveryUseBillboardGlint ? 3.5f : (propMode == FarmPropMode.FlowerPatch ? 7.5f : 5.5f);
-                if (windmillAlreadyDone) baseRate = 2.5f;
-                em.rateOverTime = _highlighted ? baseRate * 2.1f : baseRate;
+                float baseRate = _discoveryUseBillboardGlint ? 4.0f : (propMode == FarmPropMode.FlowerPatch ? 6.5f : 5.0f);
+                em.rateOverTime = _highlighted ? baseRate * 1.8f : baseRate;
             }
         }
 
@@ -541,6 +549,16 @@ namespace GuduRehab.Farm
         {
             _highlighted = highlighted;
         }
+
+        /// <summary>
+        /// 由小狸主动提示或玩家超过数秒未交互时触发：开启/关闭明显的呼吸发光、地面光环与升空星尘引导特效。
+        /// </summary>
+        public void SetHintEffectActive(bool active)
+        {
+            _hintEffectActive = active;
+        }
+
+        public bool IsHintEffectActive => _hintEffectActive;
 
         public virtual string GetPromptText()
         {
@@ -903,6 +921,7 @@ namespace GuduRehab.Farm
             _isBoostingWindmill = false;
             _cooldownUntil = 0f;
             SetHighlighted(false);
+            SetHintEffectActive(false);
 
             if (propMode == FarmPropMode.WateringCan || propMode == FarmPropMode.SeedBag)
             {

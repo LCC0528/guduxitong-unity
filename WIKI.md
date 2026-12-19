@@ -122,6 +122,9 @@
 
 ## 6. 最近变更日志（Changelog）
 
+- **2026-12-19（第 10 轮：按需分级特效提示 + 三大 HUD 面板独立折叠与 Tab 一键全收 + 防裁切紧凑排版）**：
+  - **按需分级提示特效（避免常态杂乱遮挡）**：改造 `FarmInteractable.cs`、`FarmTaskManager.cs` 与 `VoiceChatController.cs`，平时农场保持自然清爽无满地大光环；仅在 **① 小狸主动提示/带路指向某交互物** 或 **② 玩家超过 `8` 秒（`idleHintDelaySeconds` 可调）未完成新交互** 时，才为目标交互物体开启明显呼吸缩放 + 适度暖光自发光（大风车限幅防发白）+ 精致地面光环 + 升空微光星尘，交互完成即自动熄灭并重置计时。
+  - **HUD 独立收起 + 一键全收（`Tab`）+ 防裁切排版**：在 `FarmHUDController.cs` 与 `FarmSceneBuilder.cs` 中为左上任务卡、右上状态卡、底部阿狸对话卡分别加入「收起」按钮与收起态迷你胶囊（对话卡收起时仍保留阿狸小头像与实时录音/最新简讯显示，并将 `InteractPrompt` 自动降至底部上方）；新增右上角「收起全部 / 展开界面（`Tab`）」一键切换；同时将 `CanvasScaler.matchWidthOrHeight` 调整为 `0` 并收紧三大卡片尺寸，彻底消除窄屏/小窗下边缘裁切与挡画面问题。
 - **2026-12-19（第 9 轮：绘本风 UI 精灵升级 + 蝴蝶流光尾迹 + 指引光柱信标 + 可交互物体高可见度呼吸发光）**：
   - **绘本风 UI 贴图与 HUD 升级**：在 `unity/gudu/Assets/Resources/UI/` 生成 12 张治愈水彩绘本风 PNG 精灵（阿狸/小奥圆框插画头像、6 项专属任务插画圆标、太阳嫩芽标题徽章、木纹奶油 9-Slice 卡片底板、嫩绿标题横幅与立体高光胶囊按钮）；升级 `UIStyleHelper.cs`（自动兼容 Sprite/Texture2D 九宫格加载并内置 `FarmVfxHelper` URP 特效纹理/网格工厂）、`FarmHUDController.cs`（任务图标、插画头像切换、Toast/提示条微动效）与 `FarmSceneBuilder.cs`（自动配置 Sprite/9-Slice 导入参数与宽敞绘本 HUD 布局）。
   - **蝴蝶飞舞流光特效**：在 `FarmTaskManager.cs` 中为全部 4 只振翅蝴蝶挂载差异化柔和糖果色 URP Additive `TrailRenderer` 流光尾迹与世界空间飘散四角星尘 `ParticleSystem`。
