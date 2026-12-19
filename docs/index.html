@@ -16,7 +16,7 @@
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">🦊</div>
         <div class="brand-text">
-          <h1>小奥与阿狸 · 智能评估与康复平台</h1>
+          <h1 id="brand-title">小奥与阿狸 · 智能评估与康复平台</h1>
           <p>Unity 3D 阳光农场行为训练 ⇄ Web 心理陪伴、评估看板与处方中心</p>
         </div>
       </div>
@@ -24,7 +24,7 @@
       <nav class="tab-switcher" role="tablist" aria-label="视角切换">
         <button class="tab-btn active" id="tab-btn-child" role="tab" aria-selected="true" data-tab="child">
           <span class="tab-icon">🌤️</span>
-          <span>阿狸心理陪伴与评估室</span>
+          <span id="tab-label-child">阿狸心理陪伴与评估室</span>
         </button>
         <button class="tab-btn" id="tab-btn-caregiver" role="tab" aria-selected="false" data-tab="caregiver">
           <span class="tab-icon">📊</span>
@@ -73,8 +73,8 @@
           <article class="card avatar-card">
             <div class="card-header-row">
               <div>
-                <h2 class="card-title">小伙伴 · 阿狸</h2>
-                <p class="card-subtitle" id="ali-mood-caption">温和陪伴中 · 随时准备听小奥说话</p>
+                <h2 class="card-title" id="ali-card-title">小伙伴 · 阿狸</h2>
+                <p class="card-subtitle" id="ali-mood-caption">温和陪伴中 · 随时准备倾听</p>
               </div>
               <label class="tts-toggle" title="用浏览器语音轻声朗读阿狸的回复">
                 <input type="checkbox" id="toggle-tts" />
@@ -231,7 +231,7 @@
             <div class="card-header-row">
               <div>
                 <h3 class="card-title">🌻 Unity 阳光农场记忆联动</h3>
-                <p class="card-subtitle">导入农场档案后，阿狸会记住小奥刚才的表现</p>
+                <p class="card-subtitle" id="memory-card-subtitle">导入农场档案后，阿狸会记住小奥刚才的表现</p>
               </div>
               <span class="tag tag-green" id="memory-sync-tag">等待档案</span>
             </div>
@@ -257,7 +257,7 @@
             <div class="card-header-row">
               <div>
                 <h2 class="card-title">温暖倾诉对话室</h2>
-                <p class="card-subtitle">支持打字或语音，阿狸会温柔倾听并记住农场里的点点滴滴</p>
+                <p class="card-subtitle" id="chat-card-subtitle">支持打字或语音，阿狸会温柔倾听并记住农场里的点点滴滴</p>
               </div>
               <div class="header-mini-actions">
                 <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-chat">清空对话</button>
@@ -329,7 +329,7 @@
 
             <div class="advice-grid">
               <div class="advice-box advice-child">
-                <h4>🌟 给小奥的暖心鼓励卡</h4>
+                <h4 id="assess-child-title">🌟 给小奥的暖心鼓励卡</h4>
                 <p id="assess-child-advice">你今天很勇敢，愿意一步一步探索阳光农场，阿狸会一直陪着你慢慢来哦！</p>
               </div>
               <div class="advice-box advice-caregiver">
@@ -385,7 +385,7 @@
             <span class="kpi-sub" id="kpi-avg-duration">单任务平均：--</span>
           </div>
           <div class="kpi-card">
-            <span class="kpi-label">按 V 主动求助阿狸</span>
+            <span class="kpi-label" id="kpi-help-label">按 V 主动求助阿狸</span>
             <strong class="kpi-value" id="kpi-help">0 次</strong>
             <span class="kpi-sub" id="kpi-help-note">求助是积极的社交信号</span>
           </div>

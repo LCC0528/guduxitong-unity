@@ -998,6 +998,16 @@
           demoCopy.user.nickname = profile.nickname;
           demoCopy.user.companion_name = profile.companion_name;
           demoCopy.user.age = profile.age;
+          demoCopy.rehab_tasks.forEach((t) => {
+            t.user_uid = profile.uid;
+            if (t.task_name) t.task_name = t.task_name.replace(/阿狸/g, profile.companion_name);
+          });
+          demoCopy.dialogue_logs.forEach((d) => {
+            d.user_uid = profile.uid;
+            d.speaker = d.speaker === "阿狸" ? profile.companion_name : profile.nickname;
+            d.content = d.content.replace(/小奥/g, profile.nickname).replace(/阿狸/g, profile.companion_name);
+            d.task_context = d.task_context.replace(/阿狸/g, profile.companion_name);
+          });
         }
         applyUnityArchive(demoCopy, "阳光农场演示样例档案", true);
       });
@@ -1368,7 +1378,9 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
 
     document.querySelectorAll(".chip-btn").forEach((chip) => {
       chip.addEventListener("click", () => {
-        sendChatMessage(chip.dataset.prompt);
+        const profile = getActiveProfile();
+        const comp = profile?.companion_name || "阿狸";
+        sendChatMessage((chip.dataset.prompt || "").replace(/阿狸/g, comp));
       });
     });
 
@@ -1521,15 +1533,17 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
       ? `在农场「${TASK_LABELS[s.slowestTask.task_code] || s.slowestTask.task_name}」环节用时相对较长（${Number(s.slowestTask.duration_sec).toFixed(1)}s），下轮可在「任务处方」中适当降低目标数量或选用「超温柔分步拆解」语气。`
       : "建议结合 Unity 农场训练档案进行双端联合评估，以获取更具体的生活技能任务观察参考。";
 
+    const nick = profile?.nickname || "小奥";
+    const comp = profile?.companion_name || "阿狸";
     return {
       mood_label,
       emotion_state,
       scores,
       keywords: keywords.slice(0, 5),
-      summary: `${archiveDesc}孩子整体处于「${mood_label}」状态。面对伙伴阿狸具备良好的互动安全感（${scores.safety}分）与沟通意愿（${scores.social}分），能够通过简短语言或求助行为表达当下需求。`,
+      summary: `${archiveDesc}${nick}整体处于「${mood_label}」状态。面对伙伴${comp}具备良好的互动安全感（${scores.safety}分）与沟通意愿（${scores.social}分），能够通过简短语言或求助行为表达当下需求。`,
       child_suggestion: hasTension
-        ? "觉得紧张或有点累的时候，告诉阿狸是非常厉害的做法哦！我们慢慢呼吸，下一轮农场先玩你最喜欢的花田和大风车吧！"
-        : "小奥今天表现太棒啦！你一步一步完成了农场小任务，还愿意把心情告诉阿狸，送你一朵大大的阳光小红花！",
+        ? `觉得紧张、不开心或有点累的时候，告诉${comp}是非常厉害的做法哦！我们慢慢呼吸，下一轮农场先玩你最喜欢的花田和大风车吧！`
+        : `${nick}今天表现太棒啦！你一步一步完成了农场小任务，还愿意把心情告诉${comp}，送你一朵大大的阳光小红花！`,
       caregiver_advice: `${slowestAdvice} 日常可延续“先肯定情绪、再拆解单一步骤”的互动节奏，强化孩子主动求助后的正向反馈。`,
       source_badge: s ? `已融合 Unity ${Math.min(s.uniqueTaskCount, 6)} 项行为记录（演示分析）` : "纯对话评估（演示分析）",
     };
@@ -1965,6 +1979,7 @@ ${transcript || "暂无额外对话"}
         profile.companion_name = obj.child_profile.companion_name;
         saveProfilesStore();
         renderProfileSwitcher();
+        renderProfileNameBindings(profile);
       }
     }
     return obj;
@@ -2161,10 +2176,28 @@ ${transcript || "暂无额外对话"}
   }
 
   // ==================== Active Profile Full UI Sync ====================
+  function renderProfileNameBindings(profile) {
+    if (!profile) return;
+    const nick = profile.nickname || "新朋友";
+    const comp = profile.companion_name || "阿狸";
+
+    document.title = `${nick}与${comp} · 孤独症儿童智能评估与社会适应康复平台`;
+    $("brand-title").textContent = `${nick}与${comp} · 智能评估与康复平台`;
+    $("tab-label-child").textContent = `${comp}心理陪伴与评估室`;
+    $("ali-card-title").textContent = `小伙伴 · ${comp}`;
+    $("memory-card-subtitle").textContent = `导入农场档案后，${comp}会记住${nick}刚才的表现`;
+    $("btn-start-farm-chat").textContent = `💬 让${comp}结合农场经历主动开启对话`;
+    $("chat-card-subtitle").textContent = `支持打字或语音，${comp}会温柔倾听并记住农场里的点点滴滴`;
+    $("chat-input").placeholder = `和${nick}的小伙伴${comp}说点什么吧...（按 Enter 发送）`;
+    $("assess-child-title").textContent = `🌟 给${nick}的暖心鼓励卡`;
+    $("kpi-help-label").textContent = `按 V 主动求助${comp}`;
+  }
+
   function syncUIForActiveProfile() {
     const profile = getActiveProfile();
     if (!profile) return;
 
+    renderProfileNameBindings(profile);
     renderProfileSwitcher();
     renderArchiveStatusStrip();
     renderFarmMemoryCard();
