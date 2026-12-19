@@ -299,6 +299,7 @@ namespace GuduRehab.UI
 
             IsProfileModalOpen = false;
             EnsureCollapsibleControls();
+            ApplyCleanLayoutPolish();
             RefreshTaskPanel();
             RefreshCollapseVisuals();
             RefreshBgmButtonVisual(taskManager != null && taskManager.IsBgmMuted);
@@ -359,10 +360,10 @@ namespace GuduRehab.UI
             if (statusCollapseButton == null && statusPanelRoot != null)
             {
                 statusCollapseButton = CreateMiniPillButton(
-                    statusPanelRoot.transform, "BtnCollapseStatus", "收起 ▲", font, 14,
+                    statusPanelRoot.transform, "BtnCollapseStatus", "收起 ▲", font, 13,
                     new Color(0.35f, 0.52f, 0.64f, 0.92f), Color.white,
                     new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                    new Vector2(-18f, -18f), new Vector2(78f, 28f));
+                    new Vector2(-16f, -17f), new Vector2(74f, 26f));
             }
             if (statusMiniExpandButton == null)
             {
@@ -421,14 +422,14 @@ namespace GuduRehab.UI
                 }
             }
 
-            // 4. 全局一键收起/展开按钮 + 温暖农场 BGM 音乐开关（同步支持 Tab / M 快捷键）
+            // 4. 全局一键收起/展开按钮 + 温暖农场 BGM 音乐开关 + 档案管理按钮（统一宽 132px 对齐）
             if (toggleAllHudButton == null)
             {
                 toggleAllHudButton = CreateMiniPillButton(
                     transform, "BtnToggleAllHud", "收起全部 (Tab)", font, 14,
                     new Color(0.20f, 0.42f, 0.34f, 0.90f), Color.white,
                     new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                    new Vector2(-154f, -18f), new Vector2(126f, 36f));
+                    new Vector2(-154f, -18f), new Vector2(132f, 34f));
                 toggleAllHudText = toggleAllHudButton.GetComponentInChildren<Text>();
             }
             if (bgmToggleButton == null)
@@ -437,16 +438,16 @@ namespace GuduRehab.UI
                     transform, "BtnToggleBgm", "♪ 音乐开 (M)", font, 14,
                     new Color(0.86f, 0.56f, 0.22f, 0.92f), Color.white,
                     new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                    new Vector2(-288f, -18f), new Vector2(110f, 36f));
+                    new Vector2(-294f, -18f), new Vector2(132f, 34f));
                 bgmToggleText = bgmToggleButton.GetComponentInChildren<Text>();
             }
             if (profileManagerButton == null)
             {
                 profileManagerButton = CreateMiniPillButton(
-                    transform, "BtnProfileManager", "👤 小奥 · 档案", font, 14,
+                    transform, "BtnProfileManager", "◆ 小奥 · 档案", font, 14,
                     new Color(0.24f, 0.52f, 0.78f, 0.94f), Color.white,
                     new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                    new Vector2(-406f, -18f), new Vector2(126f, 36f));
+                    new Vector2(-434f, -18f), new Vector2(132f, 34f));
                 profileManagerButtonText = profileManagerButton.GetComponentInChildren<Text>();
             }
 
@@ -519,7 +520,7 @@ namespace GuduRehab.UI
             hRt.offsetMin = new Vector2(22f, -70f);
             hRt.offsetMax = new Vector2(-22f, -20f);
 
-            CreateModalText(headerObj.transform, "Title", "👤 玩家个人档案管理（多人独立存储 · 绝不串档）", font, 19, FontStyle.Bold,
+            CreateModalText(headerObj.transform, "Title", "◆ 玩家个人档案管理（多人独立存储 · 绝不串档）", font, 19, FontStyle.Bold,
                 new Color(0.16f, 0.44f, 0.30f, 1f), new Vector2(18f, -9f), new Vector2(520f, 32f), TextAnchor.MiddleLeft);
 
             Button closeBtn = CreateMiniPillButton(
@@ -545,7 +546,7 @@ namespace GuduRehab.UI
                 _textDark, new Vector2(14f, -8f), new Vector2(624f, 24f), TextAnchor.MiddleLeft);
 
             Button exportBtn = CreateMiniPillButton(
-                infoStrip.transform, "BtnExportSession", "📤 导出本轮独立快照", font, 14,
+                infoStrip.transform, "BtnExportSession", "↗ 导出本轮独立快照", font, 14,
                 new Color(0.22f, 0.58f, 0.42f, 1f), Color.white,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                 new Vector2(14f, 8f), new Vector2(182f, 30f));
@@ -554,7 +555,8 @@ namespace GuduRehab.UI
                 string path = RehabDataManager.Instance?.ExportCurrentSessionSnapshot();
                 if (!string.IsNullOrEmpty(path))
                 {
-                    ShowToast($"已导出本轮独立档案：database/exports/{System.IO.Path.GetFileName(path)}");
+                    string shortFile = ShortenMiddle(System.IO.Path.GetFileName(path), 30);
+                    ShowToast($"已导出本轮快照：{shortFile}（exports）");
                 }
                 else
                 {
@@ -563,7 +565,7 @@ namespace GuduRehab.UI
             });
 
             Button clearBtn = CreateMiniPillButton(
-                infoStrip.transform, "BtnClearCurrent", "🧹 清空当前档案记录", font, 14,
+                infoStrip.transform, "BtnClearCurrent", "↺ 清空当前档案记录", font, 14,
                 new Color(0.86f, 0.52f, 0.24f, 1f), Color.white,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                 new Vector2(208f, 8f), new Vector2(178f, 30f));
@@ -844,6 +846,120 @@ namespace GuduRehab.UI
             }
         }
 
+        /// <summary>
+        /// 运行时自动修正右上角状态卡与顶部 Toast 的间距、单行自适应与防重叠，无需重新生成场景即刻生效。
+        /// </summary>
+        private void ApplyCleanLayoutPolish()
+        {
+            if (statusPanelRoot != null)
+            {
+                RectTransform srt = statusPanelRoot.GetComponent<RectTransform>();
+                if (srt != null)
+                {
+                    srt.anchoredPosition = new Vector2(-18f, -16f);
+                    srt.sizeDelta = new Vector2(436f, 156f);
+                }
+            }
+
+            if (keyStatusDot != null)
+            {
+                RectTransform drt = keyStatusDot.rectTransform;
+                drt.anchoredPosition = new Vector2(20f, -25f);
+                drt.sizeDelta = new Vector2(12f, 12f);
+            }
+
+            if (keyStatusText != null)
+            {
+                RectTransform krt = keyStatusText.rectTransform;
+                krt.anchoredPosition = new Vector2(38f, -17f);
+                krt.sizeDelta = new Vector2(298f, 28f);
+                keyStatusText.fontSize = 15;
+                keyStatusText.alignment = TextAnchor.MiddleLeft;
+                keyStatusText.resizeTextForBestFit = true;
+                keyStatusText.resizeTextMinSize = 11;
+                keyStatusText.resizeTextMaxSize = 15;
+                keyStatusText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                keyStatusText.verticalOverflow = VerticalWrapMode.Truncate;
+            }
+
+            if (archiveStatusText != null)
+            {
+                RectTransform art = archiveStatusText.rectTransform;
+                art.anchoredPosition = new Vector2(20f, -54f);
+                art.sizeDelta = new Vector2(396f, 26f);
+                archiveStatusText.fontSize = 13;
+                archiveStatusText.alignment = TextAnchor.MiddleLeft;
+                archiveStatusText.resizeTextForBestFit = true;
+                archiveStatusText.resizeTextMinSize = 10;
+                archiveStatusText.resizeTextMaxSize = 13;
+                archiveStatusText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                archiveStatusText.verticalOverflow = VerticalWrapMode.Truncate;
+            }
+
+            if (reloadKeysButton != null)
+            {
+                RectTransform rrt = reloadKeysButton.GetComponent<RectTransform>();
+                if (rrt != null)
+                {
+                    rrt.anchoredPosition = new Vector2(20f, -96f);
+                    rrt.sizeDelta = new Vector2(190f, 38f);
+                }
+            }
+
+            if (restartButton != null)
+            {
+                RectTransform brt = restartButton.GetComponent<RectTransform>();
+                if (brt != null)
+                {
+                    brt.anchoredPosition = new Vector2(226f, -96f);
+                    brt.sizeDelta = new Vector2(190f, 38f);
+                }
+            }
+
+            if (toastRoot != null)
+            {
+                RectTransform trt = toastRoot.GetComponent<RectTransform>();
+                if (trt != null)
+                {
+                    trt.anchoredPosition = new Vector2(-32f, -18f);
+                    trt.sizeDelta = new Vector2(560f, 48f);
+                }
+            }
+
+            if (toastText != null)
+            {
+                RectTransform txtRt = toastText.rectTransform;
+                txtRt.anchorMin = Vector2.zero;
+                txtRt.anchorMax = Vector2.one;
+                txtRt.offsetMin = new Vector2(26f, 6f);
+                txtRt.offsetMax = new Vector2(-26f, -6f);
+                toastText.fontSize = 17;
+                toastText.alignment = TextAnchor.MiddleCenter;
+                toastText.resizeTextForBestFit = true;
+                toastText.resizeTextMinSize = 12;
+                toastText.resizeTextMaxSize = 17;
+                toastText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                toastText.verticalOverflow = VerticalWrapMode.Truncate;
+            }
+        }
+
+        private static string ShortenMiddle(string text, int maxLen)
+        {
+            if (string.IsNullOrEmpty(text) || text.Length <= maxLen) return text ?? "";
+            int head = Mathf.Max(6, (maxLen - 3) * 2 / 3);
+            int tail = Mathf.Max(4, maxLen - 3 - head);
+            return text.Substring(0, head) + "..." + text.Substring(text.Length - tail);
+        }
+
+        private static string FormatCompactArchiveLabel(string nickname, string relativePath)
+        {
+            string fileName = string.IsNullOrEmpty(relativePath)
+                ? "rehab_archive.json"
+                : System.IO.Path.GetFileName(relativePath.Replace('\\', '/'));
+            string shortFile = ShortenMiddle(fileName, 28);
+            return $"档案[{nickname}]：{shortFile}";
+        }
+
         private void SyncActiveProfileVisuals()
         {
             RehabDataManager dm = RehabDataManager.Instance;
@@ -852,7 +968,7 @@ namespace GuduRehab.UI
             if (profileManagerButtonText != null)
             {
                 string shortName = name.Length > 4 ? name.Substring(0, 4) : name;
-                profileManagerButtonText.text = $"👤 {shortName} · 档案";
+                profileManagerButtonText.text = $"◆ {shortName} · 档案";
             }
             if (playerController != null)
             {
@@ -860,7 +976,7 @@ namespace GuduRehab.UI
             }
             if (archiveStatusText != null && dm != null)
             {
-                archiveStatusText.text = $"档案[{name}]：{dm.GetArchiveRelativeDisplayPath()}";
+                archiveStatusText.text = FormatCompactArchiveLabel(name, dm.GetArchiveRelativeDisplayPath());
             }
         }
 
@@ -982,8 +1098,8 @@ namespace GuduRehab.UI
                 {
                     // 展开态下排在「收起全部」正下方，收起态下并排在「展开界面」左侧，绝不碰顶部 Toast
                     brt.anchoredPosition = _statusCollapsed
-                        ? new Vector2(toggleOffsetX - 134f, -18f)
-                        : new Vector2(toggleOffsetX, -62f);
+                        ? new Vector2(toggleOffsetX - 140f, -18f)
+                        : new Vector2(toggleOffsetX, -60f);
                 }
             }
             if (profileManagerButton != null)
@@ -992,8 +1108,8 @@ namespace GuduRehab.UI
                 if (prt != null)
                 {
                     prt.anchoredPosition = _statusCollapsed
-                        ? new Vector2(toggleOffsetX - 252f, -18f)
-                        : new Vector2(toggleOffsetX, -106f);
+                        ? new Vector2(toggleOffsetX - 280f, -18f)
+                        : new Vector2(toggleOffsetX, -102f);
                 }
             }
             if (toggleAllHudText != null)
@@ -1181,7 +1297,19 @@ namespace GuduRehab.UI
         private void ShowToast(string message)
         {
             if (toastRoot == null || toastText == null) return;
-            toastText.text = "★ " + message;
+            string cleanMsg = string.IsNullOrEmpty(message) ? "" : message.Replace("\n", " ");
+            // 使用不换行空格避免 ★ 单独留在首行，同时按长度动态适配胶囊尺寸且不碰左右侧面板
+            toastText.text = "★\u00A0" + cleanMsg;
+
+            RectTransform trt = toastRoot.GetComponent<RectTransform>();
+            if (trt != null)
+            {
+                float estWidth = Mathf.Clamp(cleanMsg.Length * 18f + 92f, 340f, 600f);
+                float estHeight = cleanMsg.Length > 32 ? 58f : 48f;
+                trt.anchoredPosition = new Vector2(-32f, -18f);
+                trt.sizeDelta = new Vector2(estWidth, estHeight);
+            }
+
             toastRoot.SetActive(true);
             _toastHideAt = Time.time + 4.5f;
             _toastPopTimer = 0.28f;
@@ -1207,11 +1335,11 @@ namespace GuduRehab.UI
                 RehabDataManager dm = RehabDataManager.Instance;
                 if (dm != null)
                 {
-                    archiveStatusText.text = $"档案[{dm.ActiveNickname}]：{dm.GetArchiveRelativeDisplayPath()}";
+                    archiveStatusText.text = FormatCompactArchiveLabel(dm.ActiveNickname, dm.GetArchiveRelativeDisplayPath());
                 }
                 else
                 {
-                    archiveStatusText.text = "档案已同步：database/rehab_archive.json";
+                    archiveStatusText.text = "档案已同步：rehab_archive.json";
                 }
             }
         }

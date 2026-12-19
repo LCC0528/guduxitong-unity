@@ -2229,40 +2229,54 @@ namespace GuduRehab.EditorTools
                 new Vector2(22f, -340f), new Vector2(492f, 48f), TextAnchor.UpperLeft);
 
             // =================================================================
-            // 2. 右上角：紧凑 AI 状态与操作卡（防裁切，支持一键收起）
+            // 2. 右上角：紧凑 AI 状态与操作卡（防裁切、单行自适应防重叠）
             // =================================================================
             RectTransform statusPanel = CreatePanel(canvasObj.transform, "StatusPanel",
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-18f, -16f), new Vector2(420f, 148f), cardIvory);
+                new Vector2(-18f, -16f), new Vector2(436f, 156f), cardIvory);
             hud.statusCardBg = statusPanel.GetComponent<Image>();
             hud.statusPanelRoot = statusPanel.gameObject;
 
             RectTransform dot = CreatePanel(statusPanel, "StatusDot",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(22f, -26f), new Vector2(14f, 14f), new Color(0.22f, 0.66f, 0.42f, 1f));
+                new Vector2(20f, -25f), new Vector2(12f, 12f), new Color(0.22f, 0.66f, 0.42f, 1f));
             hud.keyStatusDot = dot.GetComponent<Image>();
 
-            hud.keyStatusText = CreateText(statusPanel, "KeyStatus", "AI 状态读取中...", uiFont, 16, FontStyle.Bold, darkText,
-                new Vector2(44f, -18f), new Vector2(268f, 30f), TextAnchor.MiddleLeft);
+            hud.keyStatusText = CreateText(statusPanel, "KeyStatus", "AI 状态读取中...", uiFont, 15, FontStyle.Bold, darkText,
+                new Vector2(38f, -17f), new Vector2(298f, 28f), TextAnchor.MiddleLeft);
+            hud.keyStatusText.resizeTextForBestFit = true;
+            hud.keyStatusText.resizeTextMinSize = 11;
+            hud.keyStatusText.resizeTextMaxSize = 15;
+            hud.keyStatusText.verticalOverflow = VerticalWrapMode.Truncate;
 
-            hud.archiveStatusText = CreateText(statusPanel, "ArchiveStatus", "档案已同步：database/rehab_archive.json", uiFont, 15, FontStyle.Normal, accentGreen,
-                new Vector2(22f, -52f), new Vector2(376f, 26f), TextAnchor.MiddleLeft);
+            hud.archiveStatusText = CreateText(statusPanel, "ArchiveStatus", "档案已同步：rehab_archive.json", uiFont, 13, FontStyle.Normal, accentGreen,
+                new Vector2(20f, -54f), new Vector2(396f, 26f), TextAnchor.MiddleLeft);
+            hud.archiveStatusText.resizeTextForBestFit = true;
+            hud.archiveStatusText.resizeTextMinSize = 10;
+            hud.archiveStatusText.resizeTextMaxSize = 13;
+            hud.archiveStatusText.verticalOverflow = VerticalWrapMode.Truncate;
 
             hud.reloadKeysButton = CreateButton(statusPanel, "BtnReloadKeys", "重载密钥", uiFont, 16,
-                new Color(0.27f, 0.57f, 0.78f, 1f), Color.white, new Vector2(22f, -86f), new Vector2(178f, 40f));
+                new Color(0.27f, 0.57f, 0.78f, 1f), Color.white, new Vector2(20f, -96f), new Vector2(190f, 38f));
 
             hud.restartButton = CreateButton(statusPanel, "BtnRestart", "重新开始本轮", uiFont, 16,
-                accentOrange, Color.white, new Vector2(216f, -86f), new Vector2(182f, 40f));
+                accentOrange, Color.white, new Vector2(226f, -96f), new Vector2(190f, 38f));
 
             // =================================================================
-            // 3. 中上方：柔和圆角 Toast 鼓励条
+            // 3. 中上方：柔和圆角 Toast 鼓励条（单行自适应 + 宽边距防溢出）
             // =================================================================
             RectTransform toastPanel = CreatePanel(canvasObj.transform, "ToastPanel",
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -20f), new Vector2(680f, 50f), new Color(0.19f, 0.58f, 0.38f, 0.97f));
+                new Vector2(-32f, -18f), new Vector2(560f, 48f), new Color(0.19f, 0.58f, 0.38f, 0.97f));
             hud.toastRoot = toastPanel.gameObject;
             hud.toastBg = toastPanel.GetComponent<Image>();
-            hud.toastText = CreateStretchedText(toastPanel, "ToastText", "", uiFont, 19, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            hud.toastText = CreateStretchedText(toastPanel, "ToastText", "", uiFont, 17, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            hud.toastText.rectTransform.offsetMin = new Vector2(26f, 6f);
+            hud.toastText.rectTransform.offsetMax = new Vector2(-26f, -6f);
+            hud.toastText.resizeTextForBestFit = true;
+            hud.toastText.resizeTextMinSize = 12;
+            hud.toastText.resizeTextMaxSize = 17;
+            hud.toastText.verticalOverflow = VerticalWrapMode.Truncate;
 
             // =================================================================
             // 4. 画面中下方：靠近物品交互胶囊提示（对话卡收起时自动降到底部）
