@@ -87,6 +87,15 @@ namespace GuduRehab.Farm
             OnTaskStateChanged?.Invoke();
         }
 
+        public void NotifyBonusInteraction(string toastMessage)
+        {
+            _stageInteractions++;
+            if (!string.IsNullOrEmpty(toastMessage))
+            {
+                OnSystemToast?.Invoke(toastMessage);
+            }
+        }
+
         public void NotifyGreetedAli()
         {
             if (TaskGreetDone) return;

@@ -95,8 +95,8 @@ namespace GuduRehab.EditorTools
             AliCompanion ali = BuildAliCompanion(new Vector3(-0.6f, 0f, -1.2f),
                 player.transform, matAliOrange, matAliCream, matDark, uiFont);
 
-            // 7. 创建收获果篮（在阿狸身旁）
-            FruitBasket basket = BuildFruitBasket(new Vector3(1.5f, 0f, -1.3f), matWood, matWoodLight, matApple);
+            // 7. 创建收获果篮（优先使用 Assets/Art/Models/篮子 真实 3D 模型）
+            FruitBasket basket = BuildFruitBasket(new Vector3(1.65f, 0f, -1.35f), matWood, matWoodLight, matApple);
 
             // 8. 创建 45° 斜俯跟随主摄像机
             GameObject camObj = new GameObject("Main Camera");
@@ -118,6 +118,9 @@ namespace GuduRehab.EditorTools
             sysObj.AddComponent<RehabDataManager>();
             AudioSource sfxSource = sysObj.AddComponent<AudioSource>();
             sfxSource.playOnAwake = false;
+
+            // 9.5 布置 Assets/Art/Models 中的 3D 精美道具与动态蝴蝶（小风车/花坛/花丛/花朵/树桩/水壶/陶瓷罐/蝴蝶）
+            BuildImportedArtDecorations(envRoot.transform, sfxSource);
 
             FarmTaskManager taskMgr = sysObj.AddComponent<FarmTaskManager>();
             taskMgr.targetAppleCount = 3;
@@ -378,28 +381,275 @@ namespace GuduRehab.EditorTools
             GameObject basketObj = new GameObject("FruitBasket");
             basketObj.transform.position = pos;
 
-            CreatePart(PrimitiveType.Cylinder, "BasketBody", basketObj.transform, new Vector3(0f, 0.38f, 0f), new Vector3(1.15f, 0.38f, 1.15f), matWood, true);
-            CreatePart(PrimitiveType.Cylinder, "BasketRim", basketObj.transform, new Vector3(0f, 0.72f, 0f), new Vector3(1.26f, 0.08f, 1.26f), matWoodLight, false);
+            GameObject modelInstance = InstantiateArtModel("篮子", basketObj.transform, pos, 0.92f, 18f, true, true);
+            float appleHeightY = 0.68f;
+            if (modelInstance == null)
+            {
+                // 若未找到自定义篮子模型则自动回退到基础几何体
+                CreatePart(PrimitiveType.Cylinder, "BasketBody", basketObj.transform, new Vector3(0f, 0.38f, 0f), new Vector3(1.15f, 0.38f, 1.15f), matWood, true);
+                CreatePart(PrimitiveType.Cylinder, "BasketRim", basketObj.transform, new Vector3(0f, 0.72f, 0f), new Vector3(1.26f, 0.08f, 1.26f), matWoodLight, false);
+                appleHeightY = 0.86f;
+            }
 
             FruitBasket basket = basketObj.AddComponent<FruitBasket>();
             basket.visualApplesInBasket = new List<GameObject>();
 
             Vector3[] slotOffsets =
             {
-                new Vector3(-0.24f, 0.86f, 0.14f),
-                new Vector3(0.24f, 0.86f, 0.12f),
-                new Vector3(0f, 0.92f, -0.20f)
+                new Vector3(-0.20f, appleHeightY, 0.12f),
+                new Vector3(0.20f, appleHeightY, 0.10f),
+                new Vector3(0f, appleHeightY + 0.06f, -0.16f)
             };
 
             for (int i = 0; i < slotOffsets.Length; i++)
             {
                 GameObject visApple = CreatePart(PrimitiveType.Sphere, $"BasketApple_{i + 1}", basketObj.transform,
-                    slotOffsets[i], new Vector3(0.42f, 0.40f, 0.42f), matApple, false);
+                    slotOffsets[i], new Vector3(0.38f, 0.36f, 0.38f), matApple, false);
                 visApple.SetActive(false);
                 basket.visualApplesInBasket.Add(visApple);
             }
 
             return basket;
+        }
+
+        private static void BuildImportedArtDecorations(Transform envParent, AudioSource sfxSource)
+        {
+            GameObject decorRoot = new GameObject("ImportedArtDecorations");
+            decorRoot.transform.SetParent(envParent);
+
+            // 1. 花坛 3.0（广场两侧与小屋前）
+            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(-4.8f, 0f, -2.0f), 1.05f, 12f, true, true);
+            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(5.2f, 0f, -2.2f), 1.05f, -15f, true, true);
+
+            // 2. 水壶（放在花坛旁，支持靠近按 E 浇水彩蛋交互！）
+            GameObject wateringCan1 = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(-3.3f, 0f, -2.9f), 0.72f, 35f, false, true);
+            if (wateringCan1 != null)
+            {
+                BonusPropInteractable bonus = wateringCan1.AddComponent<BonusPropInteractable>();
+                bonus.defaultPrompt = "按 E 用小水壶给花坛浇水";
+                bonus.actionToastMessage = "小奥用小水壶给花朵浇了水，花坛开得更灿烂啦！";
+                bonus.sfxSource = sfxSource;
+            }
+            GameObject wateringCan2 = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(4.0f, 0f, -3.1f), 0.68f, -40f, false, true);
+            if (wateringCan2 != null)
+            {
+                BonusPropInteractable bonus2 = wateringCan2.AddComponent<BonusPropInteractable>();
+                bonus2.defaultPrompt = "按 E 提起小水壶给花朵浇水";
+                bonus2.actionToastMessage = "哗啦啦～花朵喝饱水啦，阿狸为你竖大拇指！";
+                bonus2.sfxSource = sfxSource;
+            }
+
+            // 3. 小风车（果园入口与农场四角点缀）
+            InstantiateArtModel("小风车", decorRoot.transform, new Vector3(-3.2f, 0f, 1.4f), 1.85f, 20f, false, true);
+            InstantiateArtModel("小风车", decorRoot.transform, new Vector3(3.4f, 0f, 1.4f), 1.85f, -18f, false, true);
+            InstantiateArtModel("小风车", decorRoot.transform, new Vector3(10.5f, 0f, 6.2f), 2.1f, -30f, false, true);
+
+            // 4. 陶瓷罐（小屋门口与广场角落）
+            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-6.4f, 0f, -5.2f), 0.90f, 15f, true, true);
+            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-5.6f, 0f, -5.8f), 0.68f, 60f, false, true);
+            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(3.6f, 0f, -5.6f), 0.82f, -25f, false, true);
+
+            // 5. 树桩（果园与小屋草坪）
+            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(-9.2f, 0f, 1.2f), 0.72f, 25f, true, true);
+            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(2.4f, 0f, 8.6f), 0.68f, 110f, true, true);
+            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(10.2f, 0f, -4.4f), 0.75f, -45f, true, true);
+
+            // 6. 花丛（围栏内侧与果树旁）
+            Vector3[] bushPositions =
+            {
+                new Vector3(-11.2f, 0f, 7.5f),
+                new Vector3(-4.2f, 0f, 9.4f),
+                new Vector3(2.6f, 0f, 10.2f),
+                new Vector3(11.4f, 0f, 3.2f),
+                new Vector3(11.2f, 0f, -7.8f),
+                new Vector3(-3.8f, 0f, -8.5f)
+            };
+            for (int i = 0; i < bushPositions.Length; i++)
+            {
+                InstantiateArtModel("花丛", decorRoot.transform, bushPositions[i], 0.95f + (i % 2) * 0.15f, i * 57f, false, true);
+            }
+
+            // 7. 花朵（草地与小路边点缀）
+            Vector3[] flowerPositions =
+            {
+                new Vector3(-2.3f, 0f, -5.6f),
+                new Vector3(2.5f, 0f, -5.2f),
+                new Vector3(-2.2f, 0f, 2.6f),
+                new Vector3(2.4f, 0f, 4.8f),
+                new Vector3(-5.4f, 0f, 1.6f),
+                new Vector3(6.6f, 0f, -0.6f),
+                new Vector3(-8.4f, 0f, -2.8f)
+            };
+            for (int i = 0; i < flowerPositions.Length; i++)
+            {
+                InstantiateArtModel("花朵", decorRoot.transform, flowerPositions[i], 0.56f + (i % 3) * 0.08f, i * 48f, false, true);
+            }
+
+            // 8. 动态飞舞蝴蝶（在花坛与果园上方缓慢盘旋）
+            Vector3[] butterflyCenters =
+            {
+                new Vector3(-4.6f, 1.55f, -1.9f),
+                new Vector3(5.0f, 1.65f, -2.0f),
+                new Vector3(-1.0f, 2.05f, 5.2f),
+                new Vector3(4.8f, 1.95f, 4.6f)
+            };
+            for (int i = 0; i < butterflyCenters.Length; i++)
+            {
+                GameObject bf = InstantiateArtModel("蝴蝶", decorRoot.transform, butterflyCenters[i], 0.42f, i * 90f, false, false);
+                if (bf != null)
+                {
+                    bf.transform.position = butterflyCenters[i];
+                    ButterflyFloater floater = bf.AddComponent<ButterflyFloater>();
+                    floater.orbitRadiusX = 1.35f + (i % 2) * 0.45f;
+                    floater.orbitRadiusZ = 1.0f;
+                    floater.bobAmplitude = 0.24f;
+                    floater.speed = 0.72f + i * 0.11f;
+                    floater.phaseOffset = i * 1.6f;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 自动从 Assets/Art/Models/<folderName> 加载 FBX 模型，绑定 .fbm 贴图为 URP Lit 材质，
+        /// 并按目标高度统一缩放与自动对齐落地（alignToGround=true 时底部精准贴合 pos.y）。
+        /// </summary>
+        private static GameObject InstantiateArtModel(
+            string folderName, Transform parent, Vector3 pos, float targetHeight,
+            float yawDegrees, bool addBoxCollider, bool alignToGround)
+        {
+            string folderPath = $"Assets/Art/Models/{folderName}";
+            if (!AssetDatabase.IsValidFolder(folderPath))
+            {
+                return null;
+            }
+
+            string[] modelGuids = AssetDatabase.FindAssets("t:Model", new[] { folderPath });
+            if (modelGuids == null || modelGuids.Length == 0)
+            {
+                return null;
+            }
+
+            string modelPath = AssetDatabase.GUIDToAssetPath(modelGuids[0]);
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            if (prefab == null) return null;
+
+            GameObject wrapper = new GameObject($"Art_{folderName}");
+            wrapper.transform.SetParent(parent, false);
+            wrapper.transform.position = pos;
+            wrapper.transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+
+            GameObject inst = PrefabUtility.InstantiatePrefab(prefab, wrapper.transform) as GameObject;
+            if (inst == null)
+            {
+                Object.DestroyImmediate(wrapper);
+                return null;
+            }
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localScale = Vector3.one;
+
+            // 自动创建/复用带 Albedo 贴图的 URP Lit 材质，避免粉红或无贴图灰模
+            Material urpMat = GetOrCreateArtModelMaterial(folderName, folderPath);
+            Renderer[] renderers = inst.GetComponentsInChildren<Renderer>(true);
+            if (urpMat != null)
+            {
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    Material[] mats = new Material[renderers[i].sharedMaterials.Length];
+                    for (int m = 0; m < mats.Length; m++) mats[m] = urpMat;
+                    renderers[i].sharedMaterials = mats;
+                }
+            }
+
+            // 计算整体包围盒并按目标高度归一化缩放 + 自动贴地对齐
+            if (renderers.Length > 0)
+            {
+                Bounds bounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++)
+                {
+                    bounds.Encapsulate(renderers[i].bounds);
+                }
+
+                float maxDim = Mathf.Max(bounds.size.y, 0.001f);
+                float scaleFactor = targetHeight / maxDim;
+                inst.transform.localScale = Vector3.one * scaleFactor;
+
+                // 重新计算缩放后包围盒，把模型中心居中并底部贴合 wrapper 原点
+                Bounds scaledBounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++)
+                {
+                    scaledBounds.Encapsulate(renderers[i].bounds);
+                }
+
+                Vector3 worldDelta = Vector3.zero;
+                worldDelta.x = pos.x - scaledBounds.center.x;
+                worldDelta.z = pos.z - scaledBounds.center.z;
+                worldDelta.y = alignToGround
+                    ? (pos.y - scaledBounds.min.y)
+                    : (pos.y - scaledBounds.center.y);
+                inst.transform.position += worldDelta;
+
+                if (addBoxCollider)
+                {
+                    BoxCollider box = wrapper.AddComponent<BoxCollider>();
+                    box.size = new Vector3(
+                        Mathf.Max(0.4f, scaledBounds.size.x * 0.85f),
+                        Mathf.Max(0.4f, scaledBounds.size.y),
+                        Mathf.Max(0.4f, scaledBounds.size.z * 0.85f));
+                    box.center = new Vector3(0f, box.size.y * 0.5f, 0f);
+                }
+            }
+
+            return wrapper;
+        }
+
+        private static Material GetOrCreateArtModelMaterial(string folderName, string folderPath)
+        {
+            string safeName = folderName.Replace(".", "_").Replace(" ", "_");
+            string matPath = $"{MaterialDir}/Mat_Art_{safeName}.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                            ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                            ?? Shader.Find("Standard");
+
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else if (shader != null && mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+
+            // 查找基础漫反射贴图（排除 normal / metallic / roughness）
+            Texture2D albedoTex = null;
+            string[] texGuids = AssetDatabase.FindAssets("t:Texture2D", new[] { folderPath });
+            for (int i = 0; i < texGuids.Length; i++)
+            {
+                string texPath = AssetDatabase.GUIDToAssetPath(texGuids[i]);
+                string fileName = System.IO.Path.GetFileNameWithoutExtension(texPath).ToLowerInvariant();
+                if (fileName.Contains("normal") || fileName.Contains("metallic") ||
+                    fileName.Contains("roughness") || fileName.Contains("height") || fileName.Contains("ao"))
+                {
+                    continue;
+                }
+                albedoTex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+                if (albedoTex != null) break;
+            }
+
+            mat.color = Color.white;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.22f);
+            if (albedoTex != null)
+            {
+                mat.mainTexture = albedoTex;
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", albedoTex);
+            }
+
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static Transform CreateWorldLabel(
