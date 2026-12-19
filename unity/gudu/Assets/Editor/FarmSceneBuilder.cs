@@ -1182,31 +1182,31 @@ namespace GuduRehab.EditorTools
                 CreatePart(PrimitiveType.Cube, "Rail_WS_Mid", fenceGroup.transform, new Vector3(-halfW, 0.26f, -wingCenterZ), new Vector3(0.09f, 0.09f, wingLen), matWoodLight, false);
             }
 
-            // 3. 生成 36 朵茂密、大小不一（0.48m ~ 1.18m）的花朵与对应的 36 颗播种嫩绿小芽
-            // 按列（从西侧入口向东）有序排列，播种与浇水绽放时形成漂亮的由近及远波浪动画！
+            // 3. 生成 72 朵娇俏茂密、大小错落（0.28m ~ 0.62m）的花朵与对应的 72 颗播种嫩绿小芽
+            // 按列（从西侧入口向东）有序排列，播种与浇水绽放时形成漂亮的由近及远波浪花海动画！
             List<Transform> patchFlowers = new List<Transform>();
             List<Vector3> fullScales = new List<Vector3>();
             List<Transform> patchSprouts = new List<Transform>();
 
-            const int cols = 6;
-            const int rows = 6;
+            const int cols = 9;
+            const int rows = 8;
             int idx = 0;
             for (int c = 0; c < cols; c++)
             {
                 for (int r = 0; r < rows; r++)
                 {
                     idx++;
-                    float baseX = Mathf.Lerp(-2.22f, 2.22f, c / (float)(cols - 1));
-                    float baseZ = Mathf.Lerp(-1.82f, 1.82f, r / (float)(rows - 1));
+                    float baseX = Mathf.Lerp(-2.34f, 2.34f, c / (float)(cols - 1));
+                    float baseZ = Mathf.Lerp(-1.94f, 1.94f, r / (float)(rows - 1));
 
                     // 确定性自然微偏移与丰富高低错落（避免死板棋盘格）
-                    float jitterX = Mathf.Sin(idx * 2.17f + c * 0.9f) * 0.24f;
-                    float jitterZ = Mathf.Cos(idx * 1.73f + r * 1.1f) * 0.22f;
-                    float localX = Mathf.Clamp(baseX + jitterX, -2.35f, 2.35f);
-                    float localZ = Mathf.Clamp(baseZ + jitterZ, -1.95f, 1.95f);
+                    float jitterX = Mathf.Sin(idx * 2.17f + c * 0.9f) * 0.16f;
+                    float jitterZ = Mathf.Cos(idx * 1.73f + r * 1.1f) * 0.14f;
+                    float localX = Mathf.Clamp(baseX + jitterX, -2.44f, 2.44f);
+                    float localZ = Mathf.Clamp(baseZ + jitterZ, -2.04f, 2.04f);
 
                     float sizeFactor = 0.5f + 0.5f * Mathf.Sin(idx * 1.91f + c * 0.7f);
-                    float matureHeight = Mathf.Lerp(0.48f, 1.18f, sizeFactor);
+                    float matureHeight = Mathf.Lerp(0.28f, 0.62f, sizeFactor);
                     float yaw = (idx * 53f + r * 29f) % 360f;
 
                     Vector3 worldPos = center + new Vector3(localX, 0.04f, localZ);
@@ -1221,7 +1221,7 @@ namespace GuduRehab.EditorTools
                     leafL.transform.localRotation = Quaternion.Euler(0f, 0f, 26f);
                     GameObject leafR = CreatePart(PrimitiveType.Sphere, "LeafR", sproutObj.transform, new Vector3(0.07f, 0.14f, 0f), new Vector3(0.14f, 0.045f, 0.08f), matSproutGreen, false);
                     leafR.transform.localRotation = Quaternion.Euler(0f, 0f, -26f);
-                    sproutObj.transform.localScale = Vector3.one * Mathf.Lerp(0.85f, 1.25f, sizeFactor);
+                    sproutObj.transform.localScale = Vector3.one * Mathf.Lerp(0.62f, 0.92f, sizeFactor);
                     patchSprouts.Add(sproutObj.transform);
                     sproutObj.SetActive(false);
 

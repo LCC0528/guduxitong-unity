@@ -734,7 +734,7 @@ namespace GuduRehab.Farm
 
                 OnSystemToast?.Invoke(AllTasksCompleted
                     ? "太棒了小奥！今日六项农场康复任务全部完成，阳光花田开满鲜花啦！"
-                    : "任务 3 完成！哗啦啦～整片花田 36 朵大小不一的鲜花全部盛开啦，太美了！");
+                    : "任务 3 完成！哗啦啦～整片花田 72 朵娇俏鲜花全部盛开啦，太美了！");
             }
             OnTaskStateChanged?.Invoke();
         }

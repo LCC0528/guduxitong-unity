@@ -122,6 +122,8 @@
 
 ## 6. 最近变更日志（Changelog）
 
+- **2026-12-19（第 12 轮：右侧花田升级为 72 朵更娇俏密集的花海）**：
+  - 将 `FarmSceneBuilder.BuildFencedFlowerField` 中的花田阵列从 `6×6`（36 朵，高 `0.48m ~ 1.18m`）升级为 `9×8`（**72 朵**，高 **`0.28m ~ 0.62m`**），同步缩小嫩芽至 `0.62 ~ 0.92` 倍并优化花田内分布抖动；在 `FarmInteractable.cs` 中让播种/盛开波浪间隔按花朵数量自适应，保持约 `1.35s` 丝滑波浪绽放节奏。
 - **2026-12-19（第 11 轮补丁：修复指引光柱粒子 `VelocityOverLifetime` 曲线模式不一致刷屏报错）**：
   - 修复 `AliCompanion.cs` 中 `_beaconSparkles.velocityOverLifetime` 仅将 `y` 设为 `TwoConstants` 而 `x/z` 仍为默认 `Constant` 导致的 Unity 运行时刷屏报错 `Particle Velocity curves must all be in the same mode`（显式统一 `x/y/z` 与 `orbitalX/Y/Z` 曲线模式）。
 - **2026-12-19（第 11 轮：新增治愈田园无缝循环背景音乐 + 语音/播报智能闪避 + 音乐开关）**：

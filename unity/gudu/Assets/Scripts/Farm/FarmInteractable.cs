@@ -784,10 +784,11 @@ namespace GuduRehab.Farm
                 SpawnGoldenSeeds(transform.position + Vector3.up * 1.15f, Vector3.zero, 24);
                 PlayLocalClip(_sowChime, 0.8f);
 
-                // 让 36 颗嫩绿小芽从松软沃土里依次冒出
+                // 让嫩绿小芽从松软沃土里依次冒出（随花朵总数自适应总波浪时长 ~1.1s）
+                float sproutStep = _flowerStartDelays.Count > 1 ? Mathf.Min(0.028f, 1.10f / _flowerStartDelays.Count) : 0.02f;
                 for (int i = 0; i < _flowerStartDelays.Count; i++)
                 {
-                    _flowerStartDelays[i] = i * 0.028f;
+                    _flowerStartDelays[i] = i * sproutStep;
                 }
 
                 mgr.NotifyFlowerPatchSeeded();
@@ -816,10 +817,11 @@ namespace GuduRehab.Farm
                 SpawnWaterDroplets(transform.position + Vector3.up * 1.35f, Vector3.zero, 26);
                 PlayLocalClip(_bloomChime, 0.85f);
 
-                // 36 朵大小不一的鲜花呈由近及远波浪式盛开满整片花田！
+                // 整片花田鲜花呈由近及远波浪式盛开（自适应总波浪时长 ~1.35s）
+                float bloomStep = _flowerStartDelays.Count > 1 ? Mathf.Min(0.035f, 1.35f / _flowerStartDelays.Count) : 0.025f;
                 for (int i = 0; i < _flowerStartDelays.Count; i++)
                 {
-                    _flowerStartDelays[i] = i * 0.035f;
+                    _flowerStartDelays[i] = i * bloomStep;
                 }
 
                 mgr.NotifyFlowerPatchBloomed();
