@@ -99,6 +99,9 @@ namespace GuduRehab.AI
         private float _recordStartTime;
         private readonly List<DeepSeekMessage> _history = new List<DeepSeekMessage>();
 
+        private static string ActivePlayerName =>
+            RehabDataManager.Instance != null ? RehabDataManager.Instance.ActiveNickname : "小奥";
+
         private void Start()
         {
             ReloadSecrets();
@@ -109,7 +112,23 @@ namespace GuduRehab.AI
             }
 
             OnVoiceStatusChanged?.Invoke("按住 V 键跟阿狸语音说话（也可以在下方直接打字或点快捷求助）", false);
-            OnDialogueReceived?.Invoke("阿狸", "你好呀小奥！欢迎来到阳光小农场～按住 V 键跟我打个招呼吧，不知道做什么时随时问我哦！");
+            OnDialogueReceived?.Invoke("阿狸", $"你好呀{ActivePlayerName}！欢迎来到阳光小农场～按住 V 键跟我打个招呼吧，不知道做什么时随时问我哦！");
+        }
+
+        /// <summary>
+        /// 切换玩家个人档案时重置 AI 对话上下文与欢迎语，确保不同小朋友之间零记忆串档。
+        /// </summary>
+        public void ResetConversationForActiveProfile()
+        {
+            _history.Clear();
+            if (aliCompanion != null && aliCompanion.voiceAudioSource != null && aliCompanion.voiceAudioSource.isPlaying)
+            {
+                aliCompanion.voiceAudioSource.Stop();
+                aliCompanion.SetSpeakingState(false);
+            }
+            string name = ActivePlayerName;
+            OnVoiceStatusChanged?.Invoke($"已切换至「{name}」个人档案 · 按住 V 键跟阿狸说话", false);
+            OnDialogueReceived?.Invoke("阿狸", $"你好呀{name}！欢迎来到阳光小农场～这是你的专属档案，按住 V 键跟我打个招呼吧！");
         }
 
         public void ReloadSecrets()
@@ -143,7 +162,7 @@ namespace GuduRehab.AI
             else if (IsRecording)
             {
                 float elapsed = Time.time - _recordStartTime;
-                OnVoiceStatusChanged?.Invoke($"正在倾听小奥说话...（{elapsed:F1}s）松开 V 发送给阿狸", true);
+                OnVoiceStatusChanged?.Invoke($"正在倾听{ActivePlayerName}说话...（{elapsed:F1}s）松开 V 发送给阿狸", true);
 
                 if (kb.vKey.wasReleasedThisFrame || elapsed >= maxRecordSeconds - 0.2f)
                 {
@@ -165,8 +184,8 @@ namespace GuduRehab.AI
             _recordStartTime = Time.time;
             IsRecording = true;
 
-            aliCompanion?.SetStatusBubble("正在听小奥说...");
-            OnVoiceStatusChanged?.Invoke("正在倾听小奥说话... 松开 V 发送", true);
+            aliCompanion?.SetStatusBubble($"正在听{ActivePlayerName}说...");
+            OnVoiceStatusChanged?.Invoke($"正在倾听{ActivePlayerName}说话... 松开 V 发送", true);
         }
 
         private void CancelRecording()
@@ -280,16 +299,17 @@ namespace GuduRehab.AI
             bool firstGreet = taskMgr != null && !taskMgr.TaskGreetDone;
             string liveContext = taskMgr != null ? taskMgr.GetLiveContextForAI() : "当前在阳光小农场。";
 
-            OnDialogueReceived?.Invoke("小奥", userText);
-            RehabDataManager.Instance?.RecordDialogue("小奥", userText, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
+            string playerName = ActivePlayerName;
+            OnDialogueReceived?.Invoke(playerName, userText);
+            RehabDataManager.Instance?.RecordDialogue(playerName, userText, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
 
             if (firstGreet)
             {
                 taskMgr.NotifyGreetedAli();
                 liveContext = taskMgr.GetLiveContextForAI() +
                     (taskMgr.AllTasksCompleted
-                        ? "\n特别说明：小奥刚刚向阿狸打了招呼，且所有三项农场任务已全部完成！请热情夸奖小奥今天非常棒。"
-                        : "\n特别说明：小奥刚刚完成了向阿狸打招呼，请先热情回应他，再根据上方未完成的任务温柔提示下一步做什么。");
+                        ? $"\n特别说明：{playerName}刚刚向阿狸打了招呼，且所有农场任务已全部完成！请热情夸奖{playerName}今天非常棒。"
+                        : $"\n特别说明：{playerName}刚刚完成了向阿狸打招呼，请先热情回应他，再根据上方未完成的任务温柔提示下一步做什么。");
             }
             else
             {
@@ -305,7 +325,7 @@ namespace GuduRehab.AI
 
             if (localGuideKind != GuideTargetKind.None)
             {
-                liveContext += "\n特别说明：小奥正在询问某个交互点的位置或请求你带路！请温柔回答具体位置，并加上一句“跟着我走，我带你过去！”，并在回复末尾附带对应的领路指令标签（仅此一项，如 [GUIDE:watering_can] / [GUIDE:seed_bag] / [GUIDE:flower_patch] / [GUIDE:apple] / [GUIDE:basket] / [GUIDE:windmill] / [GUIDE:next]）。";
+                liveContext += $"\n特别说明：{playerName}正在询问某个交互点的位置或请求你带路！请温柔回答具体位置，并加上一句“跟着我走，我带你过去！”，并在回复末尾附带对应的领路指令标签（仅此一项，如 [GUIDE:watering_can] / [GUIDE:seed_bag] / [GUIDE:flower_patch] / [GUIDE:apple] / [GUIDE:basket] / [GUIDE:windmill] / [GUIDE:next]）。";
             }
 
             aliCompanion?.SetStatusBubble("阿狸思考中...");
@@ -328,7 +348,7 @@ namespace GuduRehab.AI
             {
                 string fallback = taskMgr != null
                     ? taskMgr.GetOfflineContextHint(userText)
-                    : "小奥别着急，阿狸一直陪着你呢！我们可以去前面果树下摘红苹果哦～";
+                    : $"{playerName}别着急，阿狸一直陪着你呢！我们可以去前面果树下摘红苹果哦～";
 
                 if (!hasDeepSeek)
                 {
@@ -562,13 +582,14 @@ namespace GuduRehab.AI
                 ? "deepseek-chat"
                 : _secrets.deepseek.model.Trim();
 
+            string playerName = ActivePlayerName;
             string systemPrompt =
-                "你是3D阳光农场里唯一的AI陪伴小伙伴「阿狸」（小朋友有时也叫你小狸），正在陪伴小朋友「小奥」进行轻松的孤独症社会适应与生活技能小游戏。\n" +
-                "你拥有真实的 3D 行动能力，可以亲自在农场里小跑带路把小奥领到任何交互点！\n" +
+                $"你是3D阳光农场里唯一的AI陪伴小伙伴「阿狸」（小朋友有时也叫你小狸），正在陪伴小朋友「{playerName}」进行轻松的孤独症社会适应与生活技能小游戏。\n" +
+                $"你拥有真实的 3D 行动能力，可以亲自在农场里小跑带路把{playerName}领到任何交互点！\n" +
                 "说话要求：\n" +
                 "1. 语气非常温柔、耐心、鼓励式，绝不催促或责备；\n" +
                 "2. 回复简短清晰（1~2句话，不超过55个汉字），不要用Markdown符号或表情符号（方便语音合成朗读）；\n" +
-                "3. 如果小奥问水壶/种子袋/花田/苹果/果篮/风车在哪里、怎么走、不知道做什么或让你带路，请根据下方【实时农场状态】告诉他方位并说“跟着我走，我带你过去！”，同时务必在回复最后加上对应的隐藏指令标签之一（系统会自动驱动你 3D 走过去并隐藏该标签）：\n" +
+                $"3. 如果{playerName}问水壶/种子袋/花田/苹果/果篮/风车在哪里、怎么走、不知道做什么或让你带路，请根据下方【实时农场状态】告诉他方位并说“跟着我走，我带你过去！”，同时务必在回复最后加上对应的隐藏指令标签之一（系统会自动驱动你 3D 走过去并隐藏该标签）：\n" +
                 "   - 带去拿小水壶：[GUIDE:watering_can]\n" +
                 "   - 带去拿花种子袋：[GUIDE:seed_bag]\n" +
                 "   - 带去右侧花田：[GUIDE:flower_patch]\n" +
@@ -576,7 +597,7 @@ namespace GuduRehab.AI
                 "   - 带去收获果篮：[GUIDE:basket]\n" +
                 "   - 带去果园大风车：[GUIDE:windmill]\n" +
                 "   - 带去当前下一步任务：[GUIDE:next]\n" +
-                "4. 若小奥只是普通打招呼或闲聊，不要加 [GUIDE:...] 标签。\n\n" +
+                $"4. 若{playerName}只是普通打招呼或闲聊，不要加 [GUIDE:...] 标签。\n\n" +
                 "【实时农场状态】\n" + liveContext;
 
             List<DeepSeekMessage> msgs = new List<DeepSeekMessage>

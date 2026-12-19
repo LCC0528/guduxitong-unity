@@ -1,5 +1,6 @@
 using System;
 using GuduRehab.Farm;
+using GuduRehab.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -37,8 +38,22 @@ namespace GuduRehab.Player
             }
         }
 
+        public void SetDisplayName(string displayName)
+        {
+            if (string.IsNullOrWhiteSpace(displayName)) return;
+            Text[] labels = GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < labels.Length; i++)
+            {
+                if (labels[i] != null)
+                {
+                    labels[i].text = displayName.Trim();
+                }
+            }
+        }
+
         public static bool IsTypingInUI()
         {
+            if (FarmHUDController.IsProfileModalOpen) return true;
             if (EventSystem.current == null) return false;
             GameObject selected = EventSystem.current.currentSelectedGameObject;
             if (selected == null) return false;

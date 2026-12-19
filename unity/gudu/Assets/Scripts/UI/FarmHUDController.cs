@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using GuduRehab.AI;
 using GuduRehab.Core;
 using GuduRehab.Data;
@@ -86,6 +87,16 @@ namespace GuduRehab.UI
         public Text toggleAllHudText;
         public Button bgmToggleButton;
         public Text bgmToggleText;
+        public Button profileManagerButton;
+        public Text profileManagerButtonText;
+
+        public static bool IsProfileModalOpen { get; private set; }
+
+        private GameObject _profileModalOverlay;
+        private Text _modalActiveInfoText;
+        private Transform _modalListContent;
+        private InputField _newProfileNameInput;
+        private InputField _newProfileAgeInput;
 
         private float _toastHideAt;
         private float _toastPopTimer;
@@ -263,13 +274,18 @@ namespace GuduRehab.UI
             if (RehabDataManager.Instance != null)
             {
                 RehabDataManager.Instance.OnDataSaved += HandleDataSaved;
+                RehabDataManager.Instance.OnActiveProfileChanged += HandleActiveProfileChanged;
                 HandleDataSaved(RehabDataManager.Instance.JsonFilePath);
             }
 
             if (sendTextButton != null) sendTextButton.onClick.AddListener(SendFromInputField);
             if (reloadKeysButton != null) reloadKeysButton.onClick.AddListener(() => voiceChatController?.ReloadSecrets());
             if (restartButton != null) restartButton.onClick.AddListener(() => taskManager?.RestartAllTasks());
-            if (quickGreetButton != null) quickGreetButton.onClick.AddListener(() => voiceChatController?.SendTextMessage("阿狸你好呀，我是小奥！", "quick_button"));
+            if (quickGreetButton != null) quickGreetButton.onClick.AddListener(() =>
+            {
+                string playerName = RehabDataManager.Instance != null ? RehabDataManager.Instance.ActiveNickname : "小奥";
+                voiceChatController?.SendTextMessage($"阿狸你好呀，我是{playerName}！", "quick_button");
+            });
             if (quickWhatToDoButton != null) quickWhatToDoButton.onClick.AddListener(() => voiceChatController?.SendTextMessage("阿狸，我现在不知道该做什么了，能帮帮我吗？", "quick_button"));
             if (quickWhereAppleButton != null) quickWhereAppleButton.onClick.AddListener(() => voiceChatController?.SendTextMessage("阿狸，红苹果在哪里呀？", "quick_button"));
 
@@ -281,10 +297,28 @@ namespace GuduRehab.UI
             }
             if (toastRoot != null) toastRoot.SetActive(false);
 
+            IsProfileModalOpen = false;
             EnsureCollapsibleControls();
             RefreshTaskPanel();
             RefreshCollapseVisuals();
             RefreshBgmButtonVisual(taskManager != null && taskManager.IsBgmMuted);
+            SyncActiveProfileVisuals();
+        }
+
+        private void OnDestroy()
+        {
+            IsProfileModalOpen = false;
+            if (RehabDataManager.Instance != null)
+            {
+                RehabDataManager.Instance.OnDataSaved -= HandleDataSaved;
+                RehabDataManager.Instance.OnActiveProfileChanged -= HandleActiveProfileChanged;
+            }
+            if (taskManager != null)
+            {
+                taskManager.OnTaskStateChanged -= RefreshTaskPanel;
+                taskManager.OnSystemToast -= ShowToast;
+                taskManager.OnBgmMuteChanged -= RefreshBgmButtonVisual;
+            }
         }
 
         private void EnsureCollapsibleControls()
@@ -406,6 +440,15 @@ namespace GuduRehab.UI
                     new Vector2(-288f, -18f), new Vector2(110f, 36f));
                 bgmToggleText = bgmToggleButton.GetComponentInChildren<Text>();
             }
+            if (profileManagerButton == null)
+            {
+                profileManagerButton = CreateMiniPillButton(
+                    transform, "BtnProfileManager", "👤 小奥 · 档案", font, 14,
+                    new Color(0.24f, 0.52f, 0.78f, 0.94f), Color.white,
+                    new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                    new Vector2(-406f, -18f), new Vector2(126f, 36f));
+                profileManagerButtonText = profileManagerButton.GetComponentInChildren<Text>();
+            }
 
             // 绑定点击事件
             if (taskCollapseButton != null) taskCollapseButton.onClick.AddListener(() => SetTaskCollapsed(true));
@@ -416,6 +459,409 @@ namespace GuduRehab.UI
             if (chatMiniExpandButton != null) chatMiniExpandButton.onClick.AddListener(() => SetChatCollapsed(false));
             if (toggleAllHudButton != null) toggleAllHudButton.onClick.AddListener(ToggleAllPanelsCollapsed);
             if (bgmToggleButton != null) bgmToggleButton.onClick.AddListener(() => taskManager?.ToggleBgmMute());
+            if (profileManagerButton != null) profileManagerButton.onClick.AddListener(() => OpenProfileModal(true));
+        }
+
+        private void OpenProfileModal(bool open)
+        {
+            if (open && _profileModalOverlay == null)
+            {
+                BuildProfileModalUI();
+            }
+            if (_profileModalOverlay != null)
+            {
+                _profileModalOverlay.SetActive(open);
+                if (open)
+                {
+                    _profileModalOverlay.transform.SetAsLastSibling();
+                    RefreshProfileModalList();
+                }
+            }
+            IsProfileModalOpen = open;
+        }
+
+        private void BuildProfileModalUI()
+        {
+            Font font = ChineseFontHelper.GetChineseFont();
+
+            // 半透明暖暗遮罩层
+            _profileModalOverlay = new GameObject("ProfileModalOverlay");
+            _profileModalOverlay.transform.SetParent(transform, false);
+            Image overlayImg = _profileModalOverlay.AddComponent<Image>();
+            overlayImg.color = new Color(0.08f, 0.12f, 0.10f, 0.56f);
+            RectTransform ovRt = _profileModalOverlay.GetComponent<RectTransform>();
+            ovRt.anchorMin = Vector2.zero;
+            ovRt.anchorMax = Vector2.one;
+            ovRt.offsetMin = Vector2.zero;
+            ovRt.offsetMax = Vector2.zero;
+
+            // 中央绘本圆角弹窗卡片
+            GameObject cardObj = new GameObject("ProfileModalCard");
+            cardObj.transform.SetParent(_profileModalOverlay.transform, false);
+            Image cardImg = cardObj.AddComponent<Image>();
+            UIStyleHelper.ApplyIllustratedCardStyle(cardImg, 0.99f, true);
+            RectTransform cardRt = cardObj.GetComponent<RectTransform>();
+            cardRt.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRt.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRt.pivot = new Vector2(0.5f, 0.5f);
+            cardRt.anchoredPosition = Vector2.zero;
+            cardRt.sizeDelta = new Vector2(700f, 540f);
+
+            // 顶部标题横幅
+            GameObject headerObj = new GameObject("ModalHeader");
+            headerObj.transform.SetParent(cardObj.transform, false);
+            Image headerImg = headerObj.AddComponent<Image>();
+            UIStyleHelper.ApplyHeaderBannerStyle(headerImg, _headerSage);
+            RectTransform hRt = headerObj.GetComponent<RectTransform>();
+            hRt.anchorMin = new Vector2(0f, 1f);
+            hRt.anchorMax = new Vector2(1f, 1f);
+            hRt.pivot = new Vector2(0.5f, 1f);
+            hRt.offsetMin = new Vector2(22f, -70f);
+            hRt.offsetMax = new Vector2(-22f, -20f);
+
+            CreateModalText(headerObj.transform, "Title", "👤 玩家个人档案管理（多人独立存储 · 绝不串档）", font, 19, FontStyle.Bold,
+                new Color(0.16f, 0.44f, 0.30f, 1f), new Vector2(18f, -9f), new Vector2(520f, 32f), TextAnchor.MiddleLeft);
+
+            Button closeBtn = CreateMiniPillButton(
+                headerObj.transform, "BtnCloseModal", "关闭 ✕", font, 15,
+                new Color(0.76f, 0.36f, 0.30f, 0.95f), Color.white,
+                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-10f, 0f), new Vector2(84f, 32f));
+            closeBtn.onClick.AddListener(() => OpenProfileModal(false));
+
+            // 当前活跃档案状态条 + 快捷导出/清空操作
+            GameObject infoStrip = new GameObject("ActiveInfoStrip");
+            infoStrip.transform.SetParent(cardObj.transform, false);
+            Image infoImg = infoStrip.AddComponent<Image>();
+            UIStyleHelper.ApplyCardStyle(infoImg, new Color(0.94f, 0.97f, 0.93f, 0.98f), false, new Color(0.76f, 0.86f, 0.78f, 0.8f));
+            RectTransform infoRt = infoStrip.GetComponent<RectTransform>();
+            infoRt.anchorMin = new Vector2(0f, 1f);
+            infoRt.anchorMax = new Vector2(1f, 1f);
+            infoRt.pivot = new Vector2(0.5f, 1f);
+            infoRt.offsetMin = new Vector2(24f, -150f);
+            infoRt.offsetMax = new Vector2(-24f, -80f);
+
+            _modalActiveInfoText = CreateModalText(infoStrip.transform, "ActiveInfoText", "", font, 15, FontStyle.Bold,
+                _textDark, new Vector2(14f, -8f), new Vector2(624f, 24f), TextAnchor.MiddleLeft);
+
+            Button exportBtn = CreateMiniPillButton(
+                infoStrip.transform, "BtnExportSession", "📤 导出本轮独立快照", font, 14,
+                new Color(0.22f, 0.58f, 0.42f, 1f), Color.white,
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(14f, 8f), new Vector2(182f, 30f));
+            exportBtn.onClick.AddListener(() =>
+            {
+                string path = RehabDataManager.Instance?.ExportCurrentSessionSnapshot();
+                if (!string.IsNullOrEmpty(path))
+                {
+                    ShowToast($"已导出本轮独立档案：database/exports/{System.IO.Path.GetFileName(path)}");
+                }
+                else
+                {
+                    ShowToast("导出失败，请检查读写权限");
+                }
+            });
+
+            Button clearBtn = CreateMiniPillButton(
+                infoStrip.transform, "BtnClearCurrent", "🧹 清空当前档案记录", font, 14,
+                new Color(0.86f, 0.52f, 0.24f, 1f), Color.white,
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(208f, 8f), new Vector2(178f, 30f));
+            clearBtn.onClick.AddListener(() =>
+            {
+                RehabDataManager.Instance?.ResetCurrentProfileArchive();
+                taskManager?.RestartAllTasks();
+                voiceChatController?.ResetConversationForActiveProfile();
+                RefreshProfileModalList();
+                ShowToast($"已清空「{RehabDataManager.Instance?.ActiveNickname}」的历史记录，重新开始干净档案！");
+            });
+
+            // 已保存玩家档案列表（带 ScrollRect，支持多人滑动）
+            CreateModalText(cardObj.transform, "ListTitle", "已保存的玩家档案（点击「切换」即自动隔离记录并重开本轮农场）：", font, 15, FontStyle.Bold,
+                new Color(0.32f, 0.38f, 0.34f, 1f), new Vector2(26f, -158f), new Vector2(640f, 24f), TextAnchor.MiddleLeft);
+
+            GameObject scrollObj = new GameObject("ProfileListScroll");
+            scrollObj.transform.SetParent(cardObj.transform, false);
+            Image scrollBg = scrollObj.AddComponent<Image>();
+            UIStyleHelper.ApplyCardStyle(scrollBg, new Color(0.97f, 0.96f, 0.92f, 0.95f), false, new Color(0.84f, 0.80f, 0.72f, 0.7f));
+            scrollObj.AddComponent<RectMask2D>();
+            ScrollRect scroll = scrollObj.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.scrollSensitivity = 28f;
+            RectTransform scrollRt = scrollObj.GetComponent<RectTransform>();
+            scrollRt.anchorMin = new Vector2(0f, 1f);
+            scrollRt.anchorMax = new Vector2(1f, 1f);
+            scrollRt.pivot = new Vector2(0.5f, 1f);
+            scrollRt.offsetMin = new Vector2(24f, -396f);
+            scrollRt.offsetMax = new Vector2(-24f, -186f);
+
+            GameObject contentObj = new GameObject("Content");
+            contentObj.transform.SetParent(scrollObj.transform, false);
+            RectTransform contentRt = contentObj.AddComponent<RectTransform>();
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.anchoredPosition = Vector2.zero;
+            contentRt.sizeDelta = new Vector2(0f, 0f);
+            VerticalLayoutGroup vlg = contentObj.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(10, 10, 10, 10);
+            vlg.spacing = 8f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            ContentSizeFitter csf = contentObj.AddComponent<ContentSizeFitter>();
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            scroll.content = contentRt;
+            _modalListContent = contentObj.transform;
+
+            // 底部：新建玩家档案表单
+            CreateModalText(cardObj.transform, "CreateTitle", "＋ 新建小朋友专属档案（自动生成独立 user_uid，导入网页绝不串档）：", font, 15, FontStyle.Bold,
+                new Color(0.20f, 0.48f, 0.34f, 1f), new Vector2(26f, -408f), new Vector2(640f, 24f), TextAnchor.MiddleLeft);
+
+            _newProfileNameInput = CreateModalInputField(cardObj.transform, "NewProfileName", "输入孩子昵称（如：小明）",
+                font, new Vector2(24f, -438f), new Vector2(310f, 42f));
+            _newProfileAgeInput = CreateModalInputField(cardObj.transform, "NewProfileAge", "年龄(7)",
+                font, new Vector2(346f, -438f), new Vector2(102f, 42f));
+            _newProfileAgeInput.contentType = InputField.ContentType.IntegerNumber;
+
+            Button createBtn = CreateMiniPillButton(
+                cardObj.transform, "BtnCreateProfile", "＋ 新建并切换", font, 16,
+                new Color(0.20f, 0.58f, 0.39f, 1f), Color.white,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(460f, -438f), new Vector2(216f, 42f));
+            createBtn.onClick.AddListener(HandleCreateProfileClicked);
+
+            CreateModalText(cardObj.transform, "TipText", "提示：所有个人档案保存在 database/profiles/ 目录，可在网页端「导入 Unity 档案」直接选择对应文件。", font, 13, FontStyle.Normal,
+                new Color(0.45f, 0.50f, 0.46f, 1f), new Vector2(26f, -490f), new Vector2(648f, 28f), TextAnchor.MiddleLeft);
+        }
+
+        private void HandleCreateProfileClicked()
+        {
+            if (RehabDataManager.Instance == null) return;
+            string nickname = _newProfileNameInput != null ? _newProfileNameInput.text.Trim() : "";
+            if (string.IsNullOrEmpty(nickname))
+            {
+                ShowToast("请先输入新玩家的昵称哦～");
+                return;
+            }
+            int age = 7;
+            if (_newProfileAgeInput != null && int.TryParse(_newProfileAgeInput.text.Trim(), out int parsedAge))
+            {
+                age = Mathf.Clamp(parsedAge, 2, 18);
+            }
+
+            PlayerProfileEntry created = RehabDataManager.Instance.CreateAndSwitchProfile(nickname, age);
+            if (_newProfileNameInput != null) _newProfileNameInput.text = "";
+            if (_newProfileAgeInput != null) _newProfileAgeInput.text = "";
+
+            taskManager?.RestartAllTasks();
+            voiceChatController?.ResetConversationForActiveProfile();
+            OpenProfileModal(false);
+            ShowToast($"已新建并切换至「{created.nickname}」的专属干净档案！");
+        }
+
+        private void RefreshProfileModalList()
+        {
+            RehabDataManager dm = RehabDataManager.Instance;
+            if (dm == null) return;
+
+            if (_modalActiveInfoText != null)
+            {
+                _modalActiveInfoText.text = $"当前玩家：{dm.ActiveNickname}（{dm.ActiveProfile?.age ?? 7}岁 · {dm.ActiveUserUid}）  |  {dm.GetArchiveRelativeDisplayPath()}";
+            }
+
+            if (_modalListContent == null) return;
+            for (int i = _modalListContent.childCount - 1; i >= 0; i--)
+            {
+                Destroy(_modalListContent.GetChild(i).gameObject);
+            }
+
+            Font font = ChineseFontHelper.GetChineseFont();
+            IReadOnlyList<PlayerProfileEntry> list = dm.Profiles;
+            bool canDelete = list.Count > 1;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                PlayerProfileEntry entry = list[i];
+                if (entry == null) continue;
+                bool isActive = entry.user_uid == dm.ActiveUserUid;
+                dm.GetProfileSummaryCounts(entry.user_uid, out int tCnt, out int dCnt);
+
+                GameObject rowObj = new GameObject($"ProfileRow_{i}");
+                rowObj.transform.SetParent(_modalListContent, false);
+                Image rowImg = rowObj.AddComponent<Image>();
+                UIStyleHelper.ApplyCardStyle(
+                    rowImg,
+                    isActive ? new Color(0.88f, 0.96f, 0.90f, 1f) : new Color(0.99f, 0.98f, 0.95f, 1f),
+                    false,
+                    isActive ? new Color(0.24f, 0.66f, 0.44f, 0.9f) : new Color(0.84f, 0.80f, 0.72f, 0.65f));
+                RectTransform rrt = rowObj.GetComponent<RectTransform>();
+                rrt.sizeDelta = new Vector2(0f, 48f);
+
+                string label = $"{entry.nickname}（{entry.age}岁）  ·  ID: {entry.user_uid}  ·  {tCnt}条任务 / {dCnt}条对话";
+                CreateModalText(rowObj.transform, "Info", label, font, 15, FontStyle.Bold,
+                    isActive ? _textDone : _textDark, new Vector2(14f, -9f), new Vector2(440f, 30f), TextAnchor.MiddleLeft);
+
+                string uidCopy = entry.user_uid;
+                string nameCopy = entry.nickname;
+
+                if (isActive)
+                {
+                    Button activeTag = CreateMiniPillButton(
+                        rowObj.transform, "ActiveBadge", "✓ 当前档案", font, 14,
+                        _badgeDone, Color.white,
+                        new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                        new Vector2(canDelete ? -86f : -12f, 0f), new Vector2(96f, 30f));
+                    activeTag.interactable = false;
+                }
+                else
+                {
+                    Button swBtn = CreateMiniPillButton(
+                        rowObj.transform, "BtnSwitch", "切换", font, 14,
+                        new Color(0.24f, 0.54f, 0.80f, 1f), Color.white,
+                        new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                        new Vector2(canDelete ? -86f : -12f, 0f), new Vector2(76f, 30f));
+                    swBtn.onClick.AddListener(() =>
+                    {
+                        if (dm.SwitchProfile(uidCopy))
+                        {
+                            taskManager?.RestartAllTasks();
+                            voiceChatController?.ResetConversationForActiveProfile();
+                            OpenProfileModal(false);
+                            ShowToast($"已切换至「{nameCopy}」的专属档案！");
+                        }
+                    });
+                }
+
+                if (canDelete)
+                {
+                    Button delBtn = CreateMiniPillButton(
+                        rowObj.transform, "BtnDelete", "删除", font, 14,
+                        new Color(0.82f, 0.36f, 0.32f, 0.92f), Color.white,
+                        new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                        new Vector2(-12f, 0f), new Vector2(64f, 30f));
+                    delBtn.onClick.AddListener(() =>
+                    {
+                        bool wasActive = uidCopy == dm.ActiveUserUid;
+                        if (dm.DeleteProfile(uidCopy))
+                        {
+                            if (wasActive)
+                            {
+                                taskManager?.RestartAllTasks();
+                                voiceChatController?.ResetConversationForActiveProfile();
+                            }
+                            RefreshProfileModalList();
+                            ShowToast($"已删除「{nameCopy}」的档案");
+                        }
+                    });
+                }
+            }
+        }
+
+        private static Text CreateModalText(
+            Transform parent, string name, string content, Font font, int fontSize, FontStyle style,
+            Color color, Vector2 topLeftOffset, Vector2 size, TextAnchor align)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Text txt = obj.AddComponent<Text>();
+            txt.font = font;
+            txt.text = content;
+            txt.fontSize = fontSize;
+            txt.fontStyle = style;
+            txt.color = color;
+            txt.alignment = align;
+            txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            txt.verticalOverflow = VerticalWrapMode.Truncate;
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = topLeftOffset;
+            rt.sizeDelta = size;
+            return txt;
+        }
+
+        private static InputField CreateModalInputField(
+            Transform parent, string name, string placeholderText, Font font, Vector2 topLeftOffset, Vector2 size)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Image bg = obj.AddComponent<Image>();
+            UIStyleHelper.ApplyCardStyle(bg, new Color(0.96f, 0.97f, 0.94f, 1f), false, new Color(0.76f, 0.82f, 0.76f, 0.95f));
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = topLeftOffset;
+            rt.sizeDelta = size;
+
+            GameObject phObj = new GameObject("Placeholder");
+            phObj.transform.SetParent(obj.transform, false);
+            Text ph = phObj.AddComponent<Text>();
+            ph.font = font;
+            ph.text = placeholderText;
+            ph.fontSize = 15;
+            ph.color = new Color(0.48f, 0.54f, 0.50f, 0.9f);
+            ph.alignment = TextAnchor.MiddleLeft;
+            RectTransform phRt = phObj.GetComponent<RectTransform>();
+            phRt.anchorMin = Vector2.zero;
+            phRt.anchorMax = Vector2.one;
+            phRt.offsetMin = new Vector2(12f, 4f);
+            phRt.offsetMax = new Vector2(-12f, -4f);
+
+            GameObject txtObj = new GameObject("Text");
+            txtObj.transform.SetParent(obj.transform, false);
+            Text txt = txtObj.AddComponent<Text>();
+            txt.font = font;
+            txt.text = "";
+            txt.fontSize = 16;
+            txt.color = new Color(0.16f, 0.22f, 0.19f, 1f);
+            txt.alignment = TextAnchor.MiddleLeft;
+            txt.supportRichText = false;
+            RectTransform txtRt = txtObj.GetComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = new Vector2(12f, 4f);
+            txtRt.offsetMax = new Vector2(-12f, -4f);
+
+            InputField field = obj.AddComponent<InputField>();
+            field.textComponent = txt;
+            field.placeholder = ph;
+            field.lineType = InputField.LineType.SingleLine;
+            return field;
+        }
+
+        private void HandleActiveProfileChanged(PlayerProfileEntry profile)
+        {
+            SyncActiveProfileVisuals();
+            if (_profileModalOverlay != null && _profileModalOverlay.activeSelf)
+            {
+                RefreshProfileModalList();
+            }
+        }
+
+        private void SyncActiveProfileVisuals()
+        {
+            RehabDataManager dm = RehabDataManager.Instance;
+            string name = dm != null ? dm.ActiveNickname : "小奥";
+
+            if (profileManagerButtonText != null)
+            {
+                string shortName = name.Length > 4 ? name.Substring(0, 4) : name;
+                profileManagerButtonText.text = $"👤 {shortName} · 档案";
+            }
+            if (playerController != null)
+            {
+                playerController.SetDisplayName(name);
+            }
+            if (archiveStatusText != null && dm != null)
+            {
+                archiveStatusText.text = $"档案[{name}]：{dm.GetArchiveRelativeDisplayPath()}";
+            }
         }
 
         private void RefreshBgmButtonVisual(bool muted)
@@ -540,6 +986,16 @@ namespace GuduRehab.UI
                         : new Vector2(toggleOffsetX, -62f);
                 }
             }
+            if (profileManagerButton != null)
+            {
+                RectTransform prt = profileManagerButton.GetComponent<RectTransform>();
+                if (prt != null)
+                {
+                    prt.anchoredPosition = _statusCollapsed
+                        ? new Vector2(toggleOffsetX - 252f, -18f)
+                        : new Vector2(toggleOffsetX, -106f);
+                }
+            }
             if (toggleAllHudText != null)
             {
                 bool allCollapsed = _taskCollapsed && _statusCollapsed && _chatCollapsed;
@@ -604,16 +1060,22 @@ namespace GuduRehab.UI
             Keyboard kb = Keyboard.current;
             if (kb != null)
             {
+                if (IsProfileModalOpen && kb.escapeKey.wasPressedThisFrame)
+                {
+                    OpenProfileModal(false);
+                    return;
+                }
+
                 bool typing = fallbackInputField != null && fallbackInputField.isFocused;
                 if (typing && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
                 {
                     SendFromInputField();
                 }
-                else if (!typing && kb.tabKey.wasPressedThisFrame)
+                else if (!typing && !IsProfileModalOpen && kb.tabKey.wasPressedThisFrame)
                 {
                     ToggleAllPanelsCollapsed();
                 }
-                else if (!typing && kb.mKey.wasPressedThisFrame)
+                else if (!typing && !IsProfileModalOpen && kb.mKey.wasPressedThisFrame)
                 {
                     taskManager?.ToggleBgmMute();
                 }
@@ -742,7 +1204,15 @@ namespace GuduRehab.UI
         {
             if (archiveStatusText != null)
             {
-                archiveStatusText.text = "档案已同步：database/rehab_archive.json";
+                RehabDataManager dm = RehabDataManager.Instance;
+                if (dm != null)
+                {
+                    archiveStatusText.text = $"档案[{dm.ActiveNickname}]：{dm.GetArchiveRelativeDisplayPath()}";
+                }
+                else
+                {
+                    archiveStatusText.text = "档案已同步：database/rehab_archive.json";
+                }
             }
         }
 
@@ -764,12 +1234,12 @@ namespace GuduRehab.UI
 
         private void HandleDialogueReceived(string speaker, string content)
         {
-            bool isPlayer = speaker == "小奥";
+            bool isPlayer = speaker != "阿狸";
             ApplySpeakerAvatarVisual(isPlayer);
             _avatarPopTimer = 0.30f;
             if (dialogueSpeakerText != null)
             {
-                dialogueSpeakerText.text = isPlayer ? "小奥（你说）" : "阿狸（AI 陪伴伙伴）";
+                dialogueSpeakerText.text = isPlayer ? $"{speaker}（你说）" : "阿狸（AI 陪伴伙伴）";
                 dialogueSpeakerText.color = isPlayer ? _xiaoAoColor : _aliColor;
             }
             if (dialogueBodyText != null)
@@ -779,7 +1249,7 @@ namespace GuduRehab.UI
 
             string brief = content ?? "";
             if (brief.Length > 22) brief = brief.Substring(0, 22) + "…";
-            _lastShortDialogue = $"{(isPlayer ? "小奥" : "阿狸")}：{brief}  ▲";
+            _lastShortDialogue = $"{speaker}：{brief}  ▲";
             if (chatMiniExpandText != null)
             {
                 chatMiniExpandText.text = _lastShortDialogue;
