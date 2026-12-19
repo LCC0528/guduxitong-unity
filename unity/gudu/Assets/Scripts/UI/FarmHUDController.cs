@@ -246,7 +246,7 @@ namespace GuduRehab.UI
 
             if (statsText != null)
             {
-                statsText.text = $"背包红苹果：{taskManager.ApplesInBag} 个   ·   求助阿狸：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 采摘/放篮子   ·   按住 V 说话   ·   滚轮缩放";
+                statsText.text = $"背包红苹果：{taskManager.ApplesInBag} 个   ·   盛开花朵：{taskManager.BloomedFlowerCount} 朵   ·   求助：{taskManager.TotalHelpCount} 次\nWASD 移动   ·   E 采摘/浇花/放篮子   ·   按住 V 说话   ·   滚轮缩放";
             }
         }
 

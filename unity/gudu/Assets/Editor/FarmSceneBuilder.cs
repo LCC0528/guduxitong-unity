@@ -152,11 +152,11 @@ namespace GuduRehab.EditorTools
 
             EditorUtility.DisplayDialog(
                 "场景更新成功",
-                "已完成 UI 全面美化与任务实时更新修复！\n\n" +
+                "已完成 3D 模型朝向修复、浇花成长与蝴蝶振翅动画升级！\n\n" +
                 "本次升级亮点：\n" +
-                "• 全部卡片/按钮/铭牌升级为圆角胶囊与柔和阴影\n" +
-                "• 左上角新增可视化任务进度条与三项独立实时勾选\n" +
-                "• 小奥/阿狸头顶铭牌改为精简面向镜头的圆角标签\n\n" +
+                "• 修复全部 3D 模型（风车/花坛/果篮/水壶/陶罐/树桩/花丛/花朵）的直立轴向与贴地比例\n" +
+                "• 蝴蝶模型自动拆分双翼铰链枢轴，支持自然扇动翅膀与花间盘旋\n" +
+                "• 靠近水壶或任意小花按 E 均可浇水（带水花特效），让花朵分阶段长大绽放\n\n" +
                 "现在可以直接点击顶部 ▶ Play 按钮体验！",
                 "好的，马上体验");
         }
@@ -382,8 +382,8 @@ namespace GuduRehab.EditorTools
             GameObject basketObj = new GameObject("FruitBasket");
             basketObj.transform.position = pos;
 
-            GameObject modelInstance = InstantiateArtModel("篮子", basketObj.transform, pos, 0.92f, 18f, true, true);
-            float appleHeightY = 0.68f;
+            GameObject modelInstance = InstantiateArtModel("篮子", basketObj.transform, pos, 0.78f, 18f, true, true);
+            float appleHeightY = 0.62f;
             if (modelInstance == null)
             {
                 // 若未找到自定义篮子模型则自动回退到基础几何体
@@ -419,46 +419,48 @@ namespace GuduRehab.EditorTools
             decorRoot.transform.SetParent(envParent);
             List<Transform> butterflyList = new List<Transform>();
 
-            // 1. 花坛 3.0（广场两侧与小屋前）
-            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(-4.8f, 0f, -2.0f), 1.05f, 12f, true, true);
-            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(5.2f, 0f, -2.2f), 1.05f, -15f, true, true);
+            // 1. 花坛 3.0（广场两侧，按直立后真实高度 0.58m 缩放，宽约 1.4m）
+            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(-4.8f, 0f, -2.0f), 0.58f, 12f, true, true);
+            InstantiateArtModel("花坛3.0", decorRoot.transform, new Vector3(5.2f, 0f, -2.2f), 0.58f, -15f, true, true);
 
-            // 2. 水壶（放在花坛旁，支持靠近按 E 浇水彩蛋交互！）
-            GameObject wateringCan1 = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(-3.3f, 0f, -2.9f), 0.72f, 35f, false, true);
+            // 2. 水壶（放在花坛旁，按 E 倾斜浇水并让周围花朵长大！）
+            GameObject wateringCan1 = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(-3.3f, 0f, -2.9f), 0.54f, 35f, false, true);
             if (wateringCan1 != null)
             {
-                FarmInteractable bonus = wateringCan1.AddComponent<FarmInteractable>();
-                bonus.defaultPrompt = "按 E 用小水壶给花坛浇水";
-                bonus.bonusToastMessage = "小奥用小水壶给花朵浇了水，花坛开得更灿烂啦！";
-                bonus.bonusSfxSource = sfxSource;
-                bonus.customRange = 2.7f;
+                FarmInteractable can = wateringCan1.AddComponent<FarmInteractable>();
+                can.propMode = FarmPropMode.WateringCan;
+                can.defaultPrompt = "按 E 用小水壶给花坛边的小花浇水";
+                can.wateringRadius = 5.8f;
+                can.bonusSfxSource = sfxSource;
+                can.customRange = 2.8f;
             }
-            GameObject wateringCan2 = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(4.0f, 0f, -3.1f), 0.68f, -40f, false, true);
+            GameObject wateringCan2 = InstantiateArtModel("水壶", decorRoot.transform, new Vector3(4.0f, 0f, -3.1f), 0.52f, -40f, false, true);
             if (wateringCan2 != null)
             {
-                FarmInteractable bonus2 = wateringCan2.AddComponent<FarmInteractable>();
-                bonus2.defaultPrompt = "按 E 提起小水壶给花朵浇水";
-                bonus2.bonusToastMessage = "哗啦啦～花朵喝饱水啦，阿狸为你竖大拇指！";
-                bonus2.bonusSfxSource = sfxSource;
-                bonus2.customRange = 2.7f;
+                FarmInteractable can2 = wateringCan2.AddComponent<FarmInteractable>();
+                can2.propMode = FarmPropMode.WateringCan;
+                can2.defaultPrompt = "按 E 提起小水壶给花朵浇水";
+                can2.wateringRadius = 5.8f;
+                can2.bonusSfxSource = sfxSource;
+                can2.customRange = 2.8f;
             }
 
-            // 3. 小风车（果园入口与农场四角点缀）
-            InstantiateArtModel("小风车", decorRoot.transform, new Vector3(-3.2f, 0f, 1.4f), 1.85f, 20f, false, true);
-            InstantiateArtModel("小风车", decorRoot.transform, new Vector3(3.4f, 0f, 1.4f), 1.85f, -18f, false, true);
-            InstantiateArtModel("小风车", decorRoot.transform, new Vector3(10.5f, 0f, 6.2f), 2.1f, -30f, false, true);
+            // 3. 小风车（果园入口与农场角落点缀，直立摆放）
+            InstantiateArtModel("小风车", decorRoot.transform, new Vector3(-3.4f, 0f, 1.5f), 2.15f, 20f, true, true);
+            InstantiateArtModel("小风车", decorRoot.transform, new Vector3(3.6f, 0f, 1.5f), 2.15f, -18f, true, true);
+            InstantiateArtModel("小风车", decorRoot.transform, new Vector3(10.5f, 0f, 6.2f), 2.40f, -30f, true, true);
 
-            // 4. 陶瓷罐（小屋门口与广场角落）
-            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-6.4f, 0f, -5.2f), 0.90f, 15f, true, true);
-            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-5.6f, 0f, -5.8f), 0.68f, 60f, false, true);
-            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(3.6f, 0f, -5.6f), 0.82f, -25f, false, true);
+            // 4. 陶瓷罐（小屋门口与广场角落，直立摆放）
+            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-6.4f, 0f, -5.2f), 0.78f, 15f, true, true);
+            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(-5.5f, 0f, -5.9f), 0.58f, 60f, false, true);
+            InstantiateArtModel("陶瓷罐", decorRoot.transform, new Vector3(3.6f, 0f, -5.6f), 0.70f, -25f, true, true);
 
-            // 5. 树桩（果园与小屋草坪）
-            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(-9.2f, 0f, 1.2f), 0.72f, 25f, true, true);
-            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(2.4f, 0f, 8.6f), 0.68f, 110f, true, true);
-            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(10.2f, 0f, -4.4f), 0.75f, -45f, true, true);
+            // 5. 树桩（果园与小屋草坪，直立摆放）
+            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(-9.2f, 0f, 1.2f), 0.62f, 25f, true, true);
+            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(2.4f, 0f, 8.6f), 0.58f, 110f, true, true);
+            InstantiateArtModel("树桩", decorRoot.transform, new Vector3(10.2f, 0f, -4.4f), 0.65f, -45f, true, true);
 
-            // 6. 花丛（围栏内侧与果树旁）
+            // 6. 花丛（围栏内侧与果树旁，直立宽幅摆放）
             Vector3[] bushPositions =
             {
                 new Vector3(-11.2f, 0f, 7.5f),
@@ -470,38 +472,59 @@ namespace GuduRehab.EditorTools
             };
             for (int i = 0; i < bushPositions.Length; i++)
             {
-                InstantiateArtModel("花丛", decorRoot.transform, bushPositions[i], 0.95f + (i % 2) * 0.15f, i * 57f, false, true);
+                InstantiateArtModel("花丛", decorRoot.transform, bushPositions[i], 0.68f + (i % 2) * 0.12f, i * 57f, false, true);
             }
 
-            // 7. 花朵（草地与小路边点缀）
+            // 7. 可浇水成长花朵（花坛旁 + 草地与小路边：初始为小花苞，按 E 或用水壶浇水可逐级长大绽放！）
             Vector3[] flowerPositions =
             {
+                // 左花坛与水壶周围（用水壶可一键浇灌长大）
+                new Vector3(-4.1f, 0f, -3.5f),
+                new Vector3(-6.1f, 0f, -1.6f),
+                // 右花坛与水壶周围（用水壶可一键浇灌长大）
+                new Vector3(4.6f, 0f, -3.7f),
+                new Vector3(6.6f, 0f, -1.8f),
+                // 小路与草坪点缀（靠近任意小花按 E 都能浇水成长）
                 new Vector3(-2.3f, 0f, -5.6f),
                 new Vector3(2.5f, 0f, -5.2f),
-                new Vector3(-2.2f, 0f, 2.6f),
+                new Vector3(-2.2f, 0f, 2.8f),
                 new Vector3(2.4f, 0f, 4.8f),
                 new Vector3(-5.4f, 0f, 1.6f),
-                new Vector3(6.6f, 0f, -0.6f),
+                new Vector3(6.6f, 0f, -0.4f),
                 new Vector3(-8.4f, 0f, -2.8f)
             };
             for (int i = 0; i < flowerPositions.Length; i++)
             {
-                InstantiateArtModel("花朵", decorRoot.transform, flowerPositions[i], 0.56f + (i % 3) * 0.08f, i * 48f, false, true);
+                GameObject flowerObj = InstantiateArtModel("花朵", decorRoot.transform, flowerPositions[i], 0.78f + (i % 3) * 0.06f, i * 48f, false, true);
+                if (flowerObj != null)
+                {
+                    flowerObj.name = $"GrowableFlower_{i + 1}";
+                    FarmInteractable flowerInteract = flowerObj.AddComponent<FarmInteractable>();
+                    flowerInteract.propMode = FarmPropMode.GrowableFlower;
+                    flowerInteract.maxGrowthStage = 2;
+                    flowerInteract.bonusSfxSource = sfxSource;
+                    flowerInteract.customRange = 2.6f;
+                }
             }
 
-            // 8. 动态飞舞蝴蝶（在花坛与果园上方缓慢盘旋）
+            // 8. 动态振翅蝴蝶（在花坛与果园上方扇动双翼轻柔盘旋）
+            // 蝴蝶.fbx 自身 +Y 为头部前进方向、+Z 为背部朝上、±X 为左右翅膀 -> 绕 X(-90°) 再绕 Y(180°) 对齐 Unity (+Z前进, +Y朝上)
             Vector3[] butterflyCenters =
             {
-                new Vector3(-4.6f, 1.55f, -1.9f),
+                new Vector3(-4.6f, 1.60f, -1.9f),
                 new Vector3(5.0f, 1.65f, -2.0f),
                 new Vector3(-1.0f, 2.05f, 5.2f),
                 new Vector3(4.8f, 1.95f, 4.6f)
             };
+            Quaternion butterflyFixRot = Quaternion.Euler(-90f, 180f, 0f);
             for (int i = 0; i < butterflyCenters.Length; i++)
             {
-                GameObject bf = InstantiateArtModel("蝴蝶", decorRoot.transform, butterflyCenters[i], 0.42f, i * 90f, false, false);
+                GameObject bf = InstantiateArtModel(
+                    "蝴蝶", decorRoot.transform, butterflyCenters[i], 0.72f, i * 90f,
+                    false, false, butterflyFixRot, true, true);
                 if (bf != null)
                 {
+                    bf.name = $"Butterfly_{i + 1}";
                     bf.transform.position = butterflyCenters[i];
                     butterflyList.Add(bf.transform);
                 }
@@ -511,12 +534,14 @@ namespace GuduRehab.EditorTools
         }
 
         /// <summary>
-        /// 自动从 Assets/Art/Models/<folderName> 加载 FBX 模型，绑定 .fbm 贴图为 URP Lit 材质，
-        /// 并按目标高度统一缩放与自动对齐落地（alignToGround=true 时底部精准贴合 pos.y）。
+        /// 自动从 Assets/Art/Models/<folderName> 加载 FBX 模型，保留模型原有轴向旋转，绑定 .fbm 贴图为 URP Lit 材质，
+        /// 按目标尺寸统一缩放并精准落地对齐（alignToGround=true 时底部贴合 pos.y）；
+        /// 若 setupButterflyWings=true 则自动解包并为左右双翼创建铰链枢轴（LeftWingPivot / RightWingPivot）。
         /// </summary>
         private static GameObject InstantiateArtModel(
-            string folderName, Transform parent, Vector3 pos, float targetHeight,
-            float yawDegrees, bool addBoxCollider, bool alignToGround)
+            string folderName, Transform parent, Vector3 pos, float targetSize,
+            float yawDegrees, bool addBoxCollider, bool alignToGround,
+            Quaternion? extraLocalRotation = null, bool scaleByHorizontalSpan = false, bool setupButterflyWings = false)
         {
             string folderPath = $"Assets/Art/Models/{folderName}";
             if (!AssetDatabase.IsValidFolder(folderPath))
@@ -537,7 +562,7 @@ namespace GuduRehab.EditorTools
             GameObject wrapper = new GameObject($"Art_{folderName}");
             wrapper.transform.SetParent(parent, false);
             wrapper.transform.position = pos;
-            wrapper.transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            wrapper.transform.rotation = Quaternion.identity; // 先保持零旋转，确保包围盒、碰撞体与翅膀铰链轴向精准
 
             GameObject inst = PrefabUtility.InstantiatePrefab(prefab, wrapper.transform) as GameObject;
             if (inst == null)
@@ -545,9 +570,11 @@ namespace GuduRehab.EditorTools
                 Object.DestroyImmediate(wrapper);
                 return null;
             }
+
+            // 关键修复：保留 FBX Prefab 自带的导入旋转与缩放（Tripo / Meshy 导出自带 X=-90° 才能直立！）
             inst.transform.localPosition = Vector3.zero;
-            inst.transform.localRotation = Quaternion.identity;
-            inst.transform.localScale = Vector3.one;
+            inst.transform.localRotation = (extraLocalRotation ?? Quaternion.identity) * prefab.transform.localRotation;
+            inst.transform.localScale = prefab.transform.localScale;
 
             // 自动创建/复用带 Albedo 贴图的 URP Lit 材质，避免粉红或无贴图灰模
             Material urpMat = GetOrCreateArtModelMaterial(folderName, folderPath);
@@ -562,7 +589,7 @@ namespace GuduRehab.EditorTools
                 }
             }
 
-            // 计算整体包围盒并按目标高度归一化缩放 + 自动贴地对齐
+            // 计算整体包围盒并按目标尺寸归一化缩放 + 自动贴地对齐
             if (renderers.Length > 0)
             {
                 Bounds bounds = renderers[0].bounds;
@@ -571,11 +598,13 @@ namespace GuduRehab.EditorTools
                     bounds.Encapsulate(renderers[i].bounds);
                 }
 
-                float maxDim = Mathf.Max(bounds.size.y, 0.001f);
-                float scaleFactor = targetHeight / maxDim;
-                inst.transform.localScale = Vector3.one * scaleFactor;
+                float refDim = scaleByHorizontalSpan
+                    ? Mathf.Max(bounds.size.x, bounds.size.z, 0.001f)
+                    : Mathf.Max(bounds.size.y, 0.001f);
+                float scaleFactor = targetSize / refDim;
+                inst.transform.localScale = prefab.transform.localScale * scaleFactor;
 
-                // 重新计算缩放后包围盒，把模型中心居中并底部贴合 wrapper 原点
+                // 重新计算缩放后包围盒，把模型水平居中并底部精准贴合 wrapper 原点
                 Bounds scaledBounds = renderers[0].bounds;
                 for (int i = 1; i < renderers.Length; i++)
                 {
@@ -590,18 +619,91 @@ namespace GuduRehab.EditorTools
                     : (pos.y - scaledBounds.center.y);
                 inst.transform.position += worldDelta;
 
+                if (setupButterflyWings)
+                {
+                    SetupButterflyWingPivots(wrapper, inst);
+                }
+
                 if (addBoxCollider)
                 {
                     BoxCollider box = wrapper.AddComponent<BoxCollider>();
                     box.size = new Vector3(
-                        Mathf.Max(0.4f, scaledBounds.size.x * 0.85f),
+                        Mathf.Max(0.4f, scaledBounds.size.x * 0.82f),
                         Mathf.Max(0.4f, scaledBounds.size.y),
-                        Mathf.Max(0.4f, scaledBounds.size.z * 0.85f));
+                        Mathf.Max(0.4f, scaledBounds.size.z * 0.82f));
                     box.center = new Vector3(0f, box.size.y * 0.5f, 0f);
                 }
             }
 
+            // 最后再施加绕 Y 轴的朝向角
+            wrapper.transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
             return wrapper;
+        }
+
+        /// <summary>
+        /// 为带有独立左右翅膀子网格的蝴蝶模型（如 蝴蝶.fbx 的 polySurface1 / polySurface5 / polySurface6）
+        /// 解包并创建贴合躯干中线的 LeftWingPivot / RightWingPivot，供运行时驱动扇动翅膀动画。
+        /// </summary>
+        private static void SetupButterflyWingPivots(GameObject wrapper, GameObject inst)
+        {
+            if (PrefabUtility.IsAnyPrefabInstanceRoot(inst))
+            {
+                PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            }
+
+            MeshRenderer[] mrs = inst.GetComponentsInChildren<MeshRenderer>(true);
+            if (mrs.Length < 2) return;
+
+            Bounds totalBounds = mrs[0].bounds;
+            for (int i = 1; i < mrs.Length; i++)
+            {
+                totalBounds.Encapsulate(mrs[i].bounds);
+            }
+
+            float spanThreshold = Mathf.Max(totalBounds.size.x, 0.01f) * 0.08f;
+            float bodyLocalY = wrapper.transform.InverseTransformPoint(totalBounds.min).y + totalBounds.size.y * 0.18f;
+
+            // 优先用中心躯干网格确定翅膀铰链高度
+            for (int i = 0; i < mrs.Length; i++)
+            {
+                Vector3 lc = wrapper.transform.InverseTransformPoint(mrs[i].bounds.center);
+                if (Mathf.Abs(lc.x) <= spanThreshold)
+                {
+                    bodyLocalY = lc.y;
+                    break;
+                }
+            }
+
+            for (int i = 0; i < mrs.Length; i++)
+            {
+                MeshRenderer mr = mrs[i];
+                Vector3 localCenter = wrapper.transform.InverseTransformPoint(mr.bounds.center);
+                if (Mathf.Abs(localCenter.x) <= spanThreshold) continue;
+
+                bool isLeft = localCenter.x < 0f;
+                Vector3 localMin = wrapper.transform.InverseTransformPoint(mr.bounds.min);
+                Vector3 localMax = wrapper.transform.InverseTransformPoint(mr.bounds.max);
+                float hingeX = isLeft ? Mathf.Min(0f, localMax.x) : Mathf.Max(0f, localMin.x);
+
+                string pivotName = isLeft ? "LeftWingPivot" : "RightWingPivot";
+                Transform existing = wrapper.transform.Find(pivotName);
+                Transform pivotTransform;
+                if (existing != null)
+                {
+                    pivotTransform = existing;
+                }
+                else
+                {
+                    GameObject pivotObj = new GameObject(pivotName);
+                    pivotObj.transform.SetParent(wrapper.transform, false);
+                    pivotObj.transform.localPosition = new Vector3(hingeX, bodyLocalY, localCenter.z);
+                    pivotObj.transform.localRotation = Quaternion.identity;
+                    pivotObj.transform.localScale = Vector3.one;
+                    pivotTransform = pivotObj.transform;
+                }
+
+                mr.transform.SetParent(pivotTransform, true);
+            }
         }
 
         private static Material GetOrCreateArtModelMaterial(string folderName, string folderPath)
@@ -647,6 +749,12 @@ namespace GuduRehab.EditorTools
             {
                 mat.mainTexture = albedoTex;
                 if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", albedoTex);
+            }
+
+            // 蝴蝶翅膀、花朵与花丛启用双面渲染（Cull Off），避免从斜俯视角或振翅时出现单面消隐
+            if ((folderName == "蝴蝶" || folderName == "花朵" || folderName == "花丛") && mat.HasProperty("_Cull"))
+            {
+                mat.SetFloat("_Cull", 0f);
             }
 
             EditorUtility.SetDirty(mat);

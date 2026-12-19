@@ -32,6 +32,12 @@ namespace GuduRehab.Farm
         public List<Transform> flutteringButterflies = new List<Transform>();
 
         private readonly List<Vector3> _butterflyCenters = new List<Vector3>();
+        private readonly List<Transform> _butterflyLeftWings = new List<Transform>();
+        private readonly List<Transform> _butterflyRightWings = new List<Transform>();
+
+        public bool HasWateringCan { get; private set; }
+        public int WateredFlowerCount { get; private set; }
+        public int BloomedFlowerCount { get; private set; }
 
         public bool TaskGreetDone { get; private set; }
         public bool TaskPickDone { get; private set; }
@@ -82,11 +88,67 @@ namespace GuduRehab.Farm
         private void Start()
         {
             _butterflyCenters.Clear();
+            _butterflyLeftWings.Clear();
+            _butterflyRightWings.Clear();
+
             for (int i = 0; i < flutteringButterflies.Count; i++)
             {
-                _butterflyCenters.Add(flutteringButterflies[i] != null ? flutteringButterflies[i].position : Vector3.zero);
+                Transform bf = flutteringButterflies[i];
+                _butterflyCenters.Add(bf != null ? bf.position : Vector3.zero);
+                ResolveButterflyWingPivots(bf, out Transform leftWing, out Transform rightWing);
+                _butterflyLeftWings.Add(leftWing);
+                _butterflyRightWings.Add(rightWing);
             }
             OnTaskStateChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// 绑定蝴蝶左右翅膀枢轴（优先读取 FarmSceneBuilder 预建的 LeftWingPivot / RightWingPivot；
+        /// 若旧场景未预建，则在运行时自动按左右 X 坐标为双翼创建铰链枢轴）。
+        /// </summary>
+        private static void ResolveButterflyWingPivots(Transform bf, out Transform leftWing, out Transform rightWing)
+        {
+            leftWing = null;
+            rightWing = null;
+            if (bf == null) return;
+
+            leftWing = bf.Find("LeftWingPivot");
+            rightWing = bf.Find("RightWingPivot");
+            if (leftWing != null || rightWing != null) return;
+
+            MeshRenderer[] renderers = bf.GetComponentsInChildren<MeshRenderer>(true);
+            if (renderers.Length < 2) return;
+
+            Bounds totalBounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                totalBounds.Encapsulate(renderers[i].bounds);
+            }
+
+            float minSpan = Mathf.Max(totalBounds.size.x, totalBounds.size.z) * 0.06f;
+            float bodyLocalY = bf.InverseTransformPoint(totalBounds.center).y;
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                MeshRenderer mr = renderers[i];
+                Vector3 localCenter = bf.InverseTransformPoint(mr.bounds.center);
+                if (Mathf.Abs(localCenter.x) <= minSpan) continue;
+
+                Vector3 localMin = bf.InverseTransformPoint(mr.bounds.min);
+                Vector3 localMax = bf.InverseTransformPoint(mr.bounds.max);
+                bool isLeft = localCenter.x < 0f;
+                float hingeX = isLeft ? Mathf.Min(0f, Mathf.Max(localMin.x, localMax.x)) : Mathf.Max(0f, Mathf.Min(localMin.x, localMax.x));
+
+                GameObject pivotObj = new GameObject(isLeft ? "LeftWingPivot" : "RightWingPivot");
+                pivotObj.transform.SetParent(bf, false);
+                pivotObj.transform.localPosition = new Vector3(hingeX, bodyLocalY, localCenter.z);
+                pivotObj.transform.localRotation = Quaternion.identity;
+                pivotObj.transform.localScale = Vector3.one;
+
+                mr.transform.SetParent(pivotObj.transform, true);
+                if (isLeft && leftWing == null) leftWing = pivotObj.transform;
+                else if (!isLeft && rightWing == null) rightWing = pivotObj.transform;
+            }
         }
 
         private void Update()
@@ -95,19 +157,37 @@ namespace GuduRehab.Farm
             {
                 Transform bf = flutteringButterflies[i];
                 if (bf == null) continue;
-                float speed = 0.72f + i * 0.11f;
+
+                // 1. 扇动翅膀动画（左右翼围绕躯干中轴 +Z 对称上下扇动）
+                float flapFreq = 12.5f + (i % 3) * 1.5f;
+                float flapWave = Mathf.Sin(Time.time * flapFreq + i * 2.1f);
+                float flapDeg = flapWave * 38f - 4f; // 上扬 +34° / 下扑 -42°
+
+                Transform lw = i < _butterflyLeftWings.Count ? _butterflyLeftWings[i] : null;
+                Transform rw = i < _butterflyRightWings.Count ? _butterflyRightWings[i] : null;
+                if (lw != null) lw.localRotation = Quaternion.Euler(0f, 0f, -flapDeg);
+                if (rw != null) rw.localRotation = Quaternion.Euler(0f, 0f, flapDeg);
+
+                // 2. 轻柔 8 字形花间盘旋 + 随下扑轻微抬升
+                float speed = 0.68f + i * 0.10f;
                 float t = Time.time * speed + i * 1.6f;
-                float rx = 1.35f + (i % 2) * 0.45f;
+                float rx = 1.45f + (i % 2) * 0.45f;
+                float rz = 0.72f + (i % 2) * 0.25f;
+                float liftPulse = -flapWave * 0.035f;
+
                 Vector3 nextPos = _butterflyCenters[i] + new Vector3(
                     Mathf.Sin(t) * rx,
-                    Mathf.Sin(t * 2.3f) * 0.24f,
-                    Mathf.Sin(t * 2f) * 0.5f);
+                    Mathf.Sin(t * 2.1f) * 0.22f + liftPulse,
+                    Mathf.Sin(t * 2f) * rz);
+
                 Vector3 delta = nextPos - bf.position;
-                delta.y = 0f;
+                Vector3 horiz = new Vector3(delta.x, 0f, delta.z);
                 bf.position = nextPos;
-                if (delta.sqrMagnitude > 0.00001f)
+                if (horiz.sqrMagnitude > 0.00001f)
                 {
-                    bf.rotation = Quaternion.Slerp(bf.rotation, Quaternion.LookRotation(delta.normalized, Vector3.up), Time.deltaTime * 4f);
+                    Quaternion lookRot = Quaternion.LookRotation(horiz.normalized, Vector3.up);
+                    float pitchTilt = Mathf.Clamp(-delta.y * 28f, -12f, 12f);
+                    bf.rotation = Quaternion.Slerp(bf.rotation, lookRot * Quaternion.Euler(pitchTilt, 0f, 0f), Time.deltaTime * 5f);
                 }
             }
         }
@@ -125,6 +205,29 @@ namespace GuduRehab.Farm
             if (!string.IsNullOrEmpty(toastMessage))
             {
                 OnSystemToast?.Invoke(toastMessage);
+            }
+        }
+
+        public void SetWateringCanPicked(bool picked)
+        {
+            HasWateringCan = picked;
+        }
+
+        public void NotifyFlowerWatered(bool fullyBloomed, string toastMessage)
+        {
+            WateredFlowerCount++;
+            if (fullyBloomed)
+            {
+                BloomedFlowerCount++;
+            }
+            _stageInteractions++;
+            if (!string.IsNullOrEmpty(toastMessage))
+            {
+                OnSystemToast?.Invoke(toastMessage);
+            }
+            if (fullyBloomed)
+            {
+                OnTaskStateChanged?.Invoke();
             }
         }
 
@@ -238,6 +341,9 @@ namespace GuduRehab.Farm
             TaskDeliverDone = false;
             ApplesInBag = 0;
             ApplesDelivered = 0;
+            HasWateringCan = false;
+            WateredFlowerCount = 0;
+            BloomedFlowerCount = 0;
             CurrentStageHelpCount = 0;
             _stageInteractions = 0;
             _sessionStartTime = Time.time;
@@ -247,6 +353,15 @@ namespace GuduRehab.Farm
             for (int i = 0; i < apples.Length; i++)
             {
                 apples[i].ResetApple();
+            }
+
+            FarmInteractable[] props = FindObjectsByType<FarmInteractable>(FindObjectsInactive.Include);
+            for (int i = 0; i < props.Length; i++)
+            {
+                if (props[i] != null && props[i].propMode == FarmPropMode.GrowableFlower)
+                {
+                    props[i].ResetFlower();
+                }
             }
 
             fruitBasket?.ResetBasket();
@@ -299,6 +414,10 @@ namespace GuduRehab.Farm
             sb.AppendLine($"- 任务3（把红苹果放进果篮）：{(TaskDeliverDone ? "已完成" : $"进行中，已放入 {ApplesDelivered}/{targetAppleCount}")}");
             sb.AppendLine($"当前建议下一步：{GetCurrentTaskShortTitle()}");
             sb.AppendLine($"背包里红苹果数量：{ApplesInBag}，果篮里已放入数量：{ApplesDelivered}");
+            if (WateredFlowerCount > 0 || BloomedFlowerCount > 0)
+            {
+                sb.AppendLine($"趣味浇花互动：已浇花 {WateredFlowerCount} 次，已完全绽放 {BloomedFlowerCount} 朵小花");
+            }
             sb.AppendLine($"本局累计求助次数：{TotalHelpCount}，已体验时长：{Mathf.RoundToInt(Time.time - _sessionStartTime)} 秒");
 
             if (playerTransform != null)
