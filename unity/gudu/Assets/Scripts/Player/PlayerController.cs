@@ -114,7 +114,7 @@ namespace GuduRehab.Player
 
         private void ScanNearestInteractable()
         {
-            FarmInteractable[] all = FindObjectsByType<FarmInteractable>(FindObjectsSortMode.None);
+            FarmInteractable[] all = FindObjectsByType<FarmInteractable>();
             FarmInteractable best = null;
             float bestDist = interactRange;
 

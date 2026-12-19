@@ -6,6 +6,7 @@ namespace GuduRehab.Farm
 {
     /// <summary>
     /// 农场趣味彩蛋道具交互（例如靠近水壶按 E 给花朵浇水，增加温暖正向反馈）。
+    /// Unity 6.6 Assembly-CSharp 运行时脚本。
     /// </summary>
     public class BonusPropInteractable : FarmInteractable
     {

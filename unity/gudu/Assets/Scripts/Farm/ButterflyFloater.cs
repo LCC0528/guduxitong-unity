@@ -4,6 +4,7 @@ namespace GuduRehab.Farm
 {
     /// <summary>
     /// 让导入的 3D 蝴蝶模型在花坛与果园上方轻柔、低刺激地盘旋飞舞。
+    /// Unity 6.6 Assembly-CSharp 运行时脚本。
     /// </summary>
     public class ButterflyFloater : MonoBehaviour
     {

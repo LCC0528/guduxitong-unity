@@ -145,9 +145,9 @@ namespace GuduRehab.UI
 
         private void Start()
         {
-            if (playerController == null) playerController = FindFirstObjectByType<PlayerController>();
-            if (taskManager == null) taskManager = FindFirstObjectByType<FarmTaskManager>();
-            if (voiceChatController == null) voiceChatController = FindFirstObjectByType<VoiceChatController>();
+            if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();
+            if (taskManager == null) taskManager = FindAnyObjectByType<FarmTaskManager>();
+            if (voiceChatController == null) voiceChatController = FindAnyObjectByType<VoiceChatController>();
 
             if (playerController != null)
             {

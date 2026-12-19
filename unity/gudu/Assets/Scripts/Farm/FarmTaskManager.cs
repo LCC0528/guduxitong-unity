@@ -211,7 +211,7 @@ namespace GuduRehab.Farm
             _sessionStartTime = Time.time;
             _lastMilestoneTime = Time.time;
 
-            AppleItem[] apples = FindObjectsByType<AppleItem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            AppleItem[] apples = FindObjectsByType<AppleItem>(FindObjectsInactive.Include);
             for (int i = 0; i < apples.Length; i++)
             {
                 apples[i].ResetApple();
@@ -330,7 +330,7 @@ namespace GuduRehab.Farm
 
         private AppleItem FindNearestUnpickedApple(Vector3 fromPos)
         {
-            AppleItem[] apples = FindObjectsByType<AppleItem>(FindObjectsSortMode.None);
+            AppleItem[] apples = FindObjectsByType<AppleItem>();
             AppleItem best = null;
             float bestSqr = float.MaxValue;
             for (int i = 0; i < apples.Length; i++)
