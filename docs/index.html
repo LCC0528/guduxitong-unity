@@ -48,21 +48,17 @@
     </div>
   </header>
 
-  <!-- 闭环状态条 -->
+  <!-- 个人专属档案切换与双端闭环条 -->
   <div class="loop-strip">
     <div class="loop-strip-inner">
+      <div class="profile-bar">
+        <span class="profile-bar-label">👤 当前专属档案</span>
+        <select id="profile-switcher" class="profile-select" aria-label="切换个人专属档案"></select>
+        <button type="button" class="btn btn-soft btn-sm" id="btn-open-profiles">＋ 新建 / 管理档案</button>
+      </div>
       <div class="loop-badge" id="archive-status-badge">
         <span class="pill-dot"></span>
-        <span id="archive-status-text">当前尚未导入 Unity 档案（点击上方「导入 Unity 档案」或「加载演示档案」即可打通双端记忆）</span>
-      </div>
-      <div class="loop-flow-hint" aria-label="双端数据闭环">
-        <span>Web 任务处方 <code>farm_config.json</code></span>
-        <span class="arrow">→</span>
-        <span>Unity 3D 阳光农场训练</span>
-        <span class="arrow">→</span>
-        <span>行为档案 <code>rehab_archive.json</code></span>
-        <span class="arrow">→</span>
-        <span>AI 心理评估与趋势追踪</span>
+        <span id="archive-status-text">当前尚未导入 Unity 档案（仅归属于当前选中个人档案）</span>
       </div>
     </div>
   </div>
@@ -212,13 +208,21 @@
               </svg>
             </div>
 
-            <!-- 5 种情绪状态快速切换条（兼作演示按钮） -->
-            <div class="emotion-pills" aria-label="阿狸情绪表情状态">
-              <button type="button" class="emotion-pill active" data-emotion="calm">🌤️ 平静</button>
-              <button type="button" class="emotion-pill" data-emotion="happy">☀️ 开心</button>
-              <button type="button" class="emotion-pill" data-emotion="listening">👂 倾听</button>
-              <button type="button" class="emotion-pill" data-emotion="comfort">💛 安慰</button>
-              <button type="button" class="emotion-pill" data-emotion="encourage">🌟 鼓励</button>
+            <!-- 对话模式切换栏（真正驱动阿狸回复风格与表情） -->
+            <div class="mode-section">
+              <div class="mode-section-head">
+                <span>🎭 对话模式切换</span>
+                <span class="mode-active-tag" id="ali-mode-indicator">🤖 自动跟随情绪</span>
+              </div>
+              <div class="emotion-pills" aria-label="阿狸对话模式切换">
+                <button type="button" class="emotion-pill active" data-mode="auto">🤖 自动</button>
+                <button type="button" class="emotion-pill" data-mode="calm">🌤️ 平静</button>
+                <button type="button" class="emotion-pill" data-mode="happy">☀️ 开心</button>
+                <button type="button" class="emotion-pill" data-mode="listening">👂 倾听</button>
+                <button type="button" class="emotion-pill" data-mode="comfort">💛 安慰</button>
+                <button type="button" class="emotion-pill" data-mode="encourage">🌟 鼓励</button>
+              </div>
+              <p class="mode-desc" id="ali-mode-desc">自动模式：阿狸会根据孩子说的话自动判断情绪表情与回应方式；点选任意模式可锁定专属对话风格。</p>
             </div>
           </article>
 
@@ -622,6 +626,51 @@
   <footer class="site-footer">
     <p>孤独症儿童智能评估与社会适应康复平台 · 纯静态前端（适配 GitHub Pages）· 所有密钥与评估历史均仅保存于当前浏览器本地</p>
   </footer>
+
+  <!-- 个人专属档案管理弹窗 -->
+  <div class="modal-backdrop hidden" id="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3 id="profile-modal-title">👤 个人专属档案管理（数据完全隔离）</h3>
+        <button type="button" class="icon-close" id="btn-close-profiles" aria-label="关闭弹窗">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="security-banner">
+          <strong>多用户隐私隔离：</strong>每位使用者的聊天记录、Unity 农场档案、五维心理评估、趋势折线图与康复任务处方均<strong>完全独立存储</strong>，切换后只看到自己的数据，不会混用他人记录。
+        </div>
+
+        <div class="profile-list-box">
+          <h4>已有个人档案（点击切换使用）</h4>
+          <div class="profile-cards" id="profile-modal-list"></div>
+        </div>
+
+        <form class="new-profile-form" id="new-profile-form">
+          <h4>＋ 新建个人专属档案（干净空白起步）</h4>
+          <div class="rx-row-3">
+            <label class="field">
+              <span>昵称 / 姓名 *</span>
+              <input type="text" id="new-profile-name" placeholder="例如：乐乐" maxlength="16" required />
+            </label>
+            <label class="field">
+              <span>年龄（岁）</span>
+              <input type="number" id="new-profile-age" value="7" min="3" max="99" />
+            </label>
+            <label class="field">
+              <span>专属伙伴名</span>
+              <input type="text" id="new-profile-companion" value="阿狸" maxlength="16" />
+            </label>
+          </div>
+          <label class="field">
+            <span>档案编号（可选，留空自动生成；与 Unity user_uid 一致可自动匹配）</span>
+            <input type="text" id="new-profile-uid" placeholder="例如：lele_002（可留空）" maxlength="32" />
+          </label>
+          <div class="new-profile-actions">
+            <button type="submit" class="btn btn-primary">创建并切换到此档案</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <!-- DeepSeek API Key 安全设置弹窗 -->
   <div class="modal-backdrop hidden" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
