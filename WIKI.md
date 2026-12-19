@@ -84,7 +84,7 @@
 | `花丛` | Tripo 单网格（扁宽型 `dz=0.488`） | 自带 `Rot=(-90,0,0)`；URP 双面渲染 `_Cull=0` | 围栏内侧绿化（6 处） |
 | `花朵` | Meshy AI 单网格 (`Mesh_0`, `Scl=100`) | 自带 `Rot=(-90,0,0)`；URP 双面渲染 `_Cull=0` | 花坛周边与路边可浇水成长花朵（11 处） |
 | `蝴蝶` | 3 拆件网格：`polySurface1`(一侧翼)、`polySurface5`(另一侧翼)、`polySurface6`(躯干) | 原始 `+Y` 为头、`+Z` 为背、`±X` 为翼展；需叠加 `Euler(-90, 180, 0)`，并按 `LeftWingPivot`/`RightWingPivot` 绕局部 Z 轴扇动；URP 双面渲染 `_Cull=0` | 花坛与果园上空振翅飞舞（4 只） |
-| `农场物品模型/` | Blender 导出 40 个 FBX（纯色 Principled BSDF 多槽材质，内含 `Camera`/`Area` 节点） | 通过 `InstantiateFarmPropModel` 自动清除多余 `Camera`/`Light`/`AudioListener`，保留原生彩色材质；仅选用轻量优质件，避开 20MB+ 超高模 | `6. aple`（果树与果篮红苹果）、`16. farm barn`（西北红谷仓）、`14. cart`（木推车）、`2. Pumpkin`、`9. watermelom`、`8. Orange`、`13. shovel`（园艺铲） |
+| `农场物品模型/` | Blender 导出 40 个 FBX（纯色 Principled BSDF 多槽材质，内含 `Camera`/`Area` 节点） | 通过 `InstantiateFarmPropModel` 自动清除多余 `Camera`/`Light`/`AudioListener`，保留原生彩色材质；仅选用轻量优质件，避开 20MB+ 超高模 | `6. aple`（果树绿叶表面射线贴挂 3 颗红苹果 + 果篮红苹果）、`24. fertilizer`（可爱暖黄绿叶花种子袋）、`16. farm barn`（西北红谷仓）、`14. cart`（木推车）、`2. Pumpkin`、`9. watermelom`、`8. Orange`、`13. shovel`（园艺铲） |
 | `LowPolyNaturePack/` | 已转 URP（共享 `LowPolyNature_MAIN.mat` + `Texture_01.png` 色板，18~1053 顶超轻量） | 通过 `InstantiateLowPolyPrefab` 自动剥离自带 `MeshCollider` 防草丛/石板绊脚；严格筛选健康翠绿阔叶/松树与 3 棵粉色花树，排除枯树（`Tree_08/15~17/25~26/32`）、墓碑/废墟及 94m 大海面 | `House_01`（西南木屋）、`Fence_01/02/05`（外围与花田木栅栏）、`Tree_01/02/04~07/10~12/18~23`（4 棵苹果树 + 29 棵远景森林/花树）、`Tile_01~07`（石板汀步）、`Pointer_01`（路牌）、`Lantern_01`（4 盏暖光路灯）、`Stump_01~04`、`Mushroom_01~06`、`Bush_01~04`、`Grass_01~06`、`Flower_01~10`（围栏外野花）、`Rock_01~05` / `BigRock_01~03` |
 
 ---
@@ -109,6 +109,9 @@
 
 ## 6. 最近变更日志（Changelog）
 
+- **2026-12-19（第 6 轮补充修复：苹果树冠贴挂 + 更换可爱种子袋）**：
+  - 在 `FarmSceneBuilder.BuildAppleTree` 中新增 `FindAppleCanopyPositions`，通过临时 `MeshCollider` 沿南侧 3 个方位角向树冠做射线检测，将每棵果树的 3 颗红苹果（缩放至 `0.48m`）精准嵌挂在绿叶树冠表面（约 1/3 嵌入叶丛、2/3 探出），彻底解决苹果悬空在树冠下方的问题，并扩大水平采摘半径至 `3.2m`。
+  - 将可拾取「花种子袋」（`Pickup_SeedBag`）由原先较暗沉的麻布袋替换为 `农场物品模型/24. fertilizer.fbx`（暖黄绿叶徽章立体种子袋，高度 `0.72m`，正面朝向镜头）。
 - **2026-12-19（第 6 轮：全面接入 LowPolyNaturePack + 农场物品模型 + URP 暖阳氛围升级）**：
   - 筛选并集成 `LowPolyNaturePack` 53 个 URP 低模预制体：替换原始方块木屋（`House_01`）、外围及花田木栅栏（`Fence_01/02/05`）、4 棵苹果树（翠绿阔叶 `Tree_12/10/11/06` + 树干碰撞体），新增石板汀步小径（`Tile_01~07`）、十字路口指示牌（`Pointer_01`）、4 盏带暖光点光源的木质路灯（`Lantern_01`）、真实木桩与红顶蘑菇（`Stump_01~04`、`Mushroom_01~06`）、灌木/青草/围栏外野花/山石以及北/西/东三面远景森林（含 3 棵粉色花树 `Tree_04/05`，南侧保持通透不遮挡镜头）。
   - 筛选并集成 `Assets/Art/Models/农场物品模型` 7 款轻量高质量 Blender FBX（自动清除多余 `Camera`/`Light` 节点）：真实 3D 红苹果（`6. aple.fbx`，同步用于果树与果篮）、西北红顶谷仓（`16. farm barn.fbx`）、农家手推木车（`14. cart.fbx`）、南瓜/西瓜/橙子丰收角及花田外侧园艺铲（`13. shovel.fbx`）。

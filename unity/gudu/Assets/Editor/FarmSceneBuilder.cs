@@ -492,33 +492,133 @@ namespace GuduRehab.EditorTools
                 CreatePart(PrimitiveType.Sphere, "CanopySide", tree.transform, new Vector3(-1.0f, 2.7f, 0.5f), new Vector3(1.9f, 1.6f, 1.9f), matLeavesLight, false);
             }
 
-            Vector3[] appleOffsets =
-            {
-                new Vector3(-1.22f, 1.62f, -1.05f),
-                new Vector3(1.18f, 1.54f, -0.95f)
-            };
+            // 通过临时 MeshCollider 射线检测将每颗红苹果精准贴挂在树冠南侧绿叶表面，绝不悬空
+            List<Vector3> appleWorldPositions = FindAppleCanopyPositions(treeVisual, pos);
 
-            for (int a = 0; a < appleOffsets.Length; a++)
+            for (int a = 0; a < appleWorldPositions.Count; a++)
             {
                 GameObject appleObj = new GameObject($"RedApple_{index + 1}_{a + 1}");
                 appleObj.transform.SetParent(tree.transform);
-                appleObj.transform.localPosition = appleOffsets[a];
+                appleObj.transform.position = appleWorldPositions[a];
 
                 // 优先使用真实 3D 苹果模型（农场物品模型/6. aple.fbx），否则回退基础球体
                 GameObject appleModel = InstantiateFarmPropModel(
                     "6. aple.fbx", appleObj.transform, appleObj.transform.position,
-                    0.56f, (index * 45f + a * 110f), false, false);
+                    0.48f, (index * 45f + a * 110f), false, false);
                 if (appleModel == null)
                 {
-                    CreatePart(PrimitiveType.Sphere, "FruitBody", appleObj.transform, Vector3.zero, new Vector3(0.55f, 0.52f, 0.55f), matApple, false);
-                    CreatePart(PrimitiveType.Cylinder, "Stem", appleObj.transform, new Vector3(0f, 0.30f, 0f), new Vector3(0.06f, 0.14f, 0.06f), matWood, false);
-                    CreatePart(PrimitiveType.Sphere, "Leaf", appleObj.transform, new Vector3(0.14f, 0.32f, 0f), new Vector3(0.22f, 0.08f, 0.12f), matLeavesLight, false);
+                    CreatePart(PrimitiveType.Sphere, "FruitBody", appleObj.transform, Vector3.zero, new Vector3(0.50f, 0.48f, 0.50f), matApple, false);
+                    CreatePart(PrimitiveType.Cylinder, "Stem", appleObj.transform, new Vector3(0f, 0.28f, 0f), new Vector3(0.06f, 0.14f, 0.06f), matWood, false);
+                    CreatePart(PrimitiveType.Sphere, "Leaf", appleObj.transform, new Vector3(0.14f, 0.30f, 0f), new Vector3(0.22f, 0.08f, 0.12f), matLeavesLight, false);
                 }
 
                 AppleItem appleItem = appleObj.AddComponent<AppleItem>();
                 appleItem.appleLabel = "成熟红苹果";
-                appleItem.customRange = 2.9f;
+                appleItem.customRange = 3.2f;
             }
+        }
+
+        /// <summary>
+        /// 沿树冠面向 45° 镜头（南侧 -Z）的三个方向做 MeshCollider 射线检测，
+        /// 让红苹果自然嵌挂在绿叶树冠表面（约 1/3 嵌入叶丛、2/3 探出），彻底消除悬空。
+        /// </summary>
+        private static List<Vector3> FindAppleCanopyPositions(GameObject treeVisual, Vector3 treeRootPos)
+        {
+            List<Vector3> results = new List<Vector3>();
+            if (treeVisual == null)
+            {
+                results.Add(treeRootPos + new Vector3(-1.15f, 2.75f, -0.95f));
+                results.Add(treeRootPos + new Vector3(1.10f, 2.95f, -0.85f));
+                results.Add(treeRootPos + new Vector3(0.10f, 3.55f, -1.05f));
+                return results;
+            }
+
+            List<MeshCollider> tempCols = new List<MeshCollider>();
+            MeshFilter[] mfs = treeVisual.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < mfs.Length; i++)
+            {
+                if (mfs[i].sharedMesh == null) continue;
+                MeshCollider mc = mfs[i].gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mfs[i].sharedMesh;
+                tempCols.Add(mc);
+            }
+
+            Physics.SyncTransforms();
+
+            Renderer[] renderers = treeVisual.GetComponentsInChildren<Renderer>(true);
+            Bounds treeBounds = renderers.Length > 0 ? renderers[0].bounds : new Bounds(treeRootPos + Vector3.up * 2.5f, new Vector3(3f, 5f, 3f));
+            for (int i = 1; i < renderers.Length; i++) treeBounds.Encapsulate(renderers[i].bounds);
+
+            float minY = treeBounds.min.y;
+            float totalH = Mathf.Max(treeBounds.size.y, 2.5f);
+            Vector3 centerXZ = new Vector3(treeBounds.center.x, 0f, treeBounds.center.z);
+
+            // 3 个面向镜头的方位角（以南向 -Z 为 0°）：左前、右前、中上
+            float[] azimuthDegs = { -38f, 36f, 5f };
+            float[][] heightCandidates =
+            {
+                new[] { 0.58f, 0.64f, 0.52f, 0.70f },
+                new[] { 0.64f, 0.58f, 0.70f, 0.52f },
+                new[] { 0.74f, 0.68f, 0.80f, 0.60f }
+            };
+
+            for (int s = 0; s < azimuthDegs.Length; s++)
+            {
+                float rad = azimuthDegs[s] * Mathf.Deg2Rad;
+                // 南侧方向：-Z 为正南，+X 为东
+                Vector3 outwardDir = new Vector3(Mathf.Sin(rad), 0f, -Mathf.Cos(rad)).normalized;
+                bool placed = false;
+
+                for (int hIdx = 0; hIdx < heightCandidates[s].Length && !placed; hIdx++)
+                {
+                    float y = minY + totalH * heightCandidates[s][hIdx];
+                    Vector3 target = new Vector3(centerXZ.x, y, centerXZ.z);
+                    Vector3 origin = target + outwardDir * 5.0f;
+                    Ray ray = new Ray(origin, -outwardDir);
+
+                    bool hitAny = false;
+                    RaycastHit bestHit = default;
+                    float bestDist = float.MaxValue;
+
+                    for (int c = 0; c < tempCols.Count; c++)
+                    {
+                        if (tempCols[c].Raycast(ray, out RaycastHit hit, 8.0f))
+                        {
+                            float horizFromCenter = Vector2.Distance(
+                                new Vector2(hit.point.x, hit.point.z),
+                                new Vector2(centerXZ.x, centerXZ.z));
+                            // 排除细树干，只取外层饱满绿叶树冠表面
+                            if (horizFromCenter >= 0.55f && hit.distance < bestDist)
+                            {
+                                bestDist = hit.distance;
+                                bestHit = hit;
+                                hitAny = true;
+                            }
+                        }
+                    }
+
+                    if (hitAny)
+                    {
+                        // 沿法线微微向外偏移 0.08m，让苹果 1/3 嵌在绿叶里、2/3 饱满露在外面
+                        Vector3 applePos = bestHit.point + bestHit.normal * 0.08f;
+                        results.Add(applePos);
+                        placed = true;
+                    }
+                }
+
+                if (!placed)
+                {
+                    float fallbackY = minY + totalH * 0.64f;
+                    results.Add(new Vector3(centerXZ.x, fallbackY, centerXZ.z) + outwardDir * 1.15f);
+                }
+            }
+
+            for (int i = 0; i < tempCols.Count; i++)
+            {
+                if (tempCols[i] != null) Object.DestroyImmediate(tempCols[i]);
+            }
+
+            return results;
         }
 
         private static PlayerController BuildXiaoAo(
@@ -663,9 +763,13 @@ namespace GuduRehab.EditorTools
             flowerPatchTransform = null;
             windmillTransform = null;
 
-            // 1. 花种子袋（优先加载 Assets/Art/Models/种子袋，否则复用 树桩 目录中的真实 3D 麻布袋模型）
-            string seedFolder = AssetDatabase.IsValidFolder("Assets/Art/Models/种子袋") ? "种子袋" : "树桩";
-            GameObject seedBag = InstantiateArtModel(seedFolder, decorRoot.transform, new Vector3(4.1f, 0f, -3.5f), 0.62f, 22f, false, true);
+            // 1. 花种子袋（优先使用 农场物品模型/24. fertilizer.fbx 可爱暖黄绿叶种子袋，朝向镜头，回退到旧麻布袋）
+            GameObject seedBag = InstantiateFarmPropModel("24. fertilizer.fbx", decorRoot.transform, new Vector3(4.1f, 0f, -3.5f), 0.72f, 162f, false, true);
+            if (seedBag == null)
+            {
+                string seedFolder = AssetDatabase.IsValidFolder("Assets/Art/Models/种子袋") ? "种子袋" : "树桩";
+                seedBag = InstantiateArtModel(seedFolder, decorRoot.transform, new Vector3(4.1f, 0f, -3.5f), 0.62f, 22f, false, true);
+            }
             if (seedBag != null)
             {
                 seedBag.name = "Pickup_SeedBag";
