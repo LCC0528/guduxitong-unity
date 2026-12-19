@@ -1599,7 +1599,7 @@ namespace GuduRehab.Farm
 
             if (AllTasksCompleted)
             {
-                return "今天表现太棒啦！七项农场小任务全都完成啦，随时可以按住 V 键陪阿狸聊天，或者去碰碰红蘑菇和小蝴蝶哦！";
+                return "今天表现太棒啦！七项农场小任务全都完成啦，随时可以按住 V 键陪阿狸聊天，或者去敲敲陶瓷罐、找小蝴蝶玩哦！";
             }
 
             Vector3 p = playerTransform != null ? playerTransform.position : Vector3.zero;

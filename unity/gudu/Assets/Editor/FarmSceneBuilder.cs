@@ -192,7 +192,7 @@ namespace GuduRehab.EditorTools
                 "已完成阶段 A5「果蔬颜色分类台 + 景物 Q 弹科普彩蛋 + 蝴蝶好奇环绕」全场景升级！\n\n" +
                 "本次新增亮点：\n" +
                 "• 东侧草地果蔬颜色分类台（第 7 项康复任务）：红苹果、红彩椒、黄香蕉、甜橙子按颜色归入「红色果蔬篮 / 黄橙果蔬篮」，放对欢呼落篮、放错无惩罚温和颜色引导，记录执行功能数据\n" +
-                "• 景物 Q 弹科普小彩蛋：走近路边红蘑菇、木屋前陶瓷罐、十字路口路牌按 E 触发 Q 弹跳动 + 专属清脆音效 + 阿狸趣味小科普\n" +
+                "• 景物 Q 弹科普小彩蛋：走近木屋前陶瓷罐、十字路口路牌按 E 触发 Q 弹跳动 + 专属清脆音效 + 阿狸趣味小科普\n" +
                 "• 彩翼蝴蝶好奇环绕：小奥走近蝴蝶时，蝴蝶会好奇飞到肩头上方温柔绕飞半圈再轻盈飞回花丛\n\n" +
                 "现在可以直接点击顶部 ▶ Play 按钮体验！",
                 "好的，马上体验");
@@ -1498,18 +1498,14 @@ namespace GuduRehab.EditorTools
                 }
             }
 
-            // 3. 效果图标志性木桩与红顶小蘑菇（全部 4 朵路边红蘑菇挂载按 E Q 弹 + 阿狸趣味小科普彩蛋）
+            // 3. 效果图标志性木桩与红顶小蘑菇（纯场景装饰）
             InstantiateLowPolyPrefab("Nature/Stump_01", lpRoot.transform, new Vector3(-6.2f, 0f, -7.8f), 0.72f, 18f, true, true, false);
-            GameObject m1 = InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-5.15f, 0f, -8.35f), 0.42f, 25f, false, true, false);
-            AttachScenicCurio(m1, ScenicCurioKind.RedMushroom, "红伞小蘑菇", sfxSource, 2.4f);
-            GameObject m2 = InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-4.55f, 0f, -7.85f), 0.36f, 110f, false, true, false);
-            AttachScenicCurio(m2, ScenicCurioKind.RedMushroom, "小红蘑菇", sfxSource, 2.4f);
+            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-5.15f, 0f, -8.35f), 0.42f, 25f, false, true, false);
+            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-4.55f, 0f, -7.85f), 0.36f, 110f, false, true, false);
 
             InstantiateLowPolyPrefab("Nature/Stump_02", lpRoot.transform, new Vector3(-12.6f, 0f, 1.3f), 0.62f, 80f, true, true, false);
-            GameObject m3 = InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-13.6f, 0f, -0.6f), 0.34f, 40f, false, true, false);
-            AttachScenicCurio(m3, ScenicCurioKind.RedMushroom, "林边小红蘑菇", sfxSource, 2.4f);
-            GameObject m4 = InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(13.6f, 0f, 0.9f), 0.36f, -35f, false, true, false);
-            AttachScenicCurio(m4, ScenicCurioKind.RedMushroom, "东侧小红蘑菇", sfxSource, 2.4f);
+            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(-13.6f, 0f, -0.6f), 0.34f, 40f, false, true, false);
+            InstantiateLowPolyPrefab("Nature/Mushroom_06", lpRoot.transform, new Vector3(13.6f, 0f, 0.9f), 0.36f, -35f, false, true, false);
 
             // 4. 翠绿灌木丛（点缀南侧围栏底角与外围边缘，增加画面前景层次）
             GameObject bushRoot = new GameObject("MeadowBushes");
