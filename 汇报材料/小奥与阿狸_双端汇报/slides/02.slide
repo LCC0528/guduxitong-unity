@@ -1,0 +1,58 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 24, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>设计思路</Text>
+    </Box>
+
+    <Box style={{ marginTop: 24, height: 76, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 36, fontWeight: 'bold', color: '#16211C', lineHeight: 1.25 }}>训练与评估之间，缺的是一条能自动走通的闭环</Text>
+    </Box>
+    <Box style={{ marginTop: 16, height: 1, background: '#CFE9DD' }} />
+
+    <Box style={{ marginTop: 32, flexDirection: 'row', gap: 48, height: 396 }}>
+        <Image src="assets/rehab_pain_point.png" style={{ width: 610, height: 396, objectFit: 'cover', borderRadius: 24 }} />
+
+        <Box style={{ flex: 1, justifyContent: 'space-between' }}>
+            <Box style={{ gap: 20 }}>
+                <Box style={{ flexDirection: 'row', gap: 16 }}>
+                    <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E805B', width: 32 }}>01</Text>
+                    <Box style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#16211C' }}>训练枯燥，孩子不开口</Text>
+                        <Text style={{ fontSize: 18, color: '#5A6B63', lineHeight: 1.55, marginTop: 6 }}>反复的指令式练习容易引发抵触，语言表达机会少。</Text>
+                    </Box>
+                </Box>
+                <Box style={{ flexDirection: 'row', gap: 16 }}>
+                    <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E805B', width: 32 }}>02</Text>
+                    <Box style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#16211C' }}>静态量表，孩子有防备</Text>
+                        <Text style={{ fontSize: 18, color: '#5A6B63', lineHeight: 1.55, marginTop: 6 }}>问卷式评估脱离真实情境，答案未必反映真实状态。</Text>
+                    </Box>
+                </Box>
+                <Box style={{ flexDirection: 'row', gap: 16 }}>
+                    <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E805B', width: 32 }}>03</Text>
+                    <Box style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#16211C' }}>行为与评估割裂</Text>
+                        <Text style={{ fontSize: 18, color: '#5A6B63', lineHeight: 1.55, marginTop: 6 }}>训练记录和评估报告各在一处，家长与康复师难以复盘。</Text>
+                    </Box>
+                </Box>
+            </Box>
+
+            <Box style={{ background: '#E8F5EF', borderRadius: 24, padding: 24 }}>
+                <Text style={{ fontSize: 18, color: '#5A6B63' }}>我们的做法</Text>
+                <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
+                    <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#16211C' }}>演练</Text>
+                    <Text style={{ fontSize: 20, color: '#1E805B' }}>→</Text>
+                    <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#16211C' }}>评估</Text>
+                    <Text style={{ fontSize: 20, color: '#1E805B' }}>→</Text>
+                    <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#16211C' }}>处方</Text>
+                    <Text style={{ fontSize: 20, color: '#1E805B' }}>→</Text>
+                    <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#16211C' }}>下一轮演练</Text>
+                </Box>
+            </Box>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, top: 670, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>平台定位为家庭陪伴与康复训练辅助观察参考，不构成医疗临床诊断</Text>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>02</Text>
+    </Box>
+</Slide>

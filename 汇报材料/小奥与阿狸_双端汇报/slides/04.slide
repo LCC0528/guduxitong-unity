@@ -1,0 +1,62 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 24, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>同步机制</Text>
+    </Box>
+
+    <Box style={{ marginTop: 24, height: 76, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 36, fontWeight: 'bold', color: '#16211C', lineHeight: 1.25 }}>同步靠三件事：同一个库、两边轮询、断网不丢</Text>
+    </Box>
+    <Box style={{ marginTop: 16, height: 1, background: '#CFE9DD' }} />
+
+    <Box style={{ marginTop: 32, flexDirection: 'row', gap: 32, height: 168 }}>
+        <Box style={{ flex: 1, flexDirection: 'row', gap: 20, alignItems: 'center' }}>
+            <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#1E805B', width: 56 }}>01</Text>
+            <Box style={{ flex: 1 }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#16211C' }}>同一个库</Text>
+                <Text style={{ fontSize: 18, color: '#5A6B63', lineHeight: 1.55, marginTop: 8 }}>任务、对话、评估、处方写进同一个 SQLite，六张表按孩子和场次分开。</Text>
+            </Box>
+        </Box>
+        <Box style={{ width: 1, background: '#CFE9DD' }} />
+        <Box style={{ flex: 1, flexDirection: 'row', gap: 20, alignItems: 'center' }}>
+            <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#1E805B', width: 56 }}>02</Text>
+            <Box style={{ flex: 1 }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#16211C' }}>两边轮询</Text>
+                <Text style={{ fontSize: 18, color: '#5A6B63', lineHeight: 1.55, marginTop: 8 }}>网页每 3 秒比对同步版本，Unity 每 5 秒检查处方版本，有变化才刷新。</Text>
+            </Box>
+        </Box>
+        <Box style={{ width: 1, background: '#CFE9DD' }} />
+        <Box style={{ flex: 1, flexDirection: 'row', gap: 20, alignItems: 'center' }}>
+            <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#1E805B', width: 56 }}>03</Text>
+            <Box style={{ flex: 1 }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#16211C' }}>断网不丢</Text>
+                <Text style={{ fontSize: 18, color: '#5A6B63', lineHeight: 1.55, marginTop: 8 }}>服务没启动时 Unity 照常写本地档案，恢复后自动补传，训练不中断。</Text>
+            </Box>
+        </Box>
+    </Box>
+
+    <Box style={{ marginTop: 40, height: 196, flexDirection: 'row', gap: 24 }}>
+        <Box style={{ width: 336, background: '#E8F5EF', borderRadius: 24, padding: 24, justifyContent: 'center' }}>
+            <Text style={{ fontSize: 18, color: '#5A6B63' }}>一次完整的数据流动</Text>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C', lineHeight: 1.5, marginTop: 12 }}>孩子完成任务 → 写库 → 网页自动出现 → 康复师改处方 → Unity 自动生效</Text>
+        </Box>
+        <Box style={{ flex: 1, flexDirection: 'row', alignItems: 'stretch', gap: 16 }}>
+            <Box style={{ flex: 1, border: '1px solid #CFE9DD', borderRadius: 24, padding: 24, justifyContent: 'center' }}>
+                <Text style={{ fontSize: 16, color: '#5A6B63' }}>Unity 上报后网页可见</Text>
+                <Text style={{ fontSize: 40, fontWeight: 'bold', color: '#16211C', marginTop: 12 }}>3.0 秒</Text>
+            </Box>
+            <Box style={{ flex: 1, border: '1px solid #CFE9DD', borderRadius: 24, padding: 24, justifyContent: 'center' }}>
+                <Text style={{ fontSize: 16, color: '#5A6B63' }}>处方下发后 Unity 生效</Text>
+                <Text style={{ fontSize: 40, fontWeight: 'bold', color: '#16211C', marginTop: 12 }}>0.2 秒</Text>
+            </Box>
+            <Box style={{ flex: 1, border: '1px solid #CFE9DD', borderRadius: 24, padding: 24, justifyContent: 'center' }}>
+                <Text style={{ fontSize: 16, color: '#5A6B63' }}>断网补传后记录条数</Text>
+                <Text style={{ fontSize: 40, fontWeight: 'bold', color: '#16211C', marginTop: 12 }}>完全一致</Text>
+            </Box>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, top: 670, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>耗时为隔离环境单次实测，轮询间隔分别为 3 秒与 5 秒</Text>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>04</Text>
+    </Box>
+</Slide>

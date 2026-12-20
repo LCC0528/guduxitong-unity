@@ -1,0 +1,23 @@
+<Slide style={{ width: 1280, height: 720, position: 'relative', background: '#16211C', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Image src="assets/farm_concept_art.jpg" style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 720, objectFit: 'cover' }} />
+    <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 720, background: 'linear-gradient(180deg, rgba(22,33,28,0.05) 0%, rgba(22,33,28,0.18) 42%, rgba(22,33,28,0.72) 68%, rgba(22,33,28,0.92) 100%)' }} />
+
+    <Box style={{ position: 'absolute', left: 72, top: 92, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Box style={{ width: 40, height: 40, borderRadius: 20, background: '#2EC58C', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C' }}>小</Text>
+        </Box>
+        <Text style={{ fontSize: 16, color: '#FFFFFF', letterSpacing: 2 }}>孤独症儿童康复训练与心理评估</Text>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 72, top: 356, width: 900 }}>
+        <Text style={{ fontSize: 76, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.15 }}>小奥与阿狸</Text>
+        <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.4, marginTop: 16 }}>孤独症儿童智能评估与社会适应康复平台</Text>
+        <Text style={{ fontSize: 20, color: '#E8F5EF', lineHeight: 1.5, marginTop: 16 }}>Unity 3D 农场训练　×　Web 心理评估看板　·　双端自动同步</Text>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 72, top: 636, flexDirection: 'row', alignItems: 'center', gap: 24 }}>
+        <Text style={{ fontSize: 16, color: '#CFE9DD' }}>项目汇报</Text>
+        <Box style={{ width: 1, height: 16, background: '#5A6B63' }} />
+        <Text style={{ fontSize: 16, color: '#CFE9DD' }}>2026 年 12 月</Text>
+    </Box>
+</Slide>

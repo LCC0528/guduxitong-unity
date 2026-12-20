@@ -1,7 +1,0 @@
-<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
-    <Box style={{ height: 600, justifyContent: 'center', alignItems: 'center', gap: 24 }}>
-        <Text style={{ fontSize: 88, fontWeight: 'bold', color: '#1E805B', lineHeight: 1.1 }}>01</Text>
-        <Text style={{ fontSize: 52, fontWeight: 'bold', color: '#16211C', lineHeight: 1.25 }}>背景与总体设计</Text>
-        <Text style={{ fontSize: 20, color: '#5A665F', lineHeight: 1.6, textAlign: 'center', width: 760 }}>康复训练的现实问题，决定了平台为什么是「3D 训练 + 心理评估」双端形态</Text>
-    </Box>
-</Slide>

@@ -5,10 +5,11 @@
         "nickname": "小奥",
         "companion_name": "阿狸",
         "age": 7,
-        "updated_at": "2026-12-19 17:21:32"
+        "updated_at": "2026-12-20 10:28:12"
     },
     "rehab_tasks": [
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_104721",
             "user_uid": "xiaoao_001",
             "task_code": "greet_ali",
@@ -16,10 +17,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 5.800000190734863,
             "completed_at": "2026-12-19 10:47:27"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_130553",
             "user_uid": "xiaoao_001",
             "task_code": "pick_apples",
@@ -27,10 +31,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 16,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 80.0,
             "completed_at": "2026-12-19 13:07:24"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_130553",
             "user_uid": "xiaoao_001",
             "task_code": "deliver_basket",
@@ -38,10 +45,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 4.099999904632568,
             "completed_at": "2026-12-19 13:07:28"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_133203",
             "user_uid": "xiaoao_001",
             "task_code": "pickup_watering_can",
@@ -49,10 +59,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 25.0,
             "completed_at": "2026-12-19 13:32:29"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_133203",
             "user_uid": "xiaoao_001",
             "task_code": "water_flower_patch",
@@ -60,10 +73,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 11.100000381469727,
             "completed_at": "2026-12-19 13:32:40"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_133853",
             "user_uid": "xiaoao_001",
             "task_code": "pickup_watering_can",
@@ -71,10 +87,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 6.300000190734863,
             "completed_at": "2026-12-19 13:39:00"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_140030",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -82,10 +101,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 26.200000762939453,
             "completed_at": "2026-12-19 14:00:57"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_140030",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -93,10 +115,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 8.0,
             "completed_at": "2026-12-19 14:01:05"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_140030",
             "user_uid": "xiaoao_001",
             "task_code": "greet_ali",
@@ -104,10 +129,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 8.800000190734863,
             "completed_at": "2026-12-19 14:01:14"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_145749",
             "user_uid": "xiaoao_001",
             "task_code": "pick_apples",
@@ -115,10 +143,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 34.79999923706055,
             "completed_at": "2026-12-19 14:58:25"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_145749",
             "user_uid": "xiaoao_001",
             "task_code": "deliver_basket",
@@ -126,10 +157,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 8.899999618530273,
             "completed_at": "2026-12-19 14:58:34"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_145749",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -137,10 +171,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 22.899999618530273,
             "completed_at": "2026-12-19 14:58:56"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_145749",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -148,10 +185,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 6.099999904632568,
             "completed_at": "2026-12-19 14:59:02"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_150552",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -159,10 +199,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 17.299999237060547,
             "completed_at": "2026-12-19 15:06:10"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_150552",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -170,10 +213,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 4.699999809265137,
             "completed_at": "2026-12-19 15:06:15"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152233",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -181,10 +227,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 9.300000190734863,
             "completed_at": "2026-12-19 15:22:43"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152233",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -192,10 +241,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 5.300000190734863,
             "completed_at": "2026-12-19 15:22:48"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152233",
             "user_uid": "xiaoao_001",
             "task_code": "spin_windmill",
@@ -203,10 +255,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 7.900000095367432,
             "completed_at": "2026-12-19 15:22:56"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152233",
             "user_uid": "xiaoao_001",
             "task_code": "pick_apples",
@@ -214,10 +269,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 5.699999809265137,
             "completed_at": "2026-12-19 15:23:01"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152233",
             "user_uid": "xiaoao_001",
             "task_code": "deliver_basket",
@@ -225,10 +283,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.9000000953674316,
             "completed_at": "2026-12-19 15:23:04"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152233",
             "user_uid": "xiaoao_001",
             "task_code": "greet_ali",
@@ -236,10 +297,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 14.699999809265137,
             "completed_at": "2026-12-19 15:23:19"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "task_code": "greet_ali",
@@ -247,10 +311,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 21.200000762939453,
             "completed_at": "2026-12-19 15:25:25"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -258,10 +325,13 @@
             "status": "completed",
             "help_count": 1,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 45.5,
             "completed_at": "2026-12-19 15:26:10"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -269,10 +339,13 @@
             "status": "completed",
             "help_count": 1,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 17.5,
             "completed_at": "2026-12-19 15:26:28"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "task_code": "pick_apples",
@@ -280,10 +353,13 @@
             "status": "completed",
             "help_count": 1,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 31.700000762939453,
             "completed_at": "2026-12-19 15:27:00"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "task_code": "deliver_basket",
@@ -291,10 +367,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.799999952316284,
             "completed_at": "2026-12-19 15:27:02"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "task_code": "spin_windmill",
@@ -302,10 +381,13 @@
             "status": "completed",
             "help_count": 1,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 25.200000762939453,
             "completed_at": "2026-12-19 15:27:28"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152958",
             "user_uid": "xiaoao_001",
             "task_code": "greet_ali",
@@ -313,10 +395,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 29.100000381469727,
             "completed_at": "2026-12-19 15:30:28"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152958",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -324,10 +409,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 22.5,
             "completed_at": "2026-12-19 15:30:50"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152958",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -335,10 +423,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 1.5,
             "completed_at": "2026-12-19 15:30:52"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_155041",
             "user_uid": "xiaoao_001",
             "task_code": "greet_ali",
@@ -346,10 +437,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 42.0,
             "completed_at": "2026-12-19 15:51:23"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_155041",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -357,10 +451,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 8.100000381469727,
             "completed_at": "2026-12-19 15:51:31"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_155041",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -368,10 +465,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 50.20000076293945,
             "completed_at": "2026-12-19 15:52:21"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_155041",
             "user_uid": "xiaoao_001",
             "task_code": "pick_apples",
@@ -379,10 +479,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 13.300000190734863,
             "completed_at": "2026-12-19 15:52:34"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_155041",
             "user_uid": "xiaoao_001",
             "task_code": "deliver_basket",
@@ -390,10 +493,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.0999999046325684,
             "completed_at": "2026-12-19 15:52:36"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_155041",
             "user_uid": "xiaoao_001",
             "task_code": "spin_windmill",
@@ -401,10 +507,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.700000047683716,
             "completed_at": "2026-12-19 15:52:39"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_160822",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -412,10 +521,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 33.70000076293945,
             "completed_at": "2026-12-19 16:10:24"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_160822",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -423,10 +535,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 4.099999904632568,
             "completed_at": "2026-12-19 16:10:28"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_160822",
             "user_uid": "xiaoao_001",
             "task_code": "spin_windmill",
@@ -434,10 +549,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 6.800000190734863,
             "completed_at": "2026-12-19 16:10:35"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_160822",
             "user_uid": "xiaoao_001",
             "task_code": "pick_apples",
@@ -445,10 +563,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.799999952316284,
             "completed_at": "2026-12-19 16:10:38"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_160822",
             "user_uid": "xiaoao_001",
             "task_code": "deliver_basket",
@@ -456,10 +577,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 1.7000000476837158,
             "completed_at": "2026-12-19 16:10:40"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_161617",
             "user_uid": "xiaoao_001",
             "task_code": "greet_ali",
@@ -467,10 +591,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 24.200000762939453,
             "completed_at": "2026-12-19 16:16:41"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_161617",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -478,10 +605,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 19.600000381469727,
             "completed_at": "2026-12-19 16:17:01"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_161617",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -489,10 +619,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.0999999046325684,
             "completed_at": "2026-12-19 16:17:03"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_161617",
             "user_uid": "xiaoao_001",
             "task_code": "pick_apples",
@@ -500,10 +633,13 @@
             "status": "completed",
             "help_count": 1,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 24.899999618530273,
             "completed_at": "2026-12-19 16:17:28"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_161617",
             "user_uid": "xiaoao_001",
             "task_code": "deliver_basket",
@@ -511,10 +647,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 3.5999999046325684,
             "completed_at": "2026-12-19 16:17:31"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_161617",
             "user_uid": "xiaoao_001",
             "task_code": "spin_windmill",
@@ -522,10 +661,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 4.0,
             "completed_at": "2026-12-19 16:17:35"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162243",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -533,10 +675,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 35.0,
             "completed_at": "2026-12-19 16:23:18"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162243",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -544,10 +689,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 1.7000000476837158,
             "completed_at": "2026-12-19 16:23:20"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162243",
             "user_uid": "xiaoao_001",
             "task_code": "spin_windmill",
@@ -555,10 +703,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 6.099999904632568,
             "completed_at": "2026-12-19 16:23:26"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162243",
             "user_uid": "xiaoao_001",
             "task_code": "pick_apples",
@@ -566,10 +717,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.5999999046325684,
             "completed_at": "2026-12-19 16:23:29"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162243",
             "user_uid": "xiaoao_001",
             "task_code": "deliver_basket",
@@ -577,10 +731,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 3.799999952316284,
             "completed_at": "2026-12-19 16:23:32"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "task_code": "greet_ali",
@@ -588,10 +745,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 23.700000762939453,
             "completed_at": "2026-12-19 16:26:09"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -599,10 +759,13 @@
             "status": "completed",
             "help_count": 1,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 39.20000076293945,
             "completed_at": "2026-12-19 16:26:48"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -610,10 +773,13 @@
             "status": "completed",
             "help_count": 1,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 16.200000762939453,
             "completed_at": "2026-12-19 16:27:04"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "task_code": "spin_windmill",
@@ -621,10 +787,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 7.900000095367432,
             "completed_at": "2026-12-19 16:27:12"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "task_code": "pick_apples",
@@ -632,10 +801,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.700000047683716,
             "completed_at": "2026-12-19 16:27:15"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "task_code": "deliver_basket",
@@ -643,10 +815,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.9000000953674316,
             "completed_at": "2026-12-19 16:27:18"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_163218",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -654,10 +829,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 18.200000762939453,
             "completed_at": "2026-12-19 16:32:37"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_163218",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -665,10 +843,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 4.099999904632568,
             "completed_at": "2026-12-19 16:32:41"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_163949",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -676,10 +857,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 8.199999809265137,
             "completed_at": "2026-12-19 16:39:58"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_163949",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -687,10 +871,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 1.600000023841858,
             "completed_at": "2026-12-19 16:39:59"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_165509",
             "user_uid": "xiaoao_001",
             "task_code": "sow_flower_field",
@@ -698,10 +885,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 6.099999904632568,
             "completed_at": "2026-12-19 16:55:16"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_165509",
             "user_uid": "xiaoao_001",
             "task_code": "water_bloom_field",
@@ -709,10 +899,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.4000000953674316,
             "completed_at": "2026-12-19 16:55:19"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_165509",
             "user_uid": "xiaoao_001",
             "task_code": "pick_apples",
@@ -720,10 +913,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 6.300000190734863,
             "completed_at": "2026-12-19 16:55:25"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_165509",
             "user_uid": "xiaoao_001",
             "task_code": "deliver_basket",
@@ -731,10 +927,13 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.0,
             "completed_at": "2026-12-19 16:55:27"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_165509",
             "user_uid": "xiaoao_001",
             "task_code": "spin_windmill",
@@ -742,12 +941,267 @@
             "status": "completed",
             "help_count": 0,
             "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
             "duration_sec": 2.0,
             "completed_at": "2026-12-19 16:55:29"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_095309_sow_flower_field_67_639333572272610469",
+            "session_id": "sess_20261220_095309",
+            "user_uid": "xiaoao_001",
+            "task_code": "sow_flower_field",
+            "task_name": "拿种子袋在右侧花田完成播种",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 37.29999923706055,
+            "completed_at": "2026-12-20 09:53:47"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_095309_water_bloom_field_68_639333572285674263",
+            "session_id": "sess_20261220_095309",
+            "user_uid": "xiaoao_001",
+            "task_code": "water_bloom_field",
+            "task_name": "提水壶浇灌花田让鲜花盛开",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 1.2999999523162842,
+            "completed_at": "2026-12-20 09:53:48"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_095309_spin_windmill_69_639333572387066550",
+            "session_id": "sess_20261220_095309",
+            "user_uid": "xiaoao_001",
+            "task_code": "spin_windmill",
+            "task_name": "加速转动果园入口的大风车",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 10.100000381469727,
+            "completed_at": "2026-12-20 09:53:58"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_095309_pick_apples_70_639333572427198052",
+            "session_id": "sess_20261220_095309",
+            "user_uid": "xiaoao_001",
+            "task_code": "pick_apples",
+            "task_name": "采摘 3 个成熟红苹果",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 4.0,
+            "completed_at": "2026-12-20 09:54:02"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_095309_deliver_basket_71_639333572453198399",
+            "session_id": "sess_20261220_095309",
+            "user_uid": "xiaoao_001",
+            "task_code": "deliver_basket",
+            "task_name": "将红苹果放进果篮分享给阿狸",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 2.5999999046325684,
+            "completed_at": "2026-12-20 09:54:05"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_095309_sort_produce_72_639333572567808363",
+            "session_id": "sess_20261220_095309",
+            "user_uid": "xiaoao_001",
+            "task_code": "sort_produce",
+            "task_name": "在东侧分类台按颜色整理果蔬",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 9,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 11.5,
+            "completed_at": "2026-12-20 09:54:16"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102542_4095757_greet_ali_73_639333591614697151",
+            "session_id": "sess_20261220_102542_4095757",
+            "user_uid": "xiaoao_001",
+            "task_code": "greet_ali",
+            "task_name": "向小伙伴阿狸打招呼",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 18.200000762939453,
+            "completed_at": "2026-12-20 10:26:01"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102542_4095757_sow_flower_field_74_639333591725736708",
+            "session_id": "sess_20261220_102542_4095757",
+            "user_uid": "xiaoao_001",
+            "task_code": "sow_flower_field",
+            "task_name": "拿种子袋在右侧花田完成播种",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 11.100000381469727,
+            "completed_at": "2026-12-20 10:26:12"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102542_4095757_water_bloom_field_75_639333591759673773",
+            "session_id": "sess_20261220_102542_4095757",
+            "user_uid": "xiaoao_001",
+            "task_code": "water_bloom_field",
+            "task_name": "提水壶浇灌花田让鲜花盛开",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 3.4000000953674316,
+            "completed_at": "2026-12-20 10:26:15"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102542_4095757_pick_apples_76_639333591983264848",
+            "session_id": "sess_20261220_102542_4095757",
+            "user_uid": "xiaoao_001",
+            "task_code": "pick_apples",
+            "task_name": "采摘 3 个成熟红苹果",
+            "status": "completed",
+            "help_count": 1,
+            "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 22.399999618530273,
+            "completed_at": "2026-12-20 10:26:38"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102542_4095757_deliver_basket_77_639333592001916786",
+            "session_id": "sess_20261220_102542_4095757",
+            "user_uid": "xiaoao_001",
+            "task_code": "deliver_basket",
+            "task_name": "将红苹果放进果篮分享给阿狸",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 1.899999976158142,
+            "completed_at": "2026-12-20 10:26:40"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102647_5028592_greet_ali_78_639333592251895955",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "task_code": "greet_ali",
+            "task_name": "向小伙伴阿狸打招呼",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 17.399999618530273,
+            "completed_at": "2026-12-20 10:27:05"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102647_5028592_sow_flower_field_79_639333592412312725",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "task_code": "sow_flower_field",
+            "task_name": "拿种子袋在右侧花田完成播种",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 16.0,
+            "completed_at": "2026-12-20 10:27:21"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102647_5028592_water_bloom_field_80_639333592447063101",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "task_code": "water_bloom_field",
+            "task_name": "提水壶浇灌花田让鲜花盛开",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 3.5,
+            "completed_at": "2026-12-20 10:27:24"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102647_5028592_pick_apples_81_639333592628870389",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "task_code": "pick_apples",
+            "task_name": "采摘 3 个成熟红苹果",
+            "status": "completed",
+            "help_count": 1,
+            "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 18.200000762939453,
+            "completed_at": "2026-12-20 10:27:42"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102647_5028592_deliver_basket_82_639333592667008262",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "task_code": "deliver_basket",
+            "task_name": "将红苹果放进果篮分享给阿狸",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 3.799999952316284,
+            "completed_at": "2026-12-20 10:27:46"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102647_5028592_spin_windmill_83_639333592744547209",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "task_code": "spin_windmill",
+            "task_name": "加速转动果园入口的大风车",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 7.800000190734863,
+            "completed_at": "2026-12-20 10:27:54"
+        },
+        {
+            "client_event_id": "t_xiaoao_001_sess_20261220_102647_5028592_sort_produce_84_639333592925692372",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "task_code": "sort_produce",
+            "task_name": "在东侧分类台按颜色整理果蔬",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 8,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 18.100000381469727,
+            "completed_at": "2026-12-20 10:28:12"
         }
     ],
     "dialogue_logs": [
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_104721",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -758,6 +1212,7 @@
             "created_at": "2026-12-19 10:47:27"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_104721",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -768,6 +1223,7 @@
             "created_at": "2026-12-19 10:47:28"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_104721",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -778,6 +1234,7 @@
             "created_at": "2026-12-19 10:47:51"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_104721",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -788,6 +1245,7 @@
             "created_at": "2026-12-19 10:47:52"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_140030",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -798,6 +1256,7 @@
             "created_at": "2026-12-19 14:01:14"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_140030",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -808,6 +1267,7 @@
             "created_at": "2026-12-19 14:01:14"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152233",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -818,6 +1278,7 @@
             "created_at": "2026-12-19 15:23:19"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152233",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -828,6 +1289,7 @@
             "created_at": "2026-12-19 15:23:20"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -838,6 +1300,7 @@
             "created_at": "2026-12-19 15:25:25"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -848,6 +1311,7 @@
             "created_at": "2026-12-19 15:25:26"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -858,6 +1322,7 @@
             "created_at": "2026-12-19 15:25:56"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -868,6 +1333,7 @@
             "created_at": "2026-12-19 15:25:56"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -878,6 +1344,7 @@
             "created_at": "2026-12-19 15:26:16"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -888,6 +1355,7 @@
             "created_at": "2026-12-19 15:26:16"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -898,6 +1366,7 @@
             "created_at": "2026-12-19 15:26:42"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -908,6 +1377,7 @@
             "created_at": "2026-12-19 15:26:43"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -918,6 +1388,7 @@
             "created_at": "2026-12-19 15:27:13"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152504",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -928,6 +1399,7 @@
             "created_at": "2026-12-19 15:27:14"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152958",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -938,6 +1410,7 @@
             "created_at": "2026-12-19 15:30:28"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_152958",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -948,6 +1421,7 @@
             "created_at": "2026-12-19 15:30:31"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_155041",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -958,6 +1432,7 @@
             "created_at": "2026-12-19 15:51:23"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_155041",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -968,6 +1443,7 @@
             "created_at": "2026-12-19 15:51:23"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_161617",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -978,6 +1454,7 @@
             "created_at": "2026-12-19 16:16:41"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_161617",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -988,6 +1465,7 @@
             "created_at": "2026-12-19 16:16:42"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_161617",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -998,6 +1476,7 @@
             "created_at": "2026-12-19 16:17:13"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_161617",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -1008,6 +1487,7 @@
             "created_at": "2026-12-19 16:17:14"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -1018,6 +1498,7 @@
             "created_at": "2026-12-19 16:26:09"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -1028,6 +1509,7 @@
             "created_at": "2026-12-19 16:26:10"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -1038,6 +1520,7 @@
             "created_at": "2026-12-19 16:26:38"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -1048,6 +1531,7 @@
             "created_at": "2026-12-19 16:26:38"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -1058,6 +1542,7 @@
             "created_at": "2026-12-19 16:26:57"
         },
         {
+            "client_event_id": "",
             "session_id": "sess_20261219_162545",
             "user_uid": "xiaoao_001",
             "source": "unity",
@@ -1066,6 +1551,116 @@
             "content": "种子播好啦，接下来我们去拿小水壶给花浇水，就在你右边四米处，跟着我走，我带你过去！",
             "task_context": "任务 3：去花田入口旁按 E 拿起小水壶",
             "created_at": "2026-12-19 16:26:57"
+        },
+        {
+            "client_event_id": "d_xiaoao_001_sess_20261220_095309_32_639333572567867119",
+            "session_id": "sess_20261220_095309",
+            "user_uid": "xiaoao_001",
+            "source": "unity",
+            "input_mode": "sort_complete",
+            "speaker": "阿狸",
+            "content": "好厉害呀小奥！全部果蔬都按颜色整理进篮子啦，你的小眼睛真敏锐！",
+            "task_context": "任务 1：按住 V 键向阿狸打招呼",
+            "created_at": "2026-12-20 09:54:16"
+        },
+        {
+            "client_event_id": "d_xiaoao_001_sess_20261220_102542_4095757_33_639333591614604443",
+            "session_id": "sess_20261220_102542_4095757",
+            "user_uid": "xiaoao_001",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "小奥",
+            "content": "你好。",
+            "task_context": "任务 1：按住 V 键向阿狸打招呼",
+            "created_at": "2026-12-20 10:26:01"
+        },
+        {
+            "client_event_id": "d_xiaoao_001_sess_20261220_102542_4095757_34_639333591621592914",
+            "session_id": "sess_20261220_102542_4095757",
+            "user_uid": "xiaoao_001",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "阿狸",
+            "content": "小奥你好呀，真高兴见到你！接下来我们去花田入口旁拿花种子袋吧，跟着我走，我带你过去！",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-20 10:26:02"
+        },
+        {
+            "client_event_id": "d_xiaoao_001_sess_20261220_102542_4095757_35_639333591835825985",
+            "session_id": "sess_20261220_102542_4095757",
+            "user_uid": "xiaoao_001",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "小奥",
+            "content": "苹果树在哪里的歌曲？",
+            "task_context": "任务 4：去果树下按 E 采摘红苹果（0/3）",
+            "created_at": "2026-12-20 10:26:23"
+        },
+        {
+            "client_event_id": "d_xiaoao_001_sess_20261220_102542_4095757_36_639333591841998951",
+            "session_id": "sess_20261220_102542_4095757",
+            "user_uid": "xiaoao_001",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "阿狸",
+            "content": "苹果树在果园那边，就在我们前方偏左大约11米的地方。跟着我走，我带你过去！",
+            "task_context": "任务 4：去果树下按 E 采摘红苹果（0/3）",
+            "created_at": "2026-12-20 10:26:24"
+        },
+        {
+            "client_event_id": "d_xiaoao_001_sess_20261220_102647_5028592_37_639333592251800035",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "小奥",
+            "content": "我现在应该带什么？",
+            "task_context": "任务 1：按住 V 键向阿狸打招呼",
+            "created_at": "2026-12-20 10:27:05"
+        },
+        {
+            "client_event_id": "d_xiaoao_001_sess_20261220_102647_5028592_38_639333592260013485",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "阿狸",
+            "content": "小奥真棒，跟我打招呼啦！现在我们去拿花种子袋，就在你右边大约六米的地方。跟着我走，我带你过去！",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-20 10:27:06"
+        },
+        {
+            "client_event_id": "d_xiaoao_001_sess_20261220_102647_5028592_39_639333592515389448",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "小奥",
+            "content": "苹果是在哪里？",
+            "task_context": "任务 4：去果树下按 E 采摘红苹果（0/3）",
+            "created_at": "2026-12-20 10:27:31"
+        },
+        {
+            "client_event_id": "d_xiaoao_001_sess_20261220_102647_5028592_40_639333592523348442",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "阿狸",
+            "content": "红苹果就在前面偏右边，大约九米远的果树下。跟着我走，我带你过去！",
+            "task_context": "任务 4：去果树下按 E 采摘红苹果（0/3）",
+            "created_at": "2026-12-20 10:27:32"
+        },
+        {
+            "client_event_id": "d_xiaoao_001_sess_20261220_102647_5028592_41_639333592925780849",
+            "session_id": "sess_20261220_102647_5028592",
+            "user_uid": "xiaoao_001",
+            "source": "unity",
+            "input_mode": "sort_complete",
+            "speaker": "阿狸",
+            "content": "太棒啦小奥！所有果蔬都整整齐齐按颜色分好啦，今天农场任务全都完成啦！",
+            "task_context": "今日农场小任务已全部完成！可以继续跟阿狸自由探索和聊天～",
+            "created_at": "2026-12-20 10:28:12"
         }
     ]
 }

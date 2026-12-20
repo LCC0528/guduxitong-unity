@@ -1,0 +1,80 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 24, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>Unity 3D 农场康复端</Text>
+    </Box>
+
+    <Box style={{ marginTop: 24, height: 76, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 36, fontWeight: 'bold', color: '#16211C', lineHeight: 1.25 }}>7 项微任务，把训练做成孩子愿意玩的事</Text>
+    </Box>
+    <Box style={{ marginTop: 16, height: 1, background: '#CFE9DD' }} />
+
+    <Box style={{ marginTop: 28, flexDirection: 'row', gap: 24, height: 180 }}>
+        <Box style={{ flex: 1, background: '#E8F5EF', borderRadius: 24, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <Image src="assets/icon_task_greet.png" style={{ width: 64, height: 64 }} />
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C' }}>打招呼</Text>
+            <Text style={{ fontSize: 16, color: '#5A6B63', textAlign: 'center' }}>按住 V 开口</Text>
+        </Box>
+        <Box style={{ flex: 1, background: '#E8F5EF', borderRadius: 24, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <Image src="assets/icon_task_seed.png" style={{ width: 64, height: 64 }} />
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C' }}>播种</Text>
+            <Text style={{ fontSize: 16, color: '#5A6B63', textAlign: 'center' }}>撒种冒出嫩芽</Text>
+        </Box>
+        <Box style={{ flex: 1, background: '#E8F5EF', borderRadius: 24, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <Image src="assets/icon_task_water.png" style={{ width: 64, height: 64 }} />
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C' }}>浇水</Text>
+            <Text style={{ fontSize: 16, color: '#5A6B63', textAlign: 'center' }}>72 朵花海盛开</Text>
+        </Box>
+        <Box style={{ flex: 1, background: '#E8F5EF', borderRadius: 24, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <Image src="assets/icon_task_apple.png" style={{ width: 64, height: 64 }} />
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C' }}>采摘</Text>
+            <Text style={{ fontSize: 16, color: '#5A6B63', textAlign: 'center' }}>摘 3 颗红苹果</Text>
+        </Box>
+        <Box style={{ flex: 1, background: '#E8F5EF', borderRadius: 24, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <Image src="assets/icon_task_basket.png" style={{ width: 64, height: 64 }} />
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C' }}>归篮</Text>
+            <Text style={{ fontSize: 16, color: '#5A6B63', textAlign: 'center' }}>分享给阿狸</Text>
+        </Box>
+        <Box style={{ flex: 1, background: '#E8F5EF', borderRadius: 24, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <Image src="assets/icon_task_windmill.png" style={{ width: 64, height: 64 }} />
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C' }}>转风车</Text>
+            <Text style={{ fontSize: 16, color: '#5A6B63', textAlign: 'center' }}>加速收尾</Text>
+        </Box>
+    </Box>
+
+    <Box style={{ marginTop: 28, flexDirection: 'row', gap: 32, height: 200 }}>
+        <Box style={{ width: 448, border: '1px solid #CFE9DD', borderRadius: 24, padding: 24, justifyContent: 'center' }}>
+            <Text style={{ fontSize: 16, color: '#1E805B' }}>第 7 项任务</Text>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#16211C', marginTop: 8 }}>果蔬颜色分类台</Text>
+            <Text style={{ fontSize: 18, color: '#5A6B63', lineHeight: 1.55, marginTop: 10 }}>放错不扣分、不报错，阿狸只给颜色线索，孩子自己纠正。</Text>
+        </Box>
+
+        <Box style={{ flex: 1, justifyContent: 'space-between' }}>
+            <Box style={{ flexDirection: 'row', gap: 16 }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E805B', width: 16 }}>·</Text>
+                <Box style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C' }}>45° 固定斜俯视角，只用键盘</Text>
+                    <Text style={{ fontSize: 18, color: '#5A6B63', marginTop: 4 }}>WASD 移动、E 互动、V 说话，不转镜头，避免眩晕。</Text>
+                </Box>
+            </Box>
+            <Box style={{ flexDirection: 'row', gap: 16 }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E805B', width: 16 }}>·</Text>
+                <Box style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C' }}>问路时，阿狸真的带你走</Text>
+                    <Text style={{ fontSize: 18, color: '#5A6B63', marginTop: 4 }}>大模型结合实时位置回答，阿狸绕障领路，走远会回头等。</Text>
+                </Box>
+            </Box>
+            <Box style={{ flexDirection: 'row', gap: 16 }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E805B', width: 16 }}>·</Text>
+                <Box style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#16211C' }}>平时不打扰，需要时才提示</Text>
+                    <Text style={{ fontSize: 18, color: '#5A6B63', marginTop: 4 }}>孩子卡住超过 8 秒，目标才发光提示。</Text>
+                </Box>
+            </Box>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, top: 670, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>Unity 6 + URP　·　7 项任务的耗时、求助、分错与自我纠正次数自动进档案</Text>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>05</Text>
+    </Box>
+</Slide>

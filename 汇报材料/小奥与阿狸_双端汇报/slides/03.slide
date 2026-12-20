@@ -1,0 +1,18 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <Box>
+            <Text style={{ fontSize: 14, color: '#5A6B63' }}>系统架构</Text>
+            <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#16211C', lineHeight: 1.25, marginTop: 12 }}>一张图看清双端如何自动同步</Text>
+        </Box>
+        <Text style={{ fontSize: 18, color: '#5A6B63' }}>上层：AI 语音微闭环　｜　下层：双端数据大闭环</Text>
+    </Box>
+
+    <Box style={{ marginTop: 24, width: 1160, height: 528, background: '#F7FBF9', borderRadius: 24, alignItems: 'center', justifyContent: 'center' }}>
+        <Image src="assets/arch_sync_flow.png" style={{ width: 1160, height: 528, objectFit: 'contain' }} />
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, top: 670, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>本地服务 http://127.0.0.1:8765　·　数据库 database/gudu.db　·　Unity 6 + FastAPI + SQLite + 静态网页</Text>
+        <Text style={{ fontSize: 14, color: '#5A6B63' }}>03</Text>
+    </Box>
+</Slide>

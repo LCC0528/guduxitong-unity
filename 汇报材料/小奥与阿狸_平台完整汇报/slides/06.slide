@@ -1,9 +1,0 @@
-<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
-    <Box style={{ height: 600, justifyContent: 'center', gap: 32 }}>
-        <Text style={{ fontSize: 180, fontWeight: 'bold', color: '#1E805B', lineHeight: 1 }}>02</Text>
-        <Box style={{ gap: 16 }}>
-            <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#16211C', lineHeight: 1.25 }}>Unity 3D 农场康复训练端</Text>
-            <Text style={{ fontSize: 20, color: '#5A665F', lineHeight: 1.6, width: 820 }}>场景、七项微任务、AI 语音全链路与温和纠错机制，构成孩子每天愿意回来的低压力训练场</Text>
-        </Box>
-    </Box>
-</Slide>
