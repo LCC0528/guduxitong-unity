@@ -35,3 +35,13 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# Local backend
+.venv/
+__pycache__/
+*.db-wal
+*.db-shm
+*.db-journal
+/database/gudu.db
+/database/farm_config.json
+/database/profiles/farm_config_*.json
