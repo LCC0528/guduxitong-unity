@@ -352,7 +352,7 @@ namespace GuduRehab.UI
             if (taskMiniExpandButton == null)
             {
                 taskMiniExpandButton = CreateMiniPillButton(
-                    transform, "TaskMiniPill", "☀ 任务 0/6 ▼", font, 16,
+                    transform, "TaskMiniPill", "☀ 任务 ▼", font, 16,
                     new Color(0.98f, 0.96f, 0.89f, 0.96f), _textDark,
                     new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                     new Vector2(18f, -16f), new Vector2(168f, 42f));
@@ -1236,10 +1236,6 @@ namespace GuduRehab.UI
             {
                 taskCountBadgeText.text = taskManager.AllTasksCompleted ? "★ 全部完成" : $"{doneCount} / {total}";
             }
-            if (taskMiniExpandText != null)
-            {
-                taskMiniExpandText.text = taskManager.AllTasksCompleted ? "★ 任务完成 ▼" : $"☀ 任务 {doneCount}/{total} ▼";
-            }
             if (taskCountBadgeBg != null)
             {
                 taskCountBadgeBg.color = taskManager.AllTasksCompleted ? _badgeDone : _badgePending;
@@ -1262,19 +1258,36 @@ namespace GuduRehab.UI
                     ? "3. 播完种后拿水壶浇水开花"
                     : (taskManager.HasWateringCan ? "3. 提水壶去花田按 E 浇水开花！" : "3. 去拿小水壶给花田浇水开花"));
 
-            UpdateTaskRow(0, taskManager.TaskGreetDone, "1. 按住 V 键向阿狸打招呼");
-            UpdateTaskRow(1, taskManager.TaskSowPatchDone, sowText);
-            UpdateTaskRow(2, taskManager.TaskBloomPatchDone, bloomText);
-            UpdateTaskRow(3, taskManager.TaskPickDone, $"4. 采摘 {target} 个成熟红苹果  {pickedShown}/{target}{pickExtra}");
-            UpdateTaskRow(4, taskManager.TaskDeliverDone, $"5. 把苹果放进阿狸身旁的果篮  {deliveredShown}/{target}{deliverExtra}");
-            UpdateTaskRow(5, taskManager.TaskWindmillDone, "6. 按 E 让果园入口大风车加速转动");
+            string nextTask = null;
+            void ShowTask(int index, bool completed, string title)
+            {
+                UpdateTaskRow(index, completed, title);
+                if (nextTask == null && !completed && taskManager.IsTaskEnabled(FarmTaskManager.AllTaskCodes[index]))
+                    nextTask = title;
+            }
+
+            ShowTask(0, taskManager.TaskGreetDone, "1. 按住 V 键向阿狸打招呼");
+            ShowTask(1, taskManager.TaskSowPatchDone, sowText);
+            ShowTask(2, taskManager.TaskBloomPatchDone, bloomText);
+            ShowTask(3, taskManager.TaskPickDone, $"4. 采摘 {target} 个成熟红苹果  {pickedShown}/{target}{pickExtra}");
+            ShowTask(4, taskManager.TaskDeliverDone, $"5. 把苹果放进阿狸身旁的果篮  {deliveredShown}/{target}{deliverExtra}");
+            ShowTask(5, taskManager.TaskWindmillDone, "6. 按 E 让果园入口大风车加速转动");
 
             string sortText = taskManager.TaskSortProduceDone
                 ? $"7. 东侧分类台：按颜色整理果蔬  {taskManager.targetSortCount}/{taskManager.targetSortCount}"
                 : (taskManager.HasSortingProduce
                     ? $"7. 把「{taskManager.HeldSortingProduce.produceDisplayName}」放进对应颜色篮  {taskManager.SortedProduceCount}/{taskManager.targetSortCount}"
                     : $"7. 东侧分类台：按颜色整理果蔬  {taskManager.SortedProduceCount}/{taskManager.targetSortCount}");
-            UpdateTaskRow(6, taskManager.TaskSortProduceDone, sortText);
+            ShowTask(6, taskManager.TaskSortProduceDone, sortText);
+
+            if (taskMiniExpandText != null && taskMiniExpandButton != null)
+            {
+                taskMiniExpandText.text = nextTask == null
+                    ? "★ 任务完成 ▼"
+                    : $"☀ {doneCount}/{total}   {nextTask}   ▼";
+                float width = Mathf.Clamp(taskMiniExpandText.preferredWidth + 44f, 168f, 520f);
+                taskMiniExpandButton.GetComponent<RectTransform>().sizeDelta = new Vector2(width, 42f);
+            }
 
             if (statsText != null)
             {
