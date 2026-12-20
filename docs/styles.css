@@ -1719,3 +1719,15 @@ textarea {
 .loop-strip-inner { flex-wrap: wrap; }
 .sync-pill { padding: 6px 12px; border-radius: 20px; background: #fff1db; color: #704519; font-size: 13px; }
 .sync-pill.online { background: #ddf6e8; color: #176447; }
+
+.training-bar {
+  max-width: 1340px; margin: 12px auto 0; padding: 10px 20px;
+  display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap;
+  font-size: 14px; color: #315f51;
+}
+.training-bar label { font-weight: 700; }
+.training-bar select { max-width: 100%; margin-left: 4px; }
+#training-session[hidden] { display: none; }
+#training-details summary { cursor: pointer; font-weight: 700; }
+#training-details[open] { flex-basis: 100%; }
+#training-comparison { display: block; margin-top: 6px; color: var(--text-sub); line-height: 1.6; }

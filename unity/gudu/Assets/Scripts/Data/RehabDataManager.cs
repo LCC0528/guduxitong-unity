@@ -116,6 +116,10 @@ namespace GuduRehab.Data
         public static RehabDataManager Instance { get; private set; }
 
         public string SessionId { get; private set; }
+        public void BeginTrainingSession()
+        {
+            SessionId = "sess_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fffffff");
+        }
         public string DatabaseDir { get; private set; }
         public string ProfilesDir { get; private set; }
         public string ExportsDir { get; private set; }
@@ -558,7 +562,7 @@ namespace GuduRehab.Data
         /// </summary>
         public void ResetCurrentProfileArchive()
         {
-            SessionId = "sess_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            BeginTrainingSession();
             QueueWrite("profiles/" + UnityWebRequest.EscapeURL(ActiveUserUid) + "/archive");
             Archive = CreateEmptyArchiveFor(ActiveProfile);
             SaveAll();
@@ -689,7 +693,7 @@ namespace GuduRehab.Data
             PlayerProfileEntry entry = FindProfileEntry(userUid) ?? _indexData.profiles[0];
             ActiveProfile = entry;
             _indexData.active_user_uid = entry.user_uid;
-            SessionId = "sess_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            BeginTrainingSession();
 
             JsonFilePath = GetProfileJsonPath(entry.user_uid);
             SqlFilePath = GetProfileSqlPath(entry.user_uid);

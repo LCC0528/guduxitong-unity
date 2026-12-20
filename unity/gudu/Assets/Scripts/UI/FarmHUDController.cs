@@ -282,7 +282,11 @@ namespace GuduRehab.UI
 
             if (sendTextButton != null) sendTextButton.onClick.AddListener(SendFromInputField);
             if (reloadKeysButton != null) reloadKeysButton.onClick.AddListener(() => voiceChatController?.ReloadSecrets());
-            if (restartButton != null) restartButton.onClick.AddListener(() => taskManager?.RestartAllTasks());
+            if (restartButton != null) restartButton.onClick.AddListener(() =>
+            {
+                RehabDataManager.Instance?.BeginTrainingSession();
+                taskManager?.RestartAllTasks();
+            });
             if (quickGreetButton != null) quickGreetButton.onClick.AddListener(() =>
             {
                 string playerName = RehabDataManager.Instance != null ? RehabDataManager.Instance.ActiveNickname : "小奥";

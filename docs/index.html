@@ -65,6 +65,22 @@
     </div>
   </div>
 
+  <section class="training-bar" aria-label="农场训练范围">
+    <label>农场记录
+      <select id="training-mode" class="profile-select">
+        <option value="current">本次训练</option>
+        <option value="history">历史训练</option>
+        <option value="all">全部累计</option>
+      </select>
+    </label>
+    <select id="training-session" class="profile-select" aria-label="选择历史训练日期和场次" hidden></select>
+    <span id="training-summary" aria-live="polite"></span>
+    <details id="training-details" hidden>
+      <summary>与更早训练对比</summary>
+      <span id="training-comparison"></span>
+    </details>
+  </section>
+
   <!-- 主体内容区 -->
   <main class="main-container">
     <!-- ==================== 视角一：儿童心理陪伴与评估室 ==================== -->
@@ -233,7 +249,7 @@
             <div class="card-header-row">
               <div>
                 <h3 class="card-title">🌻 Unity 阳光农场记忆联动</h3>
-                <p class="card-subtitle" id="memory-card-subtitle">导入农场档案后，阿狸会记住小奥刚才的表现</p>
+                <p class="card-subtitle" id="memory-card-subtitle">按上方所选训练范围展示农场经历</p>
               </div>
               <span class="tag tag-green" id="memory-sync-tag">等待档案</span>
             </div>

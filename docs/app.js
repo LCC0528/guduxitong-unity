@@ -160,7 +160,7 @@
         completed_at: "2026-12-19 14:17:23",
       },
       {
-        session_id: "sess_demo", user_uid: "xiaoao_001", task_code: "sort_produce",
+        session_id: "sess_demo_20261219", user_uid: "xiaoao_001", task_code: "sort_produce",
         task_name: "果蔬颜色分类", status: "completed", help_count: 0, interaction_count: 8,
         mistake_count: 1, self_correction_count: 1, duration_sec: 18.3, completed_at: "2026-12-19 14:19:58",
       },
@@ -733,15 +733,124 @@
     };
   }
 
+  // Keep the full archive for storage and sync. Only the view is filtered.
+  let farmView = { mode: "current", sessions: [], archive: null, label: "", comparison: "" };
+
+  function trainingSessions(archive) {
+    const groups = new Map();
+    function add(row, field, time) {
+      let id = String(row.session_id || "").trim();
+      // Older bundled demos used a separate id for the seventh task.
+      if (id === "sess_demo" && row.task_code === "sort_produce" && time === "2026-12-19 14:19:58")
+        id = "sess_demo_20261219";
+      if (!groups.has(id)) {
+        const stamp = /^sess_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(id);
+        const start = stamp ? stamp.slice(1,4).join("-") + " " + stamp.slice(4).join(":") : "";
+        groups.set(id, {id, start, first:"", rehab_tasks:[], dialogue_logs:[]});
+      }
+      const group = groups.get(id);
+      group[field].push(row);
+      if (time && (!group.first || time < group.first)) group.first = time;
+    }
+    for (const t of archive?.rehab_tasks || []) add(t, "rehab_tasks", t.completed_at);
+    for (const d of archive?.dialogue_logs || []) add(d, "dialogue_logs", d.created_at);
+    return [...groups.values()].map(g => ({
+      ...g, date:g.start ? g.start + "." + (g.id.split("_")[3] || "0") : g.first,
+      title:g.id ? g.start || g.first || g.id : "未分场旧记录"
+    })).sort((a,b) => Number(!!b.id) - Number(!!a.id) || b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  }
+
+  function compareTraining(target, sessions) {
+    if (!target?.id || !target.date) return "缺少明确场次或时间，暂不比较。";
+    const history = sessions.filter(g => g.id && g.date && g.date < target.date);
+    if (!history.length) return "暂无更早的训练记录，暂不判断变化。";
+    const codes = [...new Set(target.rehab_tasks.map(t => t.task_code).filter(Boolean))];
+    const pairs = [];
+    const matched = new Set();
+    const mean = (rows, key) => rows.reduce((n,t) => n + (Number(t[key]) || 0), 0) / rows.length;
+    for (const code of codes) {
+      const current = target.rehab_tasks.filter(t => t.task_code === code);
+      const past = history.flatMap(g => {
+        const rows = g.rehab_tasks.filter(t => t.task_code === code);
+        if (rows.length) matched.add(g.id);
+        return rows;
+      });
+      if (past.length) pairs.push({current, past});
+    }
+    const intro = "以 " + target.title + " 为观察场次，";
+    if (!pairs.length) return intro + "与此前 " + history.length + " 场没有相同任务，暂不判断变化。";
+    // Give each common task type equal weight, even if repeated many times.
+    function metric(key, unit) {
+      const avg = side => (pairs.reduce((n,p) => n + mean(p[side], key), 0) / pairs.length).toFixed(1);
+      const current = avg("current"), past = avg("past");
+      const delta = Number((current - past).toFixed(1));
+      const change = delta === 0 ? "持平" : (delta > 0 ? "多 " : "少 ") + Math.abs(delta) + unit;
+      return current + unit + "（历史 " + past + unit + "，" + change + "）";
+    }
+    let result = intro + "与此前 " + matched.size + " 场共有 " + pairs.length +
+      " 类任务。按任务类型等权计算，平均耗时 " + metric("duration_sec", " 秒") +
+      "，平均求助 " + metric("help_count", " 次") + "。";
+    const sorting = pairs.find(p => p.current[0].task_code === "sort_produce");
+    if (sorting) {
+      for (const [field, name] of [["mistake_count","分错"],["self_correction_count","自我纠正"]]) {
+        result += "果蔬分类平均" + name + " " + mean(sorting.current,field).toFixed(1) +
+          " 次（历史 " + mean(sorting.past,field).toFixed(1) + " 次）。";
+      }
+    }
+    return result;
+  }
+
+  function prepareFarmView() {
+    const profile = getActiveProfile();
+    const full = profile?.archive;
+    const sessions = trainingSessions(full);
+    const mode = $("training-mode");
+    const picker = $("training-session");
+    const same = profile?.uid === farmView.uid && full === farmView.full;
+    if (!same && (profile?.uid !== farmView.uid || profile?.archiveSourceLabel !== farmView.source))
+      mode.value = "current";
+    const prior = picker.value;
+    mode.querySelector('[value="history"]').disabled = sessions.length < 2;
+    if (mode.value === "history" && sessions.length < 2) mode.value = "current";
+    picker.replaceChildren(...sessions.slice(1).map((g,i) =>
+      new Option(g.title + " · " + g.rehab_tasks.length + " 条任务", String(i+1))));
+    const index = sessions.findIndex(g => g.id === farmView.selected);
+    if (index > 0 && farmView.mode === "history") picker.value = same ? prior : String(index);
+    picker.hidden = mode.value !== "history";
+    const selected = sessions[mode.value === "history" ? Number(picker.value) : 0];
+    const all = mode.value === "all";
+    const label = all ? "全部累计" : (mode.value === "history" ? "历史训练" : "本次训练") +
+      (selected ? " · " + selected.title : "");
+    const archive = !selected ? null : all ? full :
+      {...full, rehab_tasks:selected.rehab_tasks, dialogue_logs:selected.dialogue_logs};
+    farmView = {uid:profile?.uid, sessions, full, source:profile?.archiveSourceLabel, selected:selected?.id,
+      mode:mode.value, label, archive, comparison:compareTraining(selected,sessions)};
+    $("training-summary").textContent = selected ? label + " · " + archive.rehab_tasks.length +
+      " 条任务 · " + archive.dialogue_logs.length + " 条对话" : "等待第一条农场记录";
+    $("training-details").hidden = !selected;
+    $("training-comparison").textContent = farmView.comparison;
+    $("training-details").querySelector("summary").textContent = all ? "最新一场与历史对比" : "与更早训练对比";
+    $("btn-run-assessment").textContent = assessmentButtonText();
+  }
+
+  function assessmentButtonText() {
+    return farmView.archive ? "✨ 生成评估 · " + $("training-mode").selectedOptions[0].textContent
+      : "✨ 生成本次综合心理评估";
+  }
+
+  function changeTraining() {
+    prepareFarmView();
+    renderArchiveStatusStrip();
+    renderFarmMemoryCard();
+    renderCaregiverDashboard();
+  }
+
   function summarizeArchive(archive) {
     if (!archive) return null;
     const tasks = archive.rehab_tasks || [];
     const logs = archive.dialogue_logs || [];
     const uniqueTaskCodes = new Set(tasks.map((t) => t.task_code || t.task_name));
-    const sessions = new Set([
-      ...tasks.map((t) => t.session_id).filter(Boolean),
-      ...logs.map((d) => d.session_id).filter(Boolean),
-    ]);
+    const sessionCount = archive === farmView.archive && farmView.mode === "all" ? farmView.sessions.length : 1;
 
     let totalDuration = 0;
     let totalHelp = 0;
@@ -770,7 +879,7 @@
       totalMistakes: tasks.reduce((n,t) => n + Number(t.mistake_count || 0), 0),
       totalSelfCorrections: tasks.reduce((n,t) => n + Number(t.self_correction_count || 0), 0),
       totalTaskRecords: tasks.length,
-      sessionCount: Math.max(1, sessions.size),
+      sessionCount,
       totalDuration: Math.round(totalDuration * 10) / 10,
       avgDuration: tasks.length ? Math.round((totalDuration / tasks.length) * 10) / 10 : 0,
       totalHelp,
@@ -820,6 +929,7 @@
       }
     }
 
+    $("training-mode").value = "current";
     profile.archive = normalized;
     profile.archiveSourceLabel = sourceLabel || "rehab_archive.json";
     saveProfilesStore();
@@ -832,7 +942,7 @@
     const badge = $("archive-status-badge");
     const textEl = $("archive-status-text");
     const profile = getActiveProfile();
-    const archive = profile?.archive;
+    const archive = farmView.archive;
     if (!archive) {
       badge.classList.remove("loaded");
       textEl.textContent = `当前档案「${profile?.nickname || "小奥"}」尚未导入 Unity 农场档案（点击右上角导入或加载演示，仅归属本人）`;
@@ -847,7 +957,7 @@
     const body = $("farm-memory-body");
     const tag = $("memory-sync-tag");
     const profile = getActiveProfile();
-    const archive = profile?.archive;
+    const archive = farmView.archive;
     if (!archive) {
       tag.textContent = "等待档案";
       tag.className = "tag tag-amber";
@@ -858,7 +968,7 @@
     }
 
     const s = summarizeArchive(archive);
-    tag.textContent = "已记住农场经历";
+    tag.textContent = $("training-mode").selectedOptions[0].textContent;
     tag.className = "tag tag-green";
 
     const tagsHtml = s.taskShortNames
@@ -880,7 +990,7 @@
   function renderCaregiverDashboard() {
     const dropMeta = $("dropzone-meta");
     const profile = getActiveProfile();
-    const archive = profile?.archive;
+    const archive = farmView.archive;
     if (!archive) {
       dropMeta.textContent = `当前正在查看「${profile?.nickname || "个人"}」的独立看板，尚未导入 Unity 档案`;
       $("kpi-completed").textContent = "0 / 7";
@@ -1133,20 +1243,14 @@
   function startFarmMemoryGreeting() {
     const profile = getActiveProfile();
     if (!profile) return;
-    if (!profile.archive) {
-      const demoCopy = JSON.parse(JSON.stringify(DEMO_UNITY_ARCHIVE));
-      demoCopy.user.user_uid = profile.uid;
-      demoCopy.user.nickname = profile.nickname;
-      demoCopy.user.companion_name = profile.companion_name;
-      demoCopy.user.age = profile.age;
-      applyUnityArchive(demoCopy, "阳光农场演示样例档案", true);
-    }
-    const s = summarizeArchive(profile.archive);
+
+    const s = summarizeArchive(farmView.archive);
+    if (!s) return showToast("当前范围还没有农场记录");
     const taskPreview = s.taskShortNames.slice(0, 3).join("、");
     const slowestText = s.slowestTask
       ? `我记得你在「${TASK_LABELS[s.slowestTask.task_code] || s.slowestTask.task_name}」那里花了 ${Number(s.slowestTask.duration_sec).toFixed(0)} 秒，真的很认真没有放弃！`
       : "";
-    const greeting = `${profile.nickname}！我都记得刚才在阳光农场里发生的事哦～你完成了${taskPreview || "好多农场小任务"}！${slowestText}玩完之后，现在心里感觉怎么样呀？`;
+    const greeting = `${profile.nickname}！我记得我们在阳光农场里的经历哦～${taskPreview ? "你完成了" + taskPreview + "！" : ""}${slowestText}玩完之后，现在心里感觉怎么样呀？`;
 
     if (profile.chatMode === "auto") setAliEmotion("happy");
     appendChatMessage("ali", greeting, "农场记忆联动");
@@ -1155,20 +1259,21 @@
 
   function buildFarmContextPrompt() {
     const profile = getActiveProfile();
-    if (!profile || !profile.archive) {
+    if (!profile || !farmView.archive) {
       return `儿童昵称：${profile?.nickname || "小奥"}（${profile?.age || 7}岁），伙伴：${profile?.companion_name || "阿狸"}。当前尚未导入 Unity 农场训练档案。`;
     }
-    const s = summarizeArchive(profile.archive);
-    const taskLines = profile.archive.rehab_tasks
+    const s = summarizeArchive(farmView.archive);
+    const taskLines = farmView.archive.rehab_tasks.slice(-30)
       .map((t) => `- ${t.task_name || t.task_code}：耗时 ${Number(t.duration_sec).toFixed(1)}s，求助 ${t.help_count} 次，交互 ${t.interaction_count} 次`)
       .join("\n");
-    const recentLogs = profile.archive.dialogue_logs
+    const recentLogs = farmView.archive.dialogue_logs
       .slice(-6)
       .map((d) => `- ${d.speaker}(${d.input_mode})：${d.content}`)
       .join("\n");
     return `儿童昵称：${profile.nickname}（${profile.age}岁），伙伴：${profile.companion_name}。
+训练范围：${farmView.label}。
 Unity 3D 阳光农场行为表现摘要：完成 ${s.uniqueTaskCount} 类任务，累计耗时 ${s.totalDuration} 秒，主动按 V 求助 ${s.totalHelp} 次，交互 ${s.totalInteractions} 次，分错 ${s.totalMistakes} 次，自我纠正 ${s.totalSelfCorrections} 次。
-任务明细：
+任务明细（最多30条）：
 ${taskLines || "暂无"}
 农场现场对话摘录：
 ${recentLogs || "暂无"}`;
@@ -1223,7 +1328,7 @@ ${recentLogs || "暂无"}`;
     const profile = getActiveProfile();
     const name = profile?.nickname || "小奥";
     const comp = profile?.companion_name || "阿狸";
-    const s = summarizeArchive(profile?.archive);
+    const s = summarizeArchive(farmView.archive);
     const shortQuote = userText.length > 16 ? `${userText.slice(0, 16)}…` : userText;
 
     // 若用户锁定了专属对话模式，严格按该模式风格回复
@@ -1298,7 +1403,7 @@ ${recentLogs || "暂无"}`;
     }
 
     if (/难|着急|不会|求助|苹果|卡|找不到|慢|失败/.test(text)) {
-      const helpHint = s && s.totalHelp > 0 ? `刚才在农场里你主动向我求助了 ${s.totalHelp} 次，说明你很懂得找帮手呢！` : "";
+      const helpHint = s && s.totalHelp > 0 ? `在这些农场记录里你主动向我求助了 ${s.totalHelp} 次，说明你很懂得找帮手呢！` : "";
       return {
         emotion: "encourage",
         reply: pickRotating("difficult", [
@@ -1321,7 +1426,7 @@ ${recentLogs || "暂无"}`;
 
     const neutralReplies = s
       ? [
-          `我认真听到你说的啦${name}！你今天在阳光农场完成了 ${Math.min(s.uniqueTaskCount, 7)} 项任务，真的很棒。现在还想跟${comp}多聊两句，还是点击下方生成专属心理评估雷达图呢？`,
+          `我认真听到你说的啦${name}！在这些农场记录中，你完成了 ${Math.min(s.uniqueTaskCount, 7)} 项任务，真的很棒。现在还想跟${comp}多聊两句，还是点击下方生成专属心理评估雷达图呢？`,
           `嗯嗯，${comp}一直在认真听呢～你可以随便说说今天心里的小想法，不管开心还是有点小烦恼都可以告诉我哦。`,
         ]
       : [
@@ -1489,10 +1594,15 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
   }
 
   // ==================== 5D Psychological Assessment Engine ====================
+  function assessmentMessages(profile) {
+    // Web messages have no Unity session id. Do not attribute later chats to a past session.
+    return farmView.mode === "history" ? [] : profile?.chatMessages || [];
+  }
+
   function computeDemoAssessment() {
     const profile = getActiveProfile();
-    const s = summarizeArchive(profile?.archive);
-    const childMsgs = (profile?.chatMessages || []).filter((m) => m.role === "child").map((m) => m.content).join(" ");
+    const s = summarizeArchive(farmView.archive);
+    const childMsgs = assessmentMessages(profile).filter((m) => m.role === "child").map((m) => m.content).join(" ");
 
     let joy = 76;
     let calm = 74;
@@ -1564,7 +1674,7 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
     if (s && s.totalHelp > 0) keywords.push("主动求助");
 
     const archiveDesc = s
-      ? `结合 Unity 农场完成的 ${Math.min(s.uniqueTaskCount, 7)} 项任务（总耗时 ${s.totalDuration}s、求助 ${s.totalHelp} 次）与本次陪伴对话，`
+      ? `结合 Unity 农场完成的 ${Math.min(s.uniqueTaskCount, 7)} 项任务（总耗时 ${s.totalDuration}s、求助 ${s.totalHelp} 次），`
       : "结合本次网页陪伴对话表现，";
 
     const slowestAdvice = s?.slowestTask
@@ -1600,16 +1710,17 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
     if (state.isBusy) return;
     state.isBusy = true;
     const btn = $("btn-run-assessment");
+    $("training-mode").disabled = $("training-session").disabled = true;
     btn.disabled = true;
     btn.textContent = "⏳ 正在融合双端数据进行分析...";
 
     try {
       let result = null;
       const profile = getActiveProfile();
-      const s = summarizeArchive(profile?.archive);
+      const s = summarizeArchive(farmView.archive);
 
       if (hasRealApiKey()) {
-        const transcript = (profile?.chatMessages || [])
+        const transcript = assessmentMessages(profile)
           .map((m) => `${m.role === "ali" ? profile.companion_name : profile.nickname}：${m.content}`)
           .join("\n");
 
@@ -1617,6 +1728,10 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
 
 【Unity 农场行为档案】
 ${buildFarmContextPrompt()}
+
+【同一儿童的训练对比】
+${farmView.comparison}
+在 summary 中用具体数据描述所选场次与此前相同任务的变化，并在 caregiver_advice 中提供一条观察建议。全部累计模式仅以最新场次对比此前场次。缺少可比记录时明确说明，不推断进步或退步。求助、速度与纠错次数不能单独作为能力或情绪结论，注意任务难度、任务数量和未完成训练的影响。网页对话是独立背景，不能归入某一农场场次。
 
 【Web 情感对话记录】
 ${transcript || "暂无额外对话"}
@@ -1668,6 +1783,10 @@ ${transcript || "暂无额外对话"}
         result = computeDemoAssessment();
       }
 
+      if (s) {
+        result.source_badge = farmView.label + " · " + result.source_badge;
+        result.summary += " " + (farmView.mode === "all" ? "最新一场对比：" : "") + farmView.comparison;
+      }
       const timestamp = nowShort();
       profile.latestAssessment = { ...result, created_at: timestamp };
       renderAssessmentCard(profile.latestAssessment);
@@ -1680,7 +1799,7 @@ ${transcript || "暂无额外对话"}
       profile.assessmentHistory.push({
         ...result,
         id: `eval_${Date.now()}`,
-        label: `第 ${seqNum} 次 · ${result.mood_label.split("·")[0].trim()}`,
+        label: `第 ${seqNum} 次 · ${s ? farmView.label + " · " : ""}${result.mood_label.split("·")[0].trim()}`,
         created_at: timestamp,
         mood_label: result.mood_label,
         is_demo: !hasRealApiKey(),
@@ -1696,8 +1815,9 @@ ${transcript || "暂无额外对话"}
       showToast(`评估生成失败：${err.message}`);
     } finally {
       state.isBusy = false;
+      $("training-mode").disabled = $("training-session").disabled = false;
       btn.disabled = false;
-      btn.textContent = "✨ 生成本次综合心理评估";
+      btn.textContent = assessmentButtonText();
     }
   }
 
@@ -2244,7 +2364,7 @@ ${transcript || "暂无额外对话"}
     $("brand-title").textContent = `${nick}与${comp} · 智能评估与康复平台`;
     $("tab-label-child").textContent = `${comp}心理陪伴与评估室`;
     $("ali-card-title").textContent = `小伙伴 · ${comp}`;
-    $("memory-card-subtitle").textContent = `导入农场档案后，${comp}会记住${nick}刚才的表现`;
+    $("memory-card-subtitle").textContent = `${comp}会根据上方选择的训练范围回顾${nick}的表现`;
     $("btn-start-farm-chat").textContent = `💬 让${comp}结合农场经历主动开启对话`;
     $("chat-card-subtitle").textContent = `支持打字或语音，${comp}会温柔倾听并记住农场里的点点滴滴`;
     $("chat-input").placeholder = `和${nick}的小伙伴${comp}说点什么吧...（按 Enter 发送）`;
@@ -2258,6 +2378,7 @@ ${transcript || "暂无额外对话"}
 
     renderProfileNameBindings(profile);
     renderProfileSwitcher();
+    prepareFarmView();
     renderArchiveStatusStrip();
     renderFarmMemoryCard();
     renderCaregiverDashboard();
@@ -2428,6 +2549,8 @@ ${transcript || "暂无额外对话"}
   async function init() {
     state.profilesStore = loadProfilesStore();
 
+    $("training-mode").onchange = changeTraining;
+    $("training-session").onchange = changeTraining;
     initTabs();
     initProfileManager();
     initEmotionPills();
