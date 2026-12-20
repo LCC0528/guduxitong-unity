@@ -51,6 +51,8 @@
   <!-- 个人专属档案切换与双端闭环条 -->
   <div class="loop-strip">
     <div class="loop-strip-inner">
+      <span class="sync-pill" id="backend-sync-pill" role="status">📦 离线静态模式</span>
+      <button type="button" class="btn btn-soft btn-sm hidden" id="btn-sync-now">🔄 立即同步</button>
       <div class="profile-bar">
         <span class="profile-bar-label">👤 当前专属档案</span>
         <select id="profile-switcher" class="profile-select" aria-label="切换个人专属档案"></select>
@@ -363,7 +365,7 @@
             <span class="dropzone-icon">📥</span>
             <div>
               <strong>将 Unity 导出的 <code>rehab_archive.json</code> 拖到这里，或点击选择文件</strong>
-              <p id="dropzone-meta">支持实时合并多次训练记录，自动兼容 6 项农场康复任务与历史旧任务编码</p>
+              <p id="dropzone-meta">支持实时合并多次训练记录，自动兼容 7 项农场康复任务与历史旧任务编码</p>
             </div>
           </div>
           <label class="btn btn-primary btn-sm file-trigger">
@@ -376,7 +378,7 @@
         <div class="kpi-grid">
           <div class="kpi-card">
             <span class="kpi-label">已达成任务类型</span>
-            <strong class="kpi-value" id="kpi-completed">0 / 6</strong>
+            <strong class="kpi-value" id="kpi-completed">0 / 7</strong>
             <span class="kpi-sub" id="kpi-sessions">训练场次：0 次</span>
           </div>
           <div class="kpi-card">
@@ -464,10 +466,10 @@
         <div class="card-header-row wrap-row">
           <div>
             <h2 class="card-title">📝 康复师「任务处方」配置中心（Web → Unity 反向联动）</h2>
-            <p class="card-subtitle">自定义下一轮 Unity 3D 农场的任务组合、采摘目标与阿狸 AI 引导策略，导出 <code>farm_config.json</code> 放至 <code>database/</code> 目录即可下发</p>
+            <p class="card-subtitle">选择本轮任务、苹果数量和引导方式。在线保存后，Unity 每 5 秒检查一次更新。</p>
           </div>
           <div class="preset-group">
-            <button type="button" class="btn btn-soft btn-sm" data-preset="full">🌟 标准 6 项全流程</button>
+            <button type="button" class="btn btn-soft btn-sm" data-preset="full">🌟 标准 7 项全流程</button>
             <button type="button" class="btn btn-soft btn-sm" data-preset="gentle">🌱 低压力入门 3 项</button>
             <button type="button" class="btn btn-soft btn-sm" data-preset="garden">🌻 花田专注模式</button>
           </div>
@@ -546,7 +548,14 @@
                   <input type="checkbox" value="spin_windmill" checked />
                   <div>
                     <strong>6. 转动祈愿大风车</strong>
-                    <small>感官愉悦与放松收尾</small>
+                    <small>感官愉悦与放松</small>
+                  </div>
+                </label>
+                <label class="check-tile">
+                  <input type="checkbox" value="sort_produce" checked />
+                  <div>
+                    <strong>7. 东侧分类台果蔬颜色分类</strong>
+                    <small>执行功能 · 视觉辨别与温和自我纠错</small>
                   </div>
                 </label>
               </div>
@@ -585,13 +594,15 @@
                 <select id="rx-speech-pace">
                   <option value="slow">偏慢舒缓（推荐低龄/初学）</option>
                   <option value="normal" selected>温和自然（标准）</option>
+                  <option value="lively">轻快活泼</option>
                 </select>
               </label>
               <label class="field">
                 <span>AI 提示介入时机</span>
                 <select id="rx-hint-mode">
-                  <option value="on_demand" selected>孩子按 V 主动求助时提示</option>
-                  <option value="proactive_gentle">卡顿超 45 秒主动轻声引导</option>
+                  <option value="on_demand" selected>等待 8 秒提示</option>
+                  <option value="minimal">等待 20 秒再提示</option>
+                  <option value="proactive">等待 4 秒主动提示</option>
                 </select>
               </label>
             </div>
@@ -615,7 +626,7 @@
               <button type="button" class="btn btn-ghost" id="btn-save-rx">💾 保存本地草稿</button>
             </div>
             <p class="rx-tip">
-              使用方式：将导出的 <code>farm_config.json</code> 放到仓库 <code>database/farm_config.json</code>，下一次启动 Unity 3D 农场时即可按本处方加载训练配置，形成 Web ⇄ Unity 双向闭环。
+              离线时可导出 <code>farm_config.json</code> 到 <code>database/</code>。Unity 优先读取对应儿童的专属处方。苹果目标以场景中可采数量为上限。
             </p>
           </div>
         </div>
@@ -703,6 +714,9 @@
             <input type="text" id="input-api-model" value="deepseek-chat" />
           </label>
         </div>
+        <label class="field">本地同步服务地址（留空自动检测）
+          <input id="backend-url" type="url" placeholder="http://127.0.0.1:8765" />
+        </label>
         <p class="modal-feedback" id="settings-feedback"></p>
       </div>
       <div class="modal-footer">

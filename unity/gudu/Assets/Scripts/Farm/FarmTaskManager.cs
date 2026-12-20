@@ -116,28 +116,59 @@ namespace GuduRehab.Farm
         public int SortingSelfCorrectionCount { get; private set; }
         public int CurioExploredCount { get; private set; }
 
-        public int CompletedTaskCount =>
-            (TaskGreetDone ? 1 : 0) +
-            (TaskSowPatchDone ? 1 : 0) +
-            (TaskBloomPatchDone ? 1 : 0) +
-            (TaskPickDone ? 1 : 0) +
-            (TaskDeliverDone ? 1 : 0) +
-            (TaskWindmillDone ? 1 : 0) +
-            (TaskSortProduceDone ? 1 : 0);
+        public static readonly string[] AllTaskCodes = {
+            "greet_ali", "sow_flower_field", "water_bloom_field", "pick_apples",
+            "deliver_basket", "spin_windmill", "sort_produce"
+        };
+        private readonly HashSet<string> _enabled = new(AllTaskCodes);
+        public bool IsTaskEnabled(string code) => _enabled.Contains(code);
+        public int EnabledTaskCount => _enabled.Count;
+        public int CompletedEnabledTaskCount => CompletedTaskCount;
 
-        public bool AllTasksCompleted => CompletedTaskCount >= TotalTaskCount;
+        public void ApplyPrescription(FarmPrescriptionConfig rx)
+        {
+            var settings = rx?.farm_settings;
+            int available = FindObjectsByType<AppleItem>(FindObjectsInactive.Include).Length;
+            int requested = settings?.target_apple_count ?? 3;
+            targetAppleCount = Mathf.Clamp(requested, 1, available > 0 ? Mathf.Min(6, available) : 3);
+            _enabled.Clear();
+            foreach (string code in AllTaskCodes)
+                if (settings?.enabled_tasks?.Contains(code) == true) _enabled.Add(code);
+            if (_enabled.Count == 0) _enabled.UnionWith(AllTaskCodes);
+            idleHintDelaySeconds = rx?.ai_guidance?.hint_mode switch {
+                "proactive" => 4f, "minimal" => 20f, _ => 8f
+            };
+            TaskPickDone = TotalPickedApples >= targetAppleCount;
+            TaskDeliverDone = ApplesDelivered >= targetAppleCount;
+            ClearActiveHintsAndResetIdleTimer();
+            OnTaskStateChanged?.Invoke();
+            if (rx != null && RehabDataManager.Instance.ActivePrescriptionVersion > 0)
+                OnSystemToast?.Invoke($"已同步处方，启用 {EnabledTaskCount} 项任务" +
+                    (requested > targetAppleCount ? $"，按场景调整为 {targetAppleCount} 个苹果" : ""));
+        }
+
+        public int CompletedTaskCount =>
+            (TaskGreetDone && IsTaskEnabled(AllTaskCodes[0]) ? 1 : 0) +
+            (TaskSowPatchDone && IsTaskEnabled(AllTaskCodes[1]) ? 1 : 0) +
+            (TaskBloomPatchDone && IsTaskEnabled(AllTaskCodes[2]) ? 1 : 0) +
+            (TaskPickDone && IsTaskEnabled(AllTaskCodes[3]) ? 1 : 0) +
+            (TaskDeliverDone && IsTaskEnabled(AllTaskCodes[4]) ? 1 : 0) +
+            (TaskWindmillDone && IsTaskEnabled(AllTaskCodes[5]) ? 1 : 0) +
+            (TaskSortProduceDone && IsTaskEnabled(AllTaskCodes[6]) ? 1 : 0);
+
+        public bool AllTasksCompleted => CompletedTaskCount >= EnabledTaskCount;
 
         public FarmTaskStage CurrentStage
         {
             get
             {
                 if (AllTasksCompleted) return FarmTaskStage.AllCompleted;
-                if (!TaskGreetDone) return FarmTaskStage.GreetAli;
-                if (!TaskSowPatchDone) return FarmTaskStage.SowFlowerField;
-                if (!TaskBloomPatchDone) return FarmTaskStage.WaterAndBloomField;
-                if (!TaskPickDone) return FarmTaskStage.PickApples;
-                if (!TaskDeliverDone) return FarmTaskStage.DeliverToBasket;
-                if (!TaskWindmillDone) return FarmTaskStage.SpinWindmill;
+                if (IsTaskEnabled(AllTaskCodes[0]) && !TaskGreetDone) return FarmTaskStage.GreetAli;
+                if (IsTaskEnabled(AllTaskCodes[1]) && !TaskSowPatchDone) return FarmTaskStage.SowFlowerField;
+                if (IsTaskEnabled(AllTaskCodes[2]) && !TaskBloomPatchDone) return FarmTaskStage.WaterAndBloomField;
+                if (IsTaskEnabled(AllTaskCodes[3]) && !TaskPickDone) return FarmTaskStage.PickApples;
+                if (IsTaskEnabled(AllTaskCodes[4]) && !TaskDeliverDone) return FarmTaskStage.DeliverToBasket;
+                if (IsTaskEnabled(AllTaskCodes[5]) && !TaskWindmillDone) return FarmTaskStage.SpinWindmill;
                 return FarmTaskStage.SortProduce;
             }
         }
@@ -176,6 +207,12 @@ namespace GuduRehab.Farm
 
         private void Start()
         {
+            var data = RehabDataManager.Instance;
+            if (data != null)
+            {
+                data.OnPrescriptionApplied += ApplyPrescription;
+                if (data.ActivePrescription != null) ApplyPrescription(data.ActivePrescription);
+            }
             _butterflyCenters.Clear();
             _butterflyLeftWings.Clear();
             _butterflyRightWings.Clear();
@@ -274,6 +311,7 @@ namespace GuduRehab.Farm
 
         private void OnDestroy()
         {
+            if (RehabDataManager.Instance != null) RehabDataManager.Instance.OnPrescriptionApplied -= ApplyPrescription;
             if (aliCompanion != null)
             {
                 aliCompanion.OnGuideArrived -= HandleAliGuideArrived;
@@ -856,7 +894,7 @@ namespace GuduRehab.Farm
             aliCompanion?.PlayHappyHop();
 
             OnSystemToast?.Invoke(AllTasksCompleted
-                ? "太棒了！今日七项农场康复任务全部完成，阿狸为你鼓掌！"
+                ? "太棒了！今日农场康复任务全部完成，阿狸为你鼓掌！"
                 : "任务 1 完成！接下来去花田入口旁拿起花种子袋，给右侧花田播种吧～");
             OnTaskStateChanged?.Invoke();
         }
@@ -888,7 +926,7 @@ namespace GuduRehab.Farm
                     ? "任务 2 完成！小芽冒出来啦，再按一次 E 用手里的小水壶浇水，花就会盛开哦！"
                     : "任务 2 完成！花种子播进沃土冒出小芽啦！快去入口旁按 E 拿起小水壶来浇水吧！";
                 OnSystemToast?.Invoke(AllTasksCompleted
-                    ? "太棒了！今日七项农场康复任务全部完成！"
+                    ? "太棒了！今日农场康复任务全部完成！"
                     : nextHint);
             }
             OnTaskStateChanged?.Invoke();
@@ -922,7 +960,7 @@ namespace GuduRehab.Farm
                 aliCompanion?.PlayHappyHop();
 
                 OnSystemToast?.Invoke(AllTasksCompleted
-                    ? "太棒了！今日七项农场康复任务全部完成，阳光花田开满鲜花啦！"
+                    ? "太棒了！今日农场康复任务全部完成，阳光花田开满鲜花啦！"
                     : "任务 3 完成！哗啦啦～整片花田 72 朵娇俏鲜花全部盛开啦，太美了！");
             }
             OnTaskStateChanged?.Invoke();
@@ -944,7 +982,7 @@ namespace GuduRehab.Farm
                 aliCompanion?.PlayHappyHop();
 
                 OnSystemToast?.Invoke(AllTasksCompleted
-                    ? "恭喜！今日七项农场康复任务全部完成！"
+                    ? "恭喜！今日农场康复任务全部完成！"
                     : "任务 4 完成！红苹果摘够啦，快放到阿狸身旁的果篮里吧！");
             }
             else if (!TaskPickDone)
@@ -978,7 +1016,7 @@ namespace GuduRehab.Farm
                 aliCompanion?.PlayHappyHop();
 
                 OnSystemToast?.Invoke(AllTasksCompleted
-                    ? "恭喜！今日七项农场康复任务全部完成，阿狸为你鼓掌！"
+                    ? "恭喜！今日农场康复任务全部完成，阿狸为你鼓掌！"
                     : "任务 5 完成！果篮装满红苹果啦，阿狸好开心！");
             }
             else if (!TaskDeliverDone)
@@ -1025,7 +1063,7 @@ namespace GuduRehab.Farm
                 PlaySfx(_successClip);
 
                 OnSystemToast?.Invoke(AllTasksCompleted
-                    ? "恭喜！今日七项农场康复任务全部完成，你真是个了不起的小农夫！"
+                    ? "恭喜！今日农场康复任务全部完成，你真是个了不起的小农夫！"
                     : "任务 6 完成！大风车的风叶呼呼地加速转起来啦，微风真舒服！");
                 OnTaskStateChanged?.Invoke();
             }
@@ -1068,7 +1106,7 @@ namespace GuduRehab.Farm
 
                 aliCompanion?.PlayHappyHop();
 
-                if (!TaskSortProduceDone && SortedProduceCount >= targetSortCount)
+                if (IsTaskEnabled("sort_produce") && !TaskSortProduceDone && SortedProduceCount >= targetSortCount)
                 {
                     TaskSortProduceDone = true;
                     float duration = Mathf.Max(0.5f, Time.time - _lastMilestoneTime);
@@ -1086,11 +1124,11 @@ namespace GuduRehab.Farm
 
                     PlaySfx(_successClip);
                     string praise = AllTasksCompleted
-                        ? $"太棒啦{playerName}！所有果蔬都整整齐齐按颜色分好啦，今天七项农场任务全都完成啦！"
+                        ? $"太棒啦{playerName}！所有果蔬都整整齐齐按颜色分好啦，今天农场任务全都完成啦！"
                         : $"好厉害呀{playerName}！全部果蔬都按颜色整理进篮子啦，你的小眼睛真敏锐！";
                     _voiceChatController?.PresentAliAmbientLine(praise, true, "sort_complete");
                     OnSystemToast?.Invoke(AllTasksCompleted
-                        ? "恭喜！今日七项农场康复任务全部完成，你真是个细心又棒的小园丁！"
+                        ? "恭喜！今日农场康复任务全部完成，你真是个细心又棒的小园丁！"
                         : "任务 7 完成！所有果蔬都按颜色整整齐齐分进篮子啦！");
                 }
                 else
@@ -1178,6 +1216,7 @@ namespace GuduRehab.Farm
 
         private void RecordCompletedTask(string taskCode, string taskName)
         {
+            if (!IsTaskEnabled(taskCode)) return;
             float duration = Mathf.Max(0.5f, Time.time - _lastMilestoneTime);
             RehabDataManager.Instance?.RecordTaskCompletion(
                 taskCode, taskName, CurrentStageHelpCount, _stageInteractions, duration);
@@ -1199,14 +1238,16 @@ namespace GuduRehab.Farm
         {
             if (AllTasksCompleted)
             {
-                return "今日农场七项小任务已全部完成！可以继续跟阿狸自由探索和聊天～";
+                return "今日农场小任务已全部完成！可以继续跟阿狸自由探索和聊天～";
             }
-            if (!TaskGreetDone) return "任务 1：按住 V 键向阿狸打招呼";
-            if (!TaskSowPatchDone) return HasSeedBag ? "任务 2：提着种子袋去右侧花田按 E 播种" : "任务 2：去花田入口旁按 E 拿起花种子袋";
-            if (!TaskBloomPatchDone) return HasWateringCan ? "任务 3：提着水壶去右侧花田按 E 浇水开花" : "任务 3：去花田入口旁按 E 拿起小水壶";
-            if (!TaskPickDone) return $"任务 4：去果树下按 E 采摘红苹果（{Mathf.Min(TotalPickedApples, targetAppleCount)}/{targetAppleCount}）";
-            if (!TaskDeliverDone) return $"任务 5：把红苹果放进阿狸身旁的果篮（{Mathf.Min(ApplesDelivered, targetAppleCount)}/{targetAppleCount}）";
-            if (!TaskWindmillDone) return "任务 6：去果园入口按 E 加速转动大风车";
+            if (IsTaskEnabled(AllTaskCodes[0]) && !TaskGreetDone) return "任务 1：按住 V 键向阿狸打招呼";
+            if (IsTaskEnabled(AllTaskCodes[1]) && !TaskSowPatchDone) return HasSeedBag ? "任务 2：提着种子袋去右侧花田按 E 播种" : "任务 2：去花田入口旁按 E 拿起花种子袋";
+            if (CurrentStage == FarmTaskStage.WaterAndBloomField && !TaskSowPatchDone) return "浇水准备：先拿种子袋给花田播种";
+            if (CurrentStage == FarmTaskStage.DeliverToBasket && !TaskPickDone) return $"分享准备：先采摘 {targetAppleCount} 个苹果";
+            if (IsTaskEnabled(AllTaskCodes[2]) && !TaskBloomPatchDone) return HasWateringCan ? "任务 3：提着水壶去右侧花田按 E 浇水开花" : "任务 3：去花田入口旁按 E 拿起小水壶";
+            if (IsTaskEnabled(AllTaskCodes[3]) && !TaskPickDone) return $"任务 4：去果树下按 E 采摘红苹果（{Mathf.Min(TotalPickedApples, targetAppleCount)}/{targetAppleCount}）";
+            if (IsTaskEnabled(AllTaskCodes[4]) && !TaskDeliverDone) return $"任务 5：把红苹果放进阿狸身旁的果篮（{Mathf.Min(ApplesDelivered, targetAppleCount)}/{targetAppleCount}）";
+            if (IsTaskEnabled(AllTaskCodes[5]) && !TaskWindmillDone) return "任务 6：去果园入口按 E 加速转动大风车";
             return HasSortingProduce
                 ? $"任务 7：把手里「{HeldSortingProduce.produceDisplayName}」放进对应颜色果蔬篮（{SortedProduceCount}/{targetSortCount}）"
                 : $"任务 7：去东侧草地分类台按颜色整理果蔬（{SortedProduceCount}/{targetSortCount}）";
@@ -1215,14 +1256,14 @@ namespace GuduRehab.Farm
         public string GetLiveContextForAI()
         {
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine($"总任务完成进度：{CompletedTaskCount}/{TotalTaskCount}");
-            sb.AppendLine($"- 任务1（向阿狸打招呼）：{(TaskGreetDone ? "已完成" : "未完成")}");
-            sb.AppendLine($"- 任务2（拿种子袋给右侧花田播种）：{(TaskSowPatchDone ? "已完成，已播好种子" : (HasSeedBag ? "进行中，已拿到种子袋，待去花田按E播种" : "未完成，需先拿种子袋"))}");
-            sb.AppendLine($"- 任务3（拿水壶浇水让花田盛开）：{(TaskBloomPatchDone ? "已完成，满园鲜花盛开" : (HasWateringCan ? "进行中，已拿到水壶，待去花田按E浇水" : "未完成，需拿水壶给播好种的花田浇水"))}");
-            sb.AppendLine($"- 任务4（采摘{targetAppleCount}个红苹果）：{(TaskPickDone ? "已完成" : $"进行中，已采 {TotalPickedApples}/{targetAppleCount}")}");
-            sb.AppendLine($"- 任务5（把红苹果放进果篮）：{(TaskDeliverDone ? "已完成" : $"进行中，已放入 {ApplesDelivered}/{targetAppleCount}")}");
-            sb.AppendLine($"- 任务6（加速转动果园入口大风车）：{(TaskWindmillDone ? "已完成" : "未完成")}");
-            sb.AppendLine($"- 任务7（东侧分类台按颜色整理{targetSortCount}颗果蔬）：{(TaskSortProduceDone ? "已完成" : $"进行中，已整理 {SortedProduceCount}/{targetSortCount}" + (HasSortingProduce ? $"，手里正抱着「{HeldSortingProduce.produceDisplayName}」" : ""))}");
+            sb.AppendLine($"总任务完成进度：{CompletedTaskCount}/{EnabledTaskCount}");
+            if (IsTaskEnabled(AllTaskCodes[0])) sb.AppendLine($"- 任务1（向阿狸打招呼）：{(TaskGreetDone ? "已完成" : "未完成")}");
+            if (IsTaskEnabled(AllTaskCodes[1])) sb.AppendLine($"- 任务2（拿种子袋给右侧花田播种）：{(TaskSowPatchDone ? "已完成，已播好种子" : (HasSeedBag ? "进行中，已拿到种子袋，待去花田按E播种" : "未完成，需先拿种子袋"))}");
+            if (IsTaskEnabled(AllTaskCodes[2])) sb.AppendLine($"- 任务3（拿水壶浇水让花田盛开）：{(TaskBloomPatchDone ? "已完成，满园鲜花盛开" : (HasWateringCan ? "进行中，已拿到水壶，待去花田按E浇水" : "未完成，需拿水壶给播好种的花田浇水"))}");
+            if (IsTaskEnabled(AllTaskCodes[3])) sb.AppendLine($"- 任务4（采摘{targetAppleCount}个红苹果）：{(TaskPickDone ? "已完成" : $"进行中，已采 {TotalPickedApples}/{targetAppleCount}")}");
+            if (IsTaskEnabled(AllTaskCodes[4])) sb.AppendLine($"- 任务5（把红苹果放进果篮）：{(TaskDeliverDone ? "已完成" : $"进行中，已放入 {ApplesDelivered}/{targetAppleCount}")}");
+            if (IsTaskEnabled(AllTaskCodes[5])) sb.AppendLine($"- 任务6（加速转动果园入口大风车）：{(TaskWindmillDone ? "已完成" : "未完成")}");
+            if (IsTaskEnabled(AllTaskCodes[6])) sb.AppendLine($"- 任务7（东侧分类台按颜色整理{targetSortCount}颗果蔬）：{(TaskSortProduceDone ? "已完成" : $"进行中，已整理 {SortedProduceCount}/{targetSortCount}" + (HasSortingProduce ? $"，手里正抱着「{HeldSortingProduce.produceDisplayName}」" : ""))}");
             sb.AppendLine($"当前建议下一步：{GetCurrentTaskShortTitle()}");
             sb.AppendLine($"背包红苹果：{ApplesInBag}，果篮红苹果：{ApplesDelivered}，已分类果蔬：{SortedProduceCount}/{targetSortCount}，累计求助：{TotalHelpCount}次，已体验：{Mathf.RoundToInt(Time.time - _sessionStartTime)}秒");
 
@@ -1492,12 +1533,12 @@ namespace GuduRehab.Farm
 
         private GuideTargetKind ResolveNextTaskGuideKind()
         {
-            if (!TaskSowPatchDone) return HasSeedBag ? GuideTargetKind.FlowerPatch : GuideTargetKind.SeedBag;
-            if (!TaskBloomPatchDone) return HasWateringCan ? GuideTargetKind.FlowerPatch : GuideTargetKind.WateringCan;
-            if (!TaskPickDone) return GuideTargetKind.NearestApple;
-            if (!TaskDeliverDone) return GuideTargetKind.FruitBasket;
-            if (!TaskWindmillDone) return GuideTargetKind.Windmill;
-            if (!TaskSortProduceDone) return GuideTargetKind.SortingStation;
+            if ((IsTaskEnabled(AllTaskCodes[1]) || IsTaskEnabled(AllTaskCodes[2])) && !TaskSowPatchDone) return HasSeedBag ? GuideTargetKind.FlowerPatch : GuideTargetKind.SeedBag;
+            if (IsTaskEnabled(AllTaskCodes[2]) && !TaskBloomPatchDone) return HasWateringCan ? GuideTargetKind.FlowerPatch : GuideTargetKind.WateringCan;
+            if ((IsTaskEnabled(AllTaskCodes[3]) || IsTaskEnabled(AllTaskCodes[4])) && !TaskPickDone) return GuideTargetKind.NearestApple;
+            if (IsTaskEnabled(AllTaskCodes[4]) && !TaskDeliverDone) return GuideTargetKind.FruitBasket;
+            if (IsTaskEnabled(AllTaskCodes[5]) && !TaskWindmillDone) return GuideTargetKind.Windmill;
+            if (IsTaskEnabled(AllTaskCodes[6]) && !TaskSortProduceDone) return GuideTargetKind.SortingStation;
             return GuideTargetKind.FlowerPatch;
         }
 
@@ -1551,12 +1592,12 @@ namespace GuduRehab.Farm
 
             if (AllTasksCompleted)
             {
-                return "今天表现太棒啦！七项农场小任务全都完成啦，随时可以按住 V 键陪阿狸聊天，或者在农场里自由逛一逛哦！";
+                return "今天表现太棒啦！农场小任务全都完成啦，随时可以按住 V 键陪阿狸聊天，或者在农场里自由逛一逛哦！";
             }
 
             Vector3 p = playerTransform != null ? playerTransform.position : Vector3.zero;
 
-            if (!TaskSowPatchDone)
+            if ((IsTaskEnabled(AllTaskCodes[1]) || IsTaskEnabled(AllTaskCodes[2])) && !TaskSowPatchDone)
             {
                 if (!HasSeedBag && seedBagTransform != null)
                 {
@@ -1567,7 +1608,7 @@ namespace GuduRehab.Farm
                     return $"小奥已经拿到花种子袋啦！栅栏花田就在你的{DescribeRelativeDirection(p, flowerPatchTransform.position)}，跟着我走，我带你去撒种子吧！";
                 }
             }
-            if (!TaskBloomPatchDone)
+            if (IsTaskEnabled(AllTaskCodes[2]) && !TaskBloomPatchDone)
             {
                 if (!HasWateringCan && wateringCanTransform != null)
                 {
@@ -1578,22 +1619,22 @@ namespace GuduRehab.Farm
                     return $"快提着小水壶跟着我走，我带你去花田（在你的{DescribeRelativeDirection(p, flowerPatchTransform.position)}）按 E 浇水开花吧！";
                 }
             }
-            if (!TaskPickDone)
+            if ((IsTaskEnabled(AllTaskCodes[3]) || IsTaskEnabled(AllTaskCodes[4])) && !TaskPickDone)
             {
                 int left = Mathf.Max(0, targetAppleCount - TotalPickedApples);
                 AppleItem nearest = FindNearestUnpickedApple(p);
                 string dirText = nearest != null ? DescribeRelativeDirection(p, nearest.transform.position) : "前面的果树下";
                 return $"我们还需要再摘 {left} 个红苹果，最近的一颗就在你的{dirText}，跟着我走，我带你去摘苹果吧！";
             }
-            if (!TaskDeliverDone && fruitBasket != null)
+            if (IsTaskEnabled(AllTaskCodes[4]) && !TaskDeliverDone && fruitBasket != null)
             {
                 return $"红苹果摘够啦！收获果篮在你的{DescribeRelativeDirection(p, fruitBasket.transform.position)}，跟着我走，我带你把苹果放进果篮吧！";
             }
-            if (!TaskWindmillDone && windmillTransform != null)
+            if (IsTaskEnabled(AllTaskCodes[5]) && !TaskWindmillDone && windmillTransform != null)
             {
                 return $"去果园入口的大风车（在你的{DescribeRelativeDirection(p, windmillTransform.position)}），跟着我走，按 E 让它加速转起来吧！";
             }
-            if (!TaskSortProduceDone && sortingStationTransform != null)
+            if (IsTaskEnabled(AllTaskCodes[6]) && !TaskSortProduceDone && sortingStationTransform != null)
             {
                 return $"最后去东侧草地的果蔬颜色分类台（在你的{DescribeRelativeDirection(p, sortingStationTransform.position)}），跟着我走，把红、黄果蔬按颜色放进小篮子吧！";
             }

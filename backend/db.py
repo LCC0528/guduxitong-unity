@@ -65,12 +65,15 @@ def record(db, event):
     digest = hashlib.sha1(key.encode()).hexdigest()[:24]
     # Remember both identifiers so legacy snapshots can follow live requests.
     alias = "event:" + table + ":" + digest
-    if state(db, alias):
+    # Distinct live events may have the same second, speaker and content.
+    # The digest is only a fallback when one side lacks a client id.
+    prior = state(db, alias)
+    if prior and (not event.client_event_id or prior in (uid, digest, event.client_event_id)):
         return 0
     fields["client_event_id"] = event.client_event_id or digest
     added = insert(db, table, fields, "client_event_id")
     if added:
-        save(db, alias, uid)
+        save(db, alias, fields["client_event_id"])
     elif db.execute(f"SELECT user_uid FROM {table} WHERE client_event_id=?",
                     (fields["client_event_id"],)).fetchone()[0] != uid:
         raise HTTPException(409, "事件编号已被其他档案使用")
@@ -79,6 +82,8 @@ def record(db, event):
 
 def merge(db, archive):
     uid = archive.user.user_uid
+    if state(db, "deleted:" + uid):
+        raise HTTPException(409, "此档案已删除，请另建编号")
     created = ensure(db, archive.user)
     counts = []
     for events in (archive.rehab_tasks, archive.dialogue_logs):

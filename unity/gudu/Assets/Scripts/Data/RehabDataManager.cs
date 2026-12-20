@@ -1,12 +1,42 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Collections;
+using UnityEngine.Networking;
 using System.Text;
 using GuduRehab.Config;
 using UnityEngine;
 
 namespace GuduRehab.Data
 {
+    [Serializable] public class FarmPrescriptionChildProfile : UserProfileRecord { }
+    [Serializable] public class FarmPrescriptionSettings
+    {
+        public int target_apple_count, total_enabled_count;
+        public List<string> enabled_tasks;
+    }
+    [Serializable] public class FarmPrescriptionAiGuidance
+    {
+        public string style, style_label, speech_pace, hint_mode, caregiver_note, prompt_addon;
+    }
+    [Serializable] public class FarmPrescriptionConfig
+    {
+        public string schema_version, generated_by, updated_at;
+        public FarmPrescriptionChildProfile child_profile;
+        public FarmPrescriptionSettings farm_settings;
+        public FarmPrescriptionAiGuidance ai_guidance;
+    }
+    [Serializable] public class BackendResponse
+    {
+        public bool ok, has_prescription;
+        public int version, prescription_version;
+        public FarmPrescriptionConfig prescription;
+    }
+    [Serializable] public class CreateProfileRequest : PlayerProfileEntry
+    {
+        public bool set_active = true, upsert = true;
+    }
+
     [Serializable]
     public class UserProfileRecord
     {
@@ -20,6 +50,7 @@ namespace GuduRehab.Data
     [Serializable]
     public class RehabTaskRecord
     {
+        public string client_event_id = "";
         public string session_id;
         public string user_uid = "xiaoao_001";
         public string task_code;
@@ -36,6 +67,7 @@ namespace GuduRehab.Data
     [Serializable]
     public class DialogueLogRecord
     {
+        public string client_event_id = "";
         public string session_id;
         public string user_uid = "xiaoao_001";
         public string source = "unity";
@@ -109,6 +141,173 @@ namespace GuduRehab.Data
         private string _legacyJsonPath;
         private string _legacySqlPath;
         private ProfilesIndexData _indexData;
+
+        [Header("Local SQLite Backend Auto-Sync")]
+        public bool enableBackendSync = true;
+        public string backendBaseUrl = "http://127.0.0.1:8765";
+        public float backendTimeoutSec = 3f;
+        public float backendPollIntervalSec = 5f;
+        public bool IsBackendConnected { get; private set; }
+        public string BackendStatusSummary { get; private set; } = "检测本地数据库服务...";
+        public FarmPrescriptionConfig ActivePrescription { get; private set; }
+        public int ActivePrescriptionVersion { get; private set; } = -1;
+        public event Action<bool, string> OnBackendStatusChanged;
+        public event Action<FarmPrescriptionConfig> OnPrescriptionApplied;
+
+        private readonly Queue<(string path, string json, string method)> _pending = new();
+        private int _generation;
+        private BackendResponse _response;
+        private long _httpStatus;
+
+        private void Start()
+        {
+            if (enableBackendSync) StartCoroutine(BackendSyncLoopCoroutine());
+            else SetOnline(false);
+        }
+
+        private void SetOnline(bool online)
+        {
+            IsBackendConnected = online;
+            BackendStatusSummary = online ? $"SQLite 实时同步[{ActiveNickname}] · 自动联动网页"
+                : $"本地档案[{ActiveNickname}] · 离线 JSON 模式";
+            OnBackendStatusChanged?.Invoke(online, BackendStatusSummary);
+        }
+
+        private void QueueWrite(string path, object body = null)
+        {
+            if (enableBackendSync)
+                _pending.Enqueue((path, body == null ? null : JsonUtility.ToJson(body), body == null ? "DELETE" : "POST"));
+        }
+
+        private IEnumerator Send(string path, string json = null, string method = "GET")
+        {
+            _response = null;
+            using var request = new UnityWebRequest(backendBaseUrl.TrimEnd('/') + "/api/" + path, method);
+            request.downloadHandler = new DownloadHandlerBuffer();
+            request.timeout = Mathf.Max(1, Mathf.CeilToInt(backendTimeoutSec));
+            if (json != null)
+            {
+                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
+                request.SetRequestHeader("Content-Type", "application/json");
+            }
+            yield return request.SendWebRequest();
+            _httpStatus = request.responseCode;
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                try { _response = JsonUtility.FromJson<BackendResponse>(request.downloadHandler.text); }
+                catch (ArgumentException) { }
+                if (_response?.ok != true) _response = null;
+            }
+            else if (method == "DELETE" && request.responseCode == 404)
+                _response = new BackendResponse { ok = true };
+            if (_response == null) SetOnline(false);
+        }
+
+        // Serialize requests to preserve clear/create order and discard stale profile responses.
+        private IEnumerator BackendSyncLoopCoroutine()
+        {
+            int synced = -1;
+            float next = 0;
+            while (true)
+            {
+                int generation = _generation;
+                string uid = ActiveUserUid;
+                if (!IsBackendConnected)
+                {
+                    yield return Send("health");
+                    if (_response == null)
+                    {
+                        LoadLocalPrescription();
+                        yield return new WaitForSecondsRealtime(backendPollIntervalSec);
+                        continue;
+                    }
+                    synced = -1;
+                    SetOnline(true);
+                }
+                if (_pending.Count > 0)
+                {
+                    var op = _pending.Peek();
+                    yield return Send(op.path, op.json, op.method);
+                    if (_response != null || (_httpStatus >= 400 && _httpStatus < 500)) _pending.Dequeue();
+                    else yield return new WaitForSecondsRealtime(backendPollIntervalSec);
+                    continue;
+                }
+                if (generation != _generation) continue;
+                if (synced != generation)
+                {
+                    yield return Send("archive/import", JsonUtility.ToJson(Archive), "POST");
+                    if (_response == null)
+                    {
+                        // A deleted or invalid profile must not cause a health/import retry loop.
+                        float retryAt = Time.realtimeSinceStartup + backendPollIntervalSec;
+                        while (generation == _generation && Time.realtimeSinceStartup < retryAt) yield return null;
+                        continue;
+                    }
+                    if (generation != _generation) continue;
+                    yield return Send("profiles/active", JsonUtility.ToJson(ActiveProfile), "POST");
+                    if (_response == null || generation != _generation) continue;
+                    synced = generation;
+                    next = 0;
+                }
+                if (Time.realtimeSinceStartup >= next)
+                {
+                    next = Time.realtimeSinceStartup + backendPollIntervalSec;
+                    yield return Send("sync/status?user_uid=" + UnityWebRequest.EscapeURL(uid));
+                    if (_response == null || generation != _generation) continue;
+                    if (_response.prescription_version != ActivePrescriptionVersion)
+                    {
+                        yield return Send("profiles/" + UnityWebRequest.EscapeURL(uid) + "/prescription");
+                        if (_response == null || generation != _generation) continue;
+                        ApplyConfig(_response.has_prescription ? _response.prescription : null, _response.version);
+                    }
+                }
+                yield return null;
+            }
+        }
+
+        private void ApplyConfig(FarmPrescriptionConfig config, int version)
+        {
+            if (config != null && (config.child_profile?.user_uid != ActiveUserUid || config.farm_settings == null)) return;
+            bool changed = ActivePrescription == null || config == null
+                ? ActivePrescription != config : JsonUtility.ToJson(ActivePrescription) != JsonUtility.ToJson(config);
+            ActivePrescriptionVersion = version;
+            ActivePrescription = config;
+            if (config != null)
+            {
+                var child = config.child_profile;
+                ActiveProfile.nickname = Archive.user.nickname = child.nickname;
+                ActiveProfile.companion_name = Archive.user.companion_name = child.companion_name;
+                ActiveProfile.age = Archive.user.age = child.age;
+                SaveProfilesIndex();
+                SetOnline(IsBackendConnected);
+            }
+            if (changed) OnPrescriptionApplied?.Invoke(config);
+        }
+
+        private void LoadLocalPrescription()
+        {
+            foreach (string path in new[] { Path.Combine(ProfilesDir, $"farm_config_{SanitizeUid(ActiveUserUid)}.json"),
+                                             Path.Combine(DatabaseDir, "farm_config.json") })
+            {
+                try
+                {
+                    if (!File.Exists(path)) continue;
+                    var config = JsonUtility.FromJson<FarmPrescriptionConfig>(File.ReadAllText(path));
+                    if (config?.child_profile?.user_uid != ActiveUserUid || config.farm_settings == null) continue;
+                    if (config.updated_at != ActivePrescription?.updated_at || ActivePrescription == null)
+                        ApplyConfig(config, -1);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException) { }
+            }
+        }
+
+        public void OpenWebDashboard()
+        {
+            string path = Path.Combine(SecretsLoader.ResolveWorkspaceRoot(), "docs", "index.html");
+            string url = IsBackendConnected ? backendBaseUrl.TrimEnd('/') + "/" : new Uri(path).AbsoluteUri;
+            Application.OpenURL(url + "?uid=" + UnityWebRequest.EscapeURL(ActiveUserUid));
+        }
 
         private void Awake()
         {
@@ -313,6 +512,8 @@ namespace GuduRehab.Data
             _indexData.profiles.Add(entry);
             SaveProfilesIndex();
 
+            QueueWrite("profiles", new CreateProfileRequest { user_uid = entry.user_uid, nickname = entry.nickname,
+                companion_name = entry.companion_name, age = entry.age });
             ActivateProfileInternal(entry.user_uid, true);
             return entry;
         }
@@ -324,6 +525,7 @@ namespace GuduRehab.Data
             if (entry == null) return false;
 
             bool deletingActive = ActiveProfile != null && ActiveProfile.user_uid == userUid;
+            QueueWrite("profiles/" + UnityWebRequest.EscapeURL(userUid));
             _indexData.profiles.Remove(entry);
 
             try
@@ -357,6 +559,7 @@ namespace GuduRehab.Data
         public void ResetCurrentProfileArchive()
         {
             SessionId = "sess_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            QueueWrite("profiles/" + UnityWebRequest.EscapeURL(ActiveUserUid) + "/archive");
             Archive = CreateEmptyArchiveFor(ActiveProfile);
             SaveAll();
             OnActiveProfileChanged?.Invoke(ActiveProfile);
@@ -492,6 +695,10 @@ namespace GuduRehab.Data
             SqlFilePath = GetProfileSqlPath(entry.user_uid);
 
             LoadOrCreateActiveArchive();
+            _generation++;
+            ApplyConfig(null, -1);
+            LoadLocalPrescription();
+            SetOnline(IsBackendConnected);
             SaveProfilesIndex();
 
             if (notifyListeners)
@@ -560,6 +767,7 @@ namespace GuduRehab.Data
             {
                 session_id = SessionId,
                 user_uid = ActiveUserUid,
+                client_event_id = $"t_{ActiveUserUid}_{SessionId}_{taskCode}_{Archive.rehab_tasks.Count}_{DateTime.Now.Ticks}",
                 task_code = taskCode,
                 task_name = taskName,
                 status = "completed",
@@ -573,6 +781,7 @@ namespace GuduRehab.Data
             Archive.user.updated_at = NowString();
             if (ActiveProfile != null) ActiveProfile.updated_at = Archive.user.updated_at;
             SaveAll();
+            QueueWrite("tasks", Archive.rehab_tasks[Archive.rehab_tasks.Count - 1]);
         }
 
         public void RecordDialogue(string speaker, string content, string inputMode, string taskContext)
@@ -582,6 +791,7 @@ namespace GuduRehab.Data
             {
                 session_id = SessionId,
                 user_uid = ActiveUserUid,
+                client_event_id = $"d_{ActiveUserUid}_{SessionId}_{Archive.dialogue_logs.Count}_{DateTime.Now.Ticks}",
                 source = "unity",
                 input_mode = string.IsNullOrEmpty(inputMode) ? "voice" : inputMode,
                 speaker = speaker,
@@ -592,6 +802,7 @@ namespace GuduRehab.Data
             Archive.user.updated_at = NowString();
             if (ActiveProfile != null) ActiveProfile.updated_at = Archive.user.updated_at;
             SaveAll();
+            QueueWrite("dialogues", Archive.dialogue_logs[Archive.dialogue_logs.Count - 1]);
         }
 
         public void SaveAll()
@@ -634,8 +845,8 @@ namespace GuduRehab.Data
             foreach (RehabTaskRecord t in Archive.rehab_tasks)
             {
                 sb.AppendLine(
-                    $"INSERT INTO rehab_tasks (session_id, user_uid, task_code, task_name, status, help_count, interaction_count, duration_sec, completed_at) " +
-                    $"VALUES ('{SqlEsc(t.session_id)}', '{SqlEsc(t.user_uid)}', '{SqlEsc(t.task_code)}', '{SqlEsc(t.task_name)}', '{SqlEsc(t.status)}', {t.help_count}, {t.interaction_count}, {t.duration_sec.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}, '{SqlEsc(t.completed_at)}');");
+                    $"INSERT INTO rehab_tasks (session_id, user_uid, task_code, task_name, status, help_count, interaction_count, mistake_count, self_correction_count, duration_sec, completed_at) " +
+                    $"VALUES ('{SqlEsc(t.session_id)}', '{SqlEsc(t.user_uid)}', '{SqlEsc(t.task_code)}', '{SqlEsc(t.task_name)}', '{SqlEsc(t.status)}', {t.help_count}, {t.interaction_count}, {t.mistake_count}, {t.self_correction_count}, {t.duration_sec.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}, '{SqlEsc(t.completed_at)}');");
             }
 
             sb.AppendLine();

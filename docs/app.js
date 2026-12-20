@@ -65,6 +65,7 @@
     pick_apples: "采摘红苹果",
     deliver_basket: "放入果篮分享",
     spin_windmill: "转动祈愿大风车",
+    sort_produce: "果蔬颜色分类",
   };
 
   const AI_STYLE_MAP = {
@@ -158,6 +159,11 @@
         duration_sec: 15.6,
         completed_at: "2026-12-19 14:17:23",
       },
+      {
+        session_id: "sess_demo", user_uid: "xiaoao_001", task_code: "sort_produce",
+        task_name: "果蔬颜色分类", status: "completed", help_count: 0, interaction_count: 8,
+        mistake_count: 1, self_correction_count: 1, duration_sec: 18.3, completed_at: "2026-12-19 14:19:58",
+      },
     ],
     dialogue_logs: [
       {
@@ -249,7 +255,7 @@
       mood_label: "平静积极",
       is_demo: true,
       scores: { joy: 78, calm: 76, social: 74, clarity: 75, safety: 80 },
-      summary: "农场 6 项任务流畅度明显提升，愿意向阿狸分享看到花开的喜悦。",
+      summary: "农场 7 项任务流畅度明显提升，愿意向阿狸分享看到花开的喜悦。",
     },
     {
       id: "base_4",
@@ -356,9 +362,9 @@
           "water_bloom_field",
           "pick_apples",
           "deliver_basket",
-          "spin_windmill",
+          "spin_windmill", "sort_produce",
         ],
-        total_enabled_count: 6,
+        total_enabled_count: 7,
       },
       ai_guidance: {
         style: "gentle_step",
@@ -491,6 +497,7 @@
     const key = DIALOGUE_MODES[mode] ? mode : "auto";
     const profile = getActiveProfile();
     if (profile) {
+      if (notify) writeProfile(profile, "", "PUT", { chat_mode: key });
       profile.chatMode = key;
       saveProfilesStore();
     }
@@ -608,9 +615,14 @@
         const uid = btn.dataset.deleteUid;
         const target = store.profiles[uid];
         if (!target) return;
-        if (!window.confirm(`确定删除「${target.nickname} (${uid})」的本地专属档案及所有评估记录吗？此操作无法撤销。`)) {
+        if (!window.confirm(`确定删除「${target.nickname} (${uid})」的${online ? "共享数据库" : "本地"}档案及所有关联记录吗？此操作无法撤销。`)) {
           return;
         }
+        if (blocked()) return;
+        if (online) return enqueue("/profiles/" + encodeURIComponent(uid), "DELETE", null, r => {
+          requested = r.active_user_uid;
+          $("profile-modal").classList.add("hidden");
+        });
         delete store.profiles[uid];
         if (store.activeProfileId === uid) {
           store.activeProfileId = Object.keys(store.profiles)[0];
@@ -626,6 +638,12 @@
   function switchActiveProfile(uid) {
     const store = state.profilesStore;
     if (!store.profiles[uid]) return;
+    if (blocked()) return renderProfileSwitcher();
+    if (online) {
+      if (dirty && !confirm("切换档案将放弃未下发的处方，继续吗？")) return renderProfileSwitcher();
+      return activate(uid);
+    }
+    dirty = false;
     store.activeProfileId = uid;
     saveProfilesStore();
     syncUIForActiveProfile();
@@ -669,6 +687,11 @@
         companion_name: companion,
         withBaseline: false, // 新建个人档案默认干净空白，绝不混入别人数据
       });
+      if (blocked()) return;
+      dirty = false;
+      if (online) return enqueue("/profiles", "POST", {
+        user_uid: uid, nickname: name, age, companion_name: companion, set_active: true
+      }, () => { requested = uid; modal.classList.add("hidden"); });
       state.profilesStore.profiles[uid] = rec;
       state.profilesStore.activeProfileId = uid;
       saveProfilesStore();
@@ -744,6 +767,8 @@
       nickname: archive.user.nickname || "小奥",
       companionName: archive.user.companion_name || "阿狸",
       uniqueTaskCount: uniqueTaskCodes.size,
+      totalMistakes: tasks.reduce((n,t) => n + Number(t.mistake_count || 0), 0),
+      totalSelfCorrections: tasks.reduce((n,t) => n + Number(t.self_correction_count || 0), 0),
       totalTaskRecords: tasks.length,
       sessionCount: Math.max(1, sessions.size),
       totalDuration: Math.round(totalDuration * 10) / 10,
@@ -815,7 +840,7 @@
     }
     const s = summarizeArchive(archive);
     badge.classList.add("loaded");
-    textEl.textContent = `「${profile.nickname}」已联动 ${profile.archiveSourceLabel} · 达成 ${Math.min(s.uniqueTaskCount, 6)} 项任务，耗时 ${s.totalDuration}s，求助 ${s.totalHelp} 次`;
+    textEl.textContent = `「${profile.nickname}」已联动 ${profile.archiveSourceLabel} · 达成 ${Math.min(s.uniqueTaskCount, 7)} 项任务，耗时 ${s.totalDuration}s，求助 ${s.totalHelp} 次`;
   }
 
   function renderFarmMemoryCard() {
@@ -858,7 +883,7 @@
     const archive = profile?.archive;
     if (!archive) {
       dropMeta.textContent = `当前正在查看「${profile?.nickname || "个人"}」的独立看板，尚未导入 Unity 档案`;
-      $("kpi-completed").textContent = "0 / 6";
+      $("kpi-completed").textContent = "0 / 7";
       $("kpi-sessions").textContent = "训练场次：0 次";
       $("kpi-duration").textContent = "0.0 s";
       $("kpi-avg-duration").textContent = "单任务平均：--";
@@ -881,7 +906,7 @@
     const s = summarizeArchive(archive);
     dropMeta.textContent = `当前已加载（归属 ${profile.nickname}）：${profile.archiveSourceLabel}（更新 ${archive.user.updated_at} · Schema v${archive.schema_version}）`;
 
-    $("kpi-completed").textContent = `${Math.min(s.uniqueTaskCount, 6)} / 6`;
+    $("kpi-completed").textContent = `${Math.min(s.uniqueTaskCount, 7)} / 7`;
     $("kpi-sessions").textContent = `训练场次：${s.sessionCount} 次（共 ${s.totalTaskRecords} 条记录）`;
     $("kpi-duration").textContent = `${s.totalDuration.toFixed(1)} s`;
     $("kpi-avg-duration").textContent = `单任务平均：${s.avgDuration.toFixed(1)} s`;
@@ -905,6 +930,8 @@
           return `
             <div class="task-item">
               <div class="task-item-top">
+                ${t.task_code === "sort_produce" || t.mistake_count || t.self_correction_count
+                  ? `<span class="tag tag-green">🎯 纠错：分错 ${Number(t.mistake_count || 0)} 次 / 自我纠正 ${Number(t.self_correction_count || 0)} 次</span>` : ""}
                 <strong>${escapeHtml(t.task_name || TASK_LABELS[t.task_code] || t.task_code)}</strong>
                 <span class="tag tag-green">已完成</span>
               </div>
@@ -972,6 +999,7 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || ""));
+        if (online) return enqueue("/archive/import", "POST", normalizeArchive(parsed), r => activate(r.user_uid));
         applyUnityArchive(parsed, file.name, false);
       } catch (err) {
         showToast(`档案解析失败：${err.message}`);
@@ -1059,6 +1087,11 @@
       time: nowTimeOnly(),
       tag: extraTag,
     };
+    if (online) enqueue("/dialogues", "POST", {
+      ...item, user_uid: profile.uid, speaker: role === "ali" ? profile.companion_name : profile.nickname,
+      source: "web", input_mode: "text", created_at: nowShort() + ":" + String(new Date().getSeconds()).padStart(2,"0"),
+      client_event_id: "web_" + crypto.randomUUID()
+    });
     profile.chatMessages.push(item);
     if (profile.chatMessages.length > 60) {
       profile.chatMessages = profile.chatMessages.slice(-60);
@@ -1074,6 +1107,10 @@
     if (!profile) return;
     if (!profile.chatMessages || profile.chatMessages.length === 0) {
       profile.chatMessages = [];
+      if (online) {
+        renderMessageBubble({role:"ali", time:nowTimeOnly(), content:`你好呀${profile.nickname}！我是${profile.companion_name}，今天想聊些什么？`}, profile);
+        return;
+      }
       appendChatMessage(
         "ali",
         `你好呀${profile.nickname}！我是你的专属小伙伴${profile.companion_name}～在阳光农场玩完以后，有什么开心的小事、或者觉得有点难的地方，都可以告诉我哦。`,
@@ -1087,6 +1124,7 @@
   function initWelcomeChat() {
     const profile = getActiveProfile();
     if (!profile) return;
+    writeProfile(profile, "/web-chat", "DELETE");
     profile.chatMessages = [];
     saveProfilesStore();
     renderChatHistory();
@@ -1129,7 +1167,7 @@
       .map((d) => `- ${d.speaker}(${d.input_mode})：${d.content}`)
       .join("\n");
     return `儿童昵称：${profile.nickname}（${profile.age}岁），伙伴：${profile.companion_name}。
-Unity 3D 阳光农场行为表现摘要：完成 ${s.uniqueTaskCount} 类任务，累计耗时 ${s.totalDuration} 秒，主动按 V 求助 ${s.totalHelp} 次，交互 ${s.totalInteractions} 次。
+Unity 3D 阳光农场行为表现摘要：完成 ${s.uniqueTaskCount} 类任务，累计耗时 ${s.totalDuration} 秒，主动按 V 求助 ${s.totalHelp} 次，交互 ${s.totalInteractions} 次，分错 ${s.totalMistakes} 次，自我纠正 ${s.totalSelfCorrections} 次。
 任务明细：
 ${taskLines || "暂无"}
 农场现场对话摘录：
@@ -1217,7 +1255,7 @@ ${recentLogs || "暂无"}`;
         reply: pickRotating("encourage", [
           `${name}已经迈出很棒的一步啦！只要愿意开口说出「${shortQuote}」，本身就超值得鼓掌！接下来我们只定一个超轻松的小目标，一步一步来就能做到！`,
           `哇，${comp}特别佩服你愿意去尝试！就算一开始有点慢也没关系，每次试一点点就是进步，我相信${name}一定可以的！`,
-          `给你一朵大大的阳光小红花！${s ? `你在农场已经完成 ${Math.min(s.uniqueTaskCount, 6)} 项任务了，` : ""}继续保持这份勇敢，${comp}一直在旁边给你加油！`,
+          `给你一朵大大的阳光小红花！${s ? `你在农场已经完成 ${Math.min(s.uniqueTaskCount, 7)} 项任务了，` : ""}继续保持这份勇敢，${comp}一直在旁边给你加油！`,
         ]),
       };
     }
@@ -1283,7 +1321,7 @@ ${recentLogs || "暂无"}`;
 
     const neutralReplies = s
       ? [
-          `我认真听到你说的啦${name}！你今天在阳光农场完成了 ${Math.min(s.uniqueTaskCount, 6)} 项任务，真的很棒。现在还想跟${comp}多聊两句，还是点击下方生成专属心理评估雷达图呢？`,
+          `我认真听到你说的啦${name}！你今天在阳光农场完成了 ${Math.min(s.uniqueTaskCount, 7)} 项任务，真的很棒。现在还想跟${comp}多聊两句，还是点击下方生成专属心理评估雷达图呢？`,
           `嗯嗯，${comp}一直在认真听呢～你可以随便说说今天心里的小想法，不管开心还是有点小烦恼都可以告诉我哦。`,
         ]
       : [
@@ -1526,7 +1564,7 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
     if (s && s.totalHelp > 0) keywords.push("主动求助");
 
     const archiveDesc = s
-      ? `结合 Unity 农场完成的 ${Math.min(s.uniqueTaskCount, 6)} 项任务（总耗时 ${s.totalDuration}s、求助 ${s.totalHelp} 次）与本次陪伴对话，`
+      ? `结合 Unity 农场完成的 ${Math.min(s.uniqueTaskCount, 7)} 项任务（总耗时 ${s.totalDuration}s、求助 ${s.totalHelp} 次）与本次陪伴对话，`
       : "结合本次网页陪伴对话表现，";
 
     const slowestAdvice = s?.slowestTask
@@ -1545,7 +1583,7 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
         ? `觉得紧张、不开心或有点累的时候，告诉${comp}是非常厉害的做法哦！我们慢慢呼吸，下一轮农场先玩你最喜欢的花田和大风车吧！`
         : `${nick}今天表现太棒啦！你一步一步完成了农场小任务，还愿意把心情告诉${comp}，送你一朵大大的阳光小红花！`,
       caregiver_advice: `${slowestAdvice} 日常可延续“先肯定情绪、再拆解单一步骤”的互动节奏，强化孩子主动求助后的正向反馈。`,
-      source_badge: s ? `已融合 Unity ${Math.min(s.uniqueTaskCount, 6)} 项行为记录（演示分析）` : "纯对话评估（演示分析）",
+      source_badge: s ? `已融合 Unity ${Math.min(s.uniqueTaskCount, 7)} 项行为记录（演示分析）` : "纯对话评估（演示分析）",
     };
   }
 
@@ -1559,6 +1597,8 @@ ${caregiverNote ? `3. 家长/康复师特别备注：${caregiverNote}` : ""}
   }
 
   async function runPsychologicalAssessment() {
+    if (state.isBusy) return;
+    state.isBusy = true;
     const btn = $("btn-run-assessment");
     btn.disabled = true;
     btn.textContent = "⏳ 正在融合双端数据进行分析...";
@@ -1621,7 +1661,7 @@ ${transcript || "暂无额外对话"}
           summary: parsed.summary || "综合双端数据，孩子整体保持温和稳定的互动状态。",
           child_suggestion: parsed.child_suggestion || "你今天真的很棒，阿狸为你鼓掌！",
           caregiver_advice: parsed.caregiver_advice || "建议持续给予正向鼓励，保持轻松的分步互动节奏。",
-          source_badge: s ? `DeepSeek 融合 Unity ${Math.min(s.uniqueTaskCount, 6)} 项行为` : "DeepSeek 对话评估",
+          source_badge: s ? `DeepSeek 融合 Unity ${Math.min(s.uniqueTaskCount, 7)} 项行为` : "DeepSeek 对话评估",
         };
       } else {
         await new Promise((r) => setTimeout(r, 450));
@@ -1638,6 +1678,7 @@ ${transcript || "暂无额外对话"}
       // Push into this user's own Trend History (加分项 5)
       const seqNum = profile.assessmentHistory.length + 1;
       profile.assessmentHistory.push({
+        ...result,
         id: `eval_${Date.now()}`,
         label: `第 ${seqNum} 次 · ${result.mood_label.split("·")[0].trim()}`,
         created_at: timestamp,
@@ -1646,6 +1687,7 @@ ${transcript || "暂无额外对话"}
         scores: { ...result.scores },
         summary: result.summary,
       });
+      writeProfile(profile, "/assessments", "POST", profile.assessmentHistory.at(-1));
       saveProfilesStore();
       renderTrendSection();
 
@@ -1653,6 +1695,7 @@ ${transcript || "暂无额外对话"}
     } catch (err) {
       showToast(`评估生成失败：${err.message}`);
     } finally {
+      state.isBusy = false;
       btn.disabled = false;
       btn.textContent = "✨ 生成本次综合心理评估";
     }
@@ -1843,6 +1886,7 @@ ${transcript || "暂无额外对话"}
       listEl.querySelectorAll("[data-del-id]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const id = btn.dataset.delId;
+          writeProfile(profile, "/assessments/" + encodeURIComponent(id), "DELETE");
           profile.assessmentHistory = profile.assessmentHistory.filter((x) => x.id !== id);
           saveProfilesStore();
           renderTrendSection();
@@ -1904,7 +1948,8 @@ ${transcript || "暂无额外对话"}
     $("btn-seed-trend").addEventListener("click", () => {
       const profile = getActiveProfile();
       if (!profile) return;
-      profile.assessmentHistory = JSON.parse(JSON.stringify(DEFAULT_TREND_BASELINE));
+      profile.assessmentHistory = DEFAULT_TREND_BASELINE.map(x => ({...x, id:profile.uid + "_" + x.id}));
+      writeProfile(profile, "/assessments", "POST", {bulk:profile.assessmentHistory, replace:true});
       saveProfilesStore();
       renderTrendSection();
       showToast(`已为「${profile.nickname}」加载 4 期演示基线走势`);
@@ -1913,7 +1958,9 @@ ${transcript || "暂无额外对话"}
     $("btn-clear-trend").addEventListener("click", () => {
       const profile = getActiveProfile();
       if (!profile) return;
+      writeProfile(profile, "/assessments", "DELETE");
       profile.assessmentHistory = [];
+      profile.latestAssessment = null;
       saveProfilesStore();
       renderTrendSection();
       showToast(`已清空「${profile.nickname}」的评估趋势历史`);
@@ -1986,9 +2033,10 @@ ${transcript || "暂无额外对话"}
   }
 
   function applyPrescriptionPreset(preset) {
+    dirty = true;
     const checkboxes = document.querySelectorAll("#rx-task-checks input[type='checkbox']");
     const sets = {
-      full: ["greet_ali", "sow_flower_field", "water_bloom_field", "pick_apples", "deliver_basket", "spin_windmill"],
+      full: ["greet_ali", "sow_flower_field", "water_bloom_field", "pick_apples", "deliver_basket", "spin_windmill", "sort_produce"],
       gentle: ["greet_ali", "water_bloom_field", "spin_windmill"],
       garden: ["greet_ali", "sow_flower_field", "water_bloom_field", "spin_windmill"],
     };
@@ -2010,7 +2058,7 @@ ${transcript || "暂无额外对话"}
       $("rx-apple-count").value = "3";
       document.querySelector("input[name='rx-ai-style'][value='gentle_step']").checked = true;
       $("rx-speech-pace").value = "normal";
-      $("rx-caregiver-note").value = "标准 6 项全流程训练，鼓励孩子遇到困难时按 V 键向伙伴求助，每次只引导一个小步骤。";
+      $("rx-caregiver-note").value = "标准 7 项全流程训练，鼓励孩子遇到困难时按 V 键向伙伴求助，每次只引导一个小步骤。";
     }
 
     updatePrescriptionPreview(true);
@@ -2029,12 +2077,12 @@ ${transcript || "暂无额外对话"}
 
     const enabled = Array.isArray(cfg.farm_settings?.enabled_tasks)
       ? cfg.farm_settings.enabled_tasks
-      : ["greet_ali", "sow_flower_field", "water_bloom_field", "pick_apples", "deliver_basket", "spin_windmill"];
+      : ["greet_ali", "sow_flower_field", "water_bloom_field", "pick_apples", "deliver_basket", "spin_windmill", "sort_produce"];
     document.querySelectorAll("#rx-task-checks input[type='checkbox']").forEach((cb) => {
       cb.checked = enabled.includes(cb.value);
     });
 
-    const style = cfg.ai_guidance?.style || "gentle_step";
+    const style = Object.hasOwn(AI_STYLE_MAP, cfg.ai_guidance?.style) ? cfg.ai_guidance.style : "gentle_step";
     const radio = document.querySelector(`input[name='rx-ai-style'][value='${style}']`);
     if (radio) radio.checked = true;
     $("rx-speech-pace").value = cfg.ai_guidance?.speech_pace || "normal";
@@ -2058,6 +2106,17 @@ ${transcript || "暂无额外对话"}
 
     $("btn-save-rx").addEventListener("click", () => {
       updatePrescriptionPreview(true);
+      if (online) {
+        const p = getActiveProfile();
+        if (!p.prescription.farm_settings.enabled_tasks.length) return showToast("请至少选择一项任务");
+        const submitted = p.prescription;
+        return writeProfile(p, "/prescription", "PUT", submitted, () => {
+          if (getActiveProfile().prescription !== submitted) return;
+          dirty = false;
+          $("rx-saved-tag").textContent = "已写入 SQLite · Unity 将自动生效";
+          showToast("处方已下发，在线农场将在下一次轮询时更新");
+        });
+      }
       $("rx-saved-tag").textContent = "已保存到个人档案";
       showToast("任务处方草稿已保存到当前个人档案");
     });
@@ -2204,7 +2263,7 @@ ${transcript || "暂无额外对话"}
     renderCaregiverDashboard();
     renderChatHistory();
     renderTrendSection();
-    applyPrescriptionToForm(profile);
+    if (!dirty && !document.activeElement?.closest(".rx-form")) applyPrescriptionToForm(profile);
     setDialogueMode(profile.chatMode || "auto", false);
 
     if (profile.latestAssessment) {
@@ -2227,7 +2286,146 @@ ${transcript || "暂无额外对话"}
   }
 
   // ==================== Bootstrap ====================
-  function init() {
+  let online = false, base = "", lastSeq = -1, pending = 0, polling = false, dirty = false;
+  let requested = new URLSearchParams(location.search).get("uid");
+  let queue = Promise.resolve();
+  const blocked = () => state.isBusy || state.isRecording;
+
+  function connectionStatus(value) {
+    online = value;
+    $("backend-sync-pill").classList.toggle("online", online);
+    $("backend-sync-pill").textContent = online ? "🟢 SQLite 自动同步中" : "📦 离线静态模式";
+    $("btn-sync-now").classList.toggle("hidden", !online);
+    $("btn-save-rx").textContent = online ? "🚀 保存并自动下发给 Unity" : "💾 保存处方草稿";
+  }
+
+  async function api(path, method = "GET", body, timeout = 5000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(base + "/api" + path, {
+        method, signal:controller.signal, cache:"no-store",
+        headers: body ? {"Content-Type":"application/json"} : {},
+        body: body ? JSON.stringify(body) : undefined
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || "同步失败");
+      return result;
+    } finally { clearTimeout(timer); }
+  }
+
+  function enqueue(path, method, body, done) {
+    pending++;
+    queue = queue.then(() => api(path, method, body)).then(result => done?.(result))
+      .catch(e => showToast("未同步到数据库：" + e.message))
+      .finally(() => {
+        lastSeq = -1;
+        if (!--pending) refresh();
+      });
+  }
+
+  function writeProfile(p, suffix, method, body, done) {
+    if (online) enqueue("/profiles/" + encodeURIComponent(p.uid) + suffix, method, body, done);
+  }
+
+  function activate(uid) {
+    enqueue("/profiles/active", "POST", {user_uid:uid}, () => {
+      requested = uid;
+      dirty = false;
+    });
+  }
+
+  async function refresh(force = false) {
+    if (polling || blocked() || pending) return;
+    polling = true;
+    try {
+      const previous = getActiveProfile();
+      if (!online) {
+        const fromFile = location.protocol === "file:";
+        const health = await api(fromFile ? "/discover" : "/health", "GET", null, 1500);
+        if (health.service !== "gudu-rehab-sqlite-backend") return;
+        if (fromFile) {
+          if (!dirty && !$("chat-input").value.trim())
+            location.replace(base + "/" + (requested ? "?uid=" + encodeURIComponent(requested) : ""));
+          return;
+        }
+      } else if (!force) {
+        const status = await api("/sync/status?user_uid=" + encodeURIComponent(previous.uid)).catch(() => api("/sync/status"));
+        if (status.sync_seq === lastSeq) return;
+      }
+      const list = await api("/profiles");
+      const profiles = Object.create(null);
+      for (const info of list.profiles) {
+        const uid = info.user_uid;
+        const cached = Object.hasOwn(state.profilesStore.profiles, uid) && state.profilesStore.profiles[uid];
+        profiles[uid] = {...(cached || createProfileRecord({...info, uid})), ...info, uid, chatMode:info.chat_mode};
+      }
+      const uid = (requested && profiles[requested]) ? requested : list.active_user_uid;
+      const editing = dirty || document.activeElement?.closest(".rx-form");
+      if (previous.uid !== uid && !requested && (editing || $("chat-input").value.trim())) return;
+      const data = await api("/profiles/" + encodeURIComponent(uid) + "/web-state");
+      if (pending || blocked() || data.sync_seq !== list.sync_seq) return;
+      if (previous.uid !== uid) {
+        if (!requested && (dirty || $("chat-input").value.trim())) return;
+        $("chat-input").value = "";
+        dirty = false;
+        $("rx-saved-tag").textContent = "已实时生成";
+      }
+      const p = profiles[uid];
+      const before = previous.uid === uid && previous.archive;
+      const archive = normalizeArchive(data.archive);
+      Object.assign(p, {
+        archive, archiveSourceLabel:"SQLite", chatMessages:data.web_chat_messages.slice(-60),
+        assessmentHistory:data.assessments, latestAssessment:data.assessments.at(-1) || null,
+        prescription:previous.uid === uid && dirty ? previous.prescription : data.prescription
+      });
+      const increased = before && (archive.rehab_tasks.length > before.rehab_tasks.length ||
+        archive.dialogue_logs.length > before.dialogue_logs.length);
+      state.profilesStore = {profiles, activeProfileId:uid};
+      if (location.search && location.protocol !== "file:") {
+        const url = new URL(location.href);
+        url.searchParams.set("uid", uid);
+        history.replaceState(null, "", url);
+      }
+      requested = null;
+      lastSeq = data.sync_seq;
+      connectionStatus(true);
+      saveProfilesStore();
+      syncUIForActiveProfile();
+      if (increased) showToast("🔄 已自动同步「" + p.nickname + "」在 Unity 农场的最新记录");
+      else if (force) showToast("已同步最新档案");
+    } catch (e) {
+      connectionStatus(false);
+      if (force) showToast("同步失败：" + e.message);
+    } finally { polling = false; }
+  }
+
+  async function startSync() {
+    const input = $("backend-url");
+    input.value = localStorage.getItem("guduBackend") || "";
+    input.onchange = () => {
+      const value = input.value.trim().replace(/\/+$/, "");
+      if (value && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(value))
+        return showToast("请填写 localhost 或 127.0.0.1 本地地址");
+      safeSetStorage("guduBackend", value);
+      showToast("已保存服务地址，刷新页面后生效");
+    };
+    $("btn-sync-now").onclick = () => refresh(true);
+    document.querySelector(".rx-form").addEventListener("input", () => {
+      dirty = true;
+      $("rx-saved-tag").textContent = "草稿待保存";
+    });
+    if (location.protocol === "https:" && !input.value.startsWith("https://")) return;
+    base = location.protocol === "http:" ? "" : input.value || "http://127.0.0.1:8765";
+    await refresh();
+    if (!online && input.value && input.value !== base) {
+      base = input.value;
+      await refresh();
+    }
+    setInterval(() => refresh(), 3000);
+  }
+
+  async function init() {
     state.profilesStore = loadProfilesStore();
 
     initTabs();
@@ -2242,6 +2440,7 @@ ${transcript || "暂无额外对话"}
     $("btn-run-assessment").addEventListener("click", runPsychologicalAssessment);
 
     syncUIForActiveProfile();
+    await startSync();
   }
 
   window.addEventListener("DOMContentLoaded", init);

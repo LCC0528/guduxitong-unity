@@ -45,3 +45,5 @@ __pycache__/
 /database/gudu.db
 /database/farm_config.json
 /database/profiles/farm_config_*.json
+/database/farm_config.json.tmp
+/database/profiles/farm_config_*.json.tmp

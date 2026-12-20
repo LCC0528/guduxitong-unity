@@ -274,6 +274,7 @@ namespace GuduRehab.UI
             }
             if (RehabDataManager.Instance != null)
             {
+                RehabDataManager.Instance.OnBackendStatusChanged += BackendChanged;
                 RehabDataManager.Instance.OnDataSaved += HandleDataSaved;
                 RehabDataManager.Instance.OnActiveProfileChanged += HandleActiveProfileChanged;
                 HandleDataSaved(RehabDataManager.Instance.JsonFilePath);
@@ -312,6 +313,7 @@ namespace GuduRehab.UI
             IsProfileModalOpen = false;
             if (RehabDataManager.Instance != null)
             {
+                RehabDataManager.Instance.OnBackendStatusChanged -= BackendChanged;
                 RehabDataManager.Instance.OnDataSaved -= HandleDataSaved;
                 RehabDataManager.Instance.OnActiveProfileChanged -= HandleActiveProfileChanged;
             }
@@ -572,11 +574,18 @@ namespace GuduRehab.UI
                 new Vector2(176f, 8f), new Vector2(162f, 30f));
             openDirBtn.onClick.AddListener(() => RehabDataManager.Instance?.OpenExportsFolder());
 
+            Button dashboard = CreateMiniPillButton(
+                infoStrip.transform, "BtnDashboard", "打开网页评估看板", font, 14,
+                new Color(0.22f, 0.49f, 0.51f, 1f), Color.white,
+                Vector2.zero, Vector2.zero, Vector2.zero,
+                new Vector2(348f, 8f), new Vector2(144f, 30f));
+            dashboard.onClick.AddListener(() => RehabDataManager.Instance?.OpenWebDashboard());
+
             Button clearBtn = CreateMiniPillButton(
                 infoStrip.transform, "BtnClearCurrent", "↺ 清空当前记录", font, 14,
                 new Color(0.86f, 0.52f, 0.24f, 1f), Color.white,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(348f, 8f), new Vector2(150f, 30f));
+                new Vector2(502f, 8f), new Vector2(136f, 30f));
             clearBtn.onClick.AddListener(() =>
             {
                 RehabDataManager.Instance?.ResetCurrentProfileArchive();
@@ -984,7 +993,7 @@ namespace GuduRehab.UI
             }
             if (archiveStatusText != null && dm != null)
             {
-                archiveStatusText.text = FormatCompactArchiveLabel(name, dm.GetArchiveRelativeDisplayPath());
+                archiveStatusText.text = dm.BackendStatusSummary;
             }
         }
 
@@ -1219,8 +1228,8 @@ namespace GuduRehab.UI
         {
             if (taskManager == null) return;
 
-            int total = FarmTaskManager.TotalTaskCount;
-            int doneCount = taskManager.CompletedTaskCount;
+            int total = taskManager.EnabledTaskCount;
+            int doneCount = taskManager.CompletedEnabledTaskCount;
             _targetProgressFill = Mathf.Clamp01((float)doneCount / total);
 
             if (taskCountBadgeText != null)
@@ -1256,7 +1265,7 @@ namespace GuduRehab.UI
             UpdateTaskRow(0, taskManager.TaskGreetDone, "1. 按住 V 键向阿狸打招呼");
             UpdateTaskRow(1, taskManager.TaskSowPatchDone, sowText);
             UpdateTaskRow(2, taskManager.TaskBloomPatchDone, bloomText);
-            UpdateTaskRow(3, taskManager.TaskPickDone, $"4. 采摘成熟红苹果  {pickedShown}/{target}{pickExtra}");
+            UpdateTaskRow(3, taskManager.TaskPickDone, $"4. 采摘 {target} 个成熟红苹果  {pickedShown}/{target}{pickExtra}");
             UpdateTaskRow(4, taskManager.TaskDeliverDone, $"5. 把苹果放进阿狸身旁的果篮  {deliveredShown}/{target}{deliverExtra}");
             UpdateTaskRow(5, taskManager.TaskWindmillDone, "6. 按 E 让果园入口大风车加速转动");
 
@@ -1289,8 +1298,10 @@ namespace GuduRehab.UI
         private void UpdateTaskRow(int index, bool completed, string title)
         {
             if (index < 0 || index >= FarmTaskManager.TotalTaskCount) return;
+            bool visible = taskManager.IsTaskEnabled(FarmTaskManager.AllTaskCodes[index]);
             if (index < taskRowBgs.Length && taskRowBgs[index] != null)
             {
+                taskRowBgs[index].gameObject.SetActive(visible);
                 taskRowBgs[index].color = completed ? _rowDoneBg : _rowPendingBg;
             }
             if (index < taskBadgeBgs.Length && taskBadgeBgs[index] != null)
@@ -1353,6 +1364,8 @@ namespace GuduRehab.UI
             }
         }
 
+        private void BackendChanged(bool online, string summary) => SyncActiveProfileVisuals();
+
         private void HandleDataSaved(string path)
         {
             if (archiveStatusText != null)
@@ -1360,7 +1373,7 @@ namespace GuduRehab.UI
                 RehabDataManager dm = RehabDataManager.Instance;
                 if (dm != null)
                 {
-                    archiveStatusText.text = FormatCompactArchiveLabel(dm.ActiveNickname, dm.GetArchiveRelativeDisplayPath());
+                    archiveStatusText.text = dm.BackendStatusSummary;
                 }
                 else
                 {

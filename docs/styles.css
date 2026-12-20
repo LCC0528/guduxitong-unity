@@ -1715,3 +1715,7 @@ textarea {
     padding: 14px;
   }
 }
+
+.loop-strip-inner { flex-wrap: wrap; }
+.sync-pill { padding: 6px 12px; border-radius: 20px; background: #fff1db; color: #704519; font-size: 13px; }
+.sync-pill.online { background: #ddf6e8; color: #176447; }

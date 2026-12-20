@@ -122,6 +122,11 @@ namespace GuduRehab.AI
         /// </summary>
         public void ResetConversationForActiveProfile()
         {
+            CancelRecording();
+            StopAllCoroutines();
+            _ambientSpeechRoutine = null;
+            _ambientBubbleResetRoutine = null;
+            IsBusy = false;
             _history.Clear();
             if (aliCompanion != null && aliCompanion.voiceAudioSource != null && aliCompanion.voiceAudioSource.isPlaying)
             {
@@ -258,7 +263,7 @@ namespace GuduRehab.AI
 
             OnDialogueReceived?.Invoke("阿狸", clean);
             FarmTaskManager taskMgr = FarmTaskManager.Instance;
-            RehabDataManager.Instance?.RecordDialogue("阿狸", clean, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
+            RehabDataManager.Instance?.RecordDialogue(RehabDataManager.Instance.ActiveProfile?.companion_name ?? "阿狸", clean, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
 
             if (aliCompanion != null)
             {
@@ -460,7 +465,7 @@ namespace GuduRehab.AI
             }
 
             OnDialogueReceived?.Invoke("阿狸", replyText);
-            RehabDataManager.Instance?.RecordDialogue("阿狸", replyText, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
+            RehabDataManager.Instance?.RecordDialogue(RehabDataManager.Instance.ActiveProfile?.companion_name ?? "阿狸", replyText, inputMode, taskMgr != null ? taskMgr.GetCurrentTaskShortTitle() : "");
 
             // 若识别到寻路/带路意图，立即让小狸出发带路前往目标；若只是口头提示某物体，也同步点亮该物体提示特效
             bool startedGuiding = false;
@@ -685,6 +690,12 @@ namespace GuduRehab.AI
                 $"4. 若{playerName}只是普通打招呼或闲聊，不要加 [GUIDE:...] 标签。\n\n" +
                 "【实时农场状态】\n" + liveContext;
 
+            var rx = RehabDataManager.Instance?.ActivePrescription;
+            if (!string.IsNullOrWhiteSpace(rx?.child_profile?.companion_name))
+                systemPrompt = systemPrompt.Replace("「阿狸」", "「" + rx.child_profile.companion_name + "」");
+            if (!string.IsNullOrWhiteSpace(rx?.ai_guidance?.prompt_addon))
+                systemPrompt += "\n【康复师个性化引导处方】\n" + rx.ai_guidance.prompt_addon;
+
             List<DeepSeekMessage> msgs = new List<DeepSeekMessage>
             {
                 new DeepSeekMessage { role = "system", content = systemPrompt }
@@ -743,7 +754,12 @@ namespace GuduRehab.AI
             form.AddField("cuid", "gudu_unity_ali");
             form.AddField("ctp", 1);
             form.AddField("lan", "zh");
-            form.AddField("spd", _secrets.baidu_cloud.tts_spd > 0 ? _secrets.baidu_cloud.tts_spd : 4);
+            int speed = RehabDataManager.Instance?.ActivePrescription?.ai_guidance?.speech_pace switch
+            {
+                "slow" => 3, "lively" => 6,
+                _ => _secrets.baidu_cloud.tts_spd > 0 ? _secrets.baidu_cloud.tts_spd : 4
+            };
+            form.AddField("spd", speed);
             form.AddField("pit", _secrets.baidu_cloud.tts_pit > 0 ? _secrets.baidu_cloud.tts_pit : 5);
             form.AddField("vol", _secrets.baidu_cloud.tts_vol > 0 ? _secrets.baidu_cloud.tts_vol : 7);
             form.AddField("per", _secrets.baidu_cloud.tts_per >= 0 ? _secrets.baidu_cloud.tts_per : 4);

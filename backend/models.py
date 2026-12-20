@@ -88,6 +88,7 @@ class Assessment(BaseModel):
 
 
 class Batch(BaseModel):
+    replace: bool = False
     bulk: list[Assessment]
 
 

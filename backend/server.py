@@ -70,6 +70,13 @@ def stats(db, uid):
     return dict(row)
 
 
+# File pages only discover the local site. Never expose children's records to opaque origins.
+@app.get("/api/discover")
+def discover():
+    return JSONResponse({"ok": True, "service": "gudu-rehab-sqlite-backend"},
+                        headers={"Access-Control-Allow-Origin": "null"})
+
+
 @app.get("/api/health")
 def health(db: DB):
     return reply(db, service="gudu-rehab-sqlite-backend", version="1.0.0", db_path="database/gudu.db",
@@ -101,6 +108,8 @@ def edit(db, uid, body):
 def create(body: m.Create, db: DB):
     seq = db.execute("SELECT coalesce(max(id),0)+1 FROM users").fetchone()[0]
     uid = body.user_uid or f"child_{seq:03d}_{datetime.now():%H%M%S}"
+    if store.state(db, "deleted:" + uid):
+        raise HTTPException(409, "档案编号已删除，请换用新编号")
     if not store.ensure(db, body.model_copy(update={"user_uid": uid})) and not body.upsert:
         raise HTTPException(409, "档案已存在")
     if body.set_active:
@@ -136,6 +145,8 @@ def remove(uid: str, db: DB):
 
 
 def log(db, event):
+    if store.state(db, "deleted:" + event.user_uid):
+        raise HTTPException(409, "档案已删除")
     created = store.ensure(db, event)
     added = store.record(db, event)
     if created or added:
@@ -190,6 +201,8 @@ def clear_chat(uid: str, db: DB):
 @app.post(BASE + "/assessments")
 def assess(uid: str, body: m.Assessment | m.Batch | list[m.Assessment], db: DB):
     profile(db, uid)
+    if isinstance(body, m.Batch) and body.replace:
+        db.execute("DELETE FROM psych_assessments WHERE user_uid=?", (uid,))
     reports = body.bulk if isinstance(body, m.Batch) else body
     for report in [reports] if isinstance(reports, m.Assessment) else reports:
         data = report.model_dump()

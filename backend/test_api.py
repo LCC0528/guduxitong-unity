@@ -62,6 +62,7 @@ class BackendTest(unittest.TestCase):
             self.assertEqual(c.post("/api/archive/import", json=archive).json()["inserted_tasks"], 0)
             task["user_uid"] = "other"
             self.assertEqual(c.post("/api/archive/import", json=archive).status_code, 400)
+            task["user_uid"] = uid
             for source in ("unity", "web"):
                 msg = dict(user, source=source, speaker="测试", content="你好", created_at=store.now())
                 self.assertTrue(c.post("/api/dialogues", json=msg).json()["inserted"])
@@ -82,11 +83,18 @@ class BackendTest(unittest.TestCase):
                 self.assertEqual(result["version"], i)
             for file in ("farm_config.json", f"profiles/farm_config_{uid}.json"):
                 self.assertEqual(json.loads((self.folder/file).read_text("utf8")), result["prescription"])
+            replacement = {"bulk": [report, dict(report, id="b")], "replace": True}
+            self.assertTrue(c.post(reports, json=replacement).json()["ok"])
             self.assertTrue(c.delete(reports+"/a").json()["ok"])
             self.assertEqual(c.get("/api/sync/status").json()["assessment_count"], 1)
-            for path in (reports, base+"/web-chat", base+"/archive", base):
+            self.assertTrue(c.delete(base+"/archive").json()["ok"])
+            self.assertFalse(c.post("/api/tasks", json=dict(task, client_event_id="test")).json()["inserted"])
+            self.assertEqual(c.get("/api/sync/status").json()["web_chat_count"], 1)
+            for path in (reports, base+"/web-chat", base):
                 self.assertTrue(c.delete(path).json()["ok"])
             self.assertEqual(c.get(base+"/archive").status_code, 404)
+            self.assertEqual(c.post("/api/tasks", json=task).status_code, 409)
+            self.assertEqual(c.post("/api/archive/import", json=archive).status_code, 409)
             self.assertEqual(c.get("/api/health").json()["active_user_uid"], "xiaoao_001")
 
 
