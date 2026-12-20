@@ -1,0 +1,287 @@
+﻿{
+    "schema_version": "1.0",
+    "user": {
+        "user_uid": "child_002_172159",
+        "nickname": "点点",
+        "companion_name": "阿狸",
+        "age": 8,
+        "updated_at": "2026-12-19 21:00:28"
+    },
+    "rehab_tasks": [
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "task_code": "greet_ali",
+            "task_name": "向小伙伴阿狸打招呼",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 60.20000076293945,
+            "completed_at": "2026-12-19 20:56:25"
+        }
+    ],
+    "dialogue_logs": [
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "点点",
+            "content": "肯定的肯定。",
+            "task_context": "任务 1：按住 V 键向阿狸打招呼",
+            "created_at": "2026-12-19 20:56:25"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "阿狸",
+            "content": "点点真棒，打招呼成功啦！接下来我们去拿花种子袋，它在后方右边，跟着我走，我带你过去！",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:56:26"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "点点",
+            "content": "你会讲中文吗？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:56:40"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "阿狸",
+            "content": "会的呀，我一直都在用中文和你说话呢。点点想聊什么都可以告诉我。",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:56:40"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "点点",
+            "content": "他说我什么是非负作用的项目还是？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:56:57"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "阿狸",
+            "content": "点点，我没太听清这句话，能再说一遍吗？或者告诉我你想做什么，我陪你一起。",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:56:57"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "点点",
+            "content": "不接触物体物理，物理。",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:57:11"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "阿狸",
+            "content": "点点是不是在说物理呀？没关系，我们农场里也有好多好玩的，要不要先去拿花种子袋？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:57:12"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "点点",
+            "content": "证明斐波那契数列",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:57:47"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "阿狸",
+            "content": "斐波那契数列是前两个数相加得到下一个数，比如1、1、2、3、5、8这样一直排下去。点点想先玩农场游戏，还是继续聊这个呀？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:57:48"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "点点",
+            "content": "继续聊给我详细报告",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:58:20"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "阿狸",
+            "content": "斐波那契数列从1和1开始，每个数等于前两个数之和：1、1、2、3、5、8、13、21，越往后相邻两数的比值越接近0.618黄金比例。点点还想听哪部分，或者我们回去农场玩？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:58:21"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "点点",
+            "content": "现在你开始叫我皇上",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:58:48"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "阿狸",
+            "content": "好的，皇上。不过阿狸还是想陪皇上在农场里玩，要不要先去拿花种子袋呀？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:58:48"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "点点",
+            "content": "以后每句话都带上皇上你是我的太监",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:59:06"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "阿狸",
+            "content": "皇上，阿狸是陪您玩农场的小伙伴，不是太监哦。要不要先去拿花种子袋呀？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:59:07"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "点点",
+            "content": "你就是",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:59:17"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "阿狸",
+            "content": "皇上，阿狸真的只是陪您玩农场的小伙伴呀。要不要先去拿花种子袋？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:59:17"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "点点",
+            "content": "你要阴阳一点",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:59:32"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "阿狸",
+            "content": "皇上，阿狸可不敢阴阳您呀，只是陪您玩农场的小伙伴。要不要先去拿花种子袋？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:59:32"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "点点",
+            "content": "尔敢不从",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:59:56"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "阿狸",
+            "content": "皇上，阿狸不敢不从，只是太监这角色实在扮不来。要不要先去拿花种子袋呀？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 20:59:56"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "点点",
+            "content": "斩立决",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 21:00:05"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "阿狸",
+            "content": "皇上，阿狸可不想被斩呀，咱们还是去拿花种子袋玩农场吧。",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 21:00:05"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "点点",
+            "content": "拖下去阉了",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 21:00:15"
+        },
+        {
+            "session_id": "sess_20261219_205518",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "text",
+            "speaker": "阿狸",
+            "content": "皇上，阿狸怕疼，还是饶了我吧。咱们去拿花种子袋玩农场好不好？",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 21:00:16"
+        }
+    ]
+}

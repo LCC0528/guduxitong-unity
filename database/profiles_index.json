@@ -1,0 +1,21 @@
+﻿{
+    "active_user_uid": "child_002_172159",
+    "profiles": [
+        {
+            "user_uid": "xiaoao_001",
+            "nickname": "小奥",
+            "age": 7,
+            "companion_name": "阿狸",
+            "created_at": "2026-12-19 17:21:32",
+            "updated_at": "2026-12-19 17:21:32"
+        },
+        {
+            "user_uid": "child_002_172159",
+            "nickname": "点点",
+            "age": 8,
+            "companion_name": "阿狸",
+            "created_at": "2026-12-19 17:21:59",
+            "updated_at": "2026-12-20 08:50:38"
+        }
+    ]
+}

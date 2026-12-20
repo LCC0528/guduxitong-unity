@@ -1,0 +1,9 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 600, justifyContent: 'center', gap: 32 }}>
+        <Text style={{ fontSize: 180, fontWeight: 'bold', color: '#1E805B', lineHeight: 1 }}>04</Text>
+        <Box style={{ gap: 16 }}>
+            <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#16211C', lineHeight: 1.25 }}>数据闭环与工程实现</Text>
+            <Text style={{ fontSize: 20, color: '#5A665F', lineHeight: 1.6, width: 820 }}>四张表、一份档案、一天冲刺的工程规模，以及还没做完的两件事</Text>
+        </Box>
+    </Box>
+</Slide>

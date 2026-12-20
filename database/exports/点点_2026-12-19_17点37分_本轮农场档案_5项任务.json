@@ -1,0 +1,68 @@
+﻿{
+    "schema_version": "1.0",
+    "user": {
+        "user_uid": "child_002_172159",
+        "nickname": "点点",
+        "companion_name": "阿狸",
+        "age": 8,
+        "updated_at": "2026-12-19 17:37:31"
+    },
+    "rehab_tasks": [
+        {
+            "session_id": "sess_20261219_173647",
+            "user_uid": "child_002_172159",
+            "task_code": "pick_apples",
+            "task_name": "采摘 3 个成熟红苹果",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 3,
+            "duration_sec": 9.0,
+            "completed_at": "2026-12-19 17:36:56"
+        },
+        {
+            "session_id": "sess_20261219_173647",
+            "user_uid": "child_002_172159",
+            "task_code": "deliver_basket",
+            "task_name": "将红苹果放进果篮分享给阿狸",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "duration_sec": 2.799999952316284,
+            "completed_at": "2026-12-19 17:36:59"
+        },
+        {
+            "session_id": "sess_20261219_173647",
+            "user_uid": "child_002_172159",
+            "task_code": "sow_flower_field",
+            "task_name": "拿种子袋在右侧花田完成播种",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 2,
+            "duration_sec": 3.5999999046325684,
+            "completed_at": "2026-12-19 17:37:02"
+        },
+        {
+            "session_id": "sess_20261219_173647",
+            "user_uid": "child_002_172159",
+            "task_code": "water_bloom_field",
+            "task_name": "提水壶浇灌花田让鲜花盛开",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 2,
+            "duration_sec": 2.4000000953674316,
+            "completed_at": "2026-12-19 17:37:05"
+        },
+        {
+            "session_id": "sess_20261219_173647",
+            "user_uid": "child_002_172159",
+            "task_code": "spin_windmill",
+            "task_name": "加速转动果园入口的大风车",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "duration_sec": 6.300000190734863,
+            "completed_at": "2026-12-19 17:37:11"
+        }
+    ],
+    "dialogue_logs": []
+}

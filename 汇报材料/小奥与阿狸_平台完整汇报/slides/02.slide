@@ -1,0 +1,28 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ gap: 8 }}>
+        <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#16211C', lineHeight: 1.2 }}>汇报内容</Text>
+        <Text style={{ fontSize: 16, color: '#5A665F', letterSpacing: 3 }}>CONTENTS</Text>
+    </Box>
+    <Box style={{ marginTop: 56, gap: 0 }}>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', height: 96, borderBottom: '1px solid #CFE9DD' }}>
+            <Text style={{ width: 120, fontSize: 28, fontWeight: 'bold', color: '#1E805B' }}>01</Text>
+            <Text style={{ flex: 1, fontSize: 26, color: '#16211C' }}>背景与总体设计</Text>
+            <Text style={{ width: 120, fontSize: 20, color: '#5A665F', textAlign: 'right' }}>P03</Text>
+        </Box>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', height: 96, borderBottom: '1px solid #CFE9DD' }}>
+            <Text style={{ width: 120, fontSize: 28, fontWeight: 'bold', color: '#1E805B' }}>02</Text>
+            <Text style={{ flex: 1, fontSize: 26, color: '#16211C' }}>Unity 3D 农场康复训练端</Text>
+            <Text style={{ width: 120, fontSize: 20, color: '#5A665F', textAlign: 'right' }}>P06</Text>
+        </Box>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', height: 96, borderBottom: '1px solid #CFE9DD' }}>
+            <Text style={{ width: 120, fontSize: 28, fontWeight: 'bold', color: '#1E805B' }}>03</Text>
+            <Text style={{ flex: 1, fontSize: 26, color: '#16211C' }}>Web 心理评估与康复看板</Text>
+            <Text style={{ width: 120, fontSize: 20, color: '#5A665F', textAlign: 'right' }}>P11</Text>
+        </Box>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', height: 96 }}>
+            <Text style={{ width: 120, fontSize: 28, fontWeight: 'bold', color: '#1E805B' }}>04</Text>
+            <Text style={{ flex: 1, fontSize: 26, color: '#16211C' }}>数据闭环与工程实现</Text>
+            <Text style={{ width: 120, fontSize: 20, color: '#5A665F', textAlign: 'right' }}>P14</Text>
+        </Box>
+    </Box>
+</Slide>

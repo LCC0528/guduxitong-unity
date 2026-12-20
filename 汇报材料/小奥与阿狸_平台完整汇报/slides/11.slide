@@ -1,0 +1,7 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 600, justifyContent: 'center', alignItems: 'center', gap: 24 }}>
+        <Text style={{ fontSize: 88, fontWeight: 'bold', color: '#1E805B', lineHeight: 1.1 }}>03</Text>
+        <Text style={{ fontSize: 52, fontWeight: 'bold', color: '#16211C', lineHeight: 1.25 }}>Web 心理评估与康复看板</Text>
+        <Text style={{ fontSize: 20, color: '#5A665F', lineHeight: 1.6, textAlign: 'center', width: 760 }}>孩子对着阿狸说话，家长和康复师在看板里看行为与情绪的交叉证据</Text>
+    </Box>
+</Slide>

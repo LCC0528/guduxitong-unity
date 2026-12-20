@@ -1,0 +1,155 @@
+﻿{
+    "schema_version": "1.0",
+    "user": {
+        "user_uid": "child_002_172159",
+        "nickname": "点点",
+        "companion_name": "阿狸",
+        "age": 8,
+        "updated_at": "2026-12-19 21:42:53"
+    },
+    "rehab_tasks": [
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "task_code": "greet_ali",
+            "task_name": "向小伙伴阿狸打招呼",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 52.400001525878906,
+            "completed_at": "2026-12-19 21:41:25"
+        },
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "task_code": "sow_flower_field",
+            "task_name": "拿种子袋在右侧花田完成播种",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 18.100000381469727,
+            "completed_at": "2026-12-19 21:41:43"
+        },
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "task_code": "water_bloom_field",
+            "task_name": "提水壶浇灌花田让鲜花盛开",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 2,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 5.599999904632568,
+            "completed_at": "2026-12-19 21:41:49"
+        },
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "task_code": "pick_apples",
+            "task_name": "采摘 3 个成熟红苹果",
+            "status": "completed",
+            "help_count": 1,
+            "interaction_count": 3,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 21.399999618530273,
+            "completed_at": "2026-12-19 21:42:10"
+        },
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "task_code": "deliver_basket",
+            "task_name": "将红苹果放进果篮分享给阿狸",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 2.799999952316284,
+            "completed_at": "2026-12-19 21:42:13"
+        },
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "task_code": "spin_windmill",
+            "task_name": "加速转动果园入口的大风车",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 1,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 13.300000190734863,
+            "completed_at": "2026-12-19 21:42:26"
+        },
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "task_code": "sort_produce",
+            "task_name": "在东侧分类台按颜色整理果蔬",
+            "status": "completed",
+            "help_count": 0,
+            "interaction_count": 8,
+            "mistake_count": 0,
+            "self_correction_count": 0,
+            "duration_sec": 13.0,
+            "completed_at": "2026-12-19 21:42:39"
+        }
+    ],
+    "dialogue_logs": [
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "点点",
+            "content": "我现在应该干什么？",
+            "task_context": "任务 1：按住 V 键向阿狸打招呼",
+            "created_at": "2026-12-19 21:41:25"
+        },
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "阿狸",
+            "content": "点点真棒，已经和阿狸打招呼啦！接下来我们去拿花种子袋，就在前面偏右边不远的地方。跟着我走，我带你过去！",
+            "task_context": "任务 2：去花田入口旁按 E 拿起花种子袋",
+            "created_at": "2026-12-19 21:41:26"
+        },
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "点点",
+            "content": "你能带我去苹果树那里吗？",
+            "task_context": "任务 4：去果树下按 E 采摘红苹果（0/3）",
+            "created_at": "2026-12-19 21:41:58"
+        },
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "voice",
+            "speaker": "阿狸",
+            "content": "当然可以呀，红苹果就在前面偏右边，大概八米远。跟着我走，我带你过去！",
+            "task_context": "任务 4：去果树下按 E 采摘红苹果（0/3）",
+            "created_at": "2026-12-19 21:41:59"
+        },
+        {
+            "session_id": "sess_20261219_214031",
+            "user_uid": "child_002_172159",
+            "source": "unity",
+            "input_mode": "sort_complete",
+            "speaker": "阿狸",
+            "content": "太棒啦点点！所有果蔬都整整齐齐按颜色分好啦，今天七项农场任务全都完成啦！",
+            "task_context": "今日农场七项小任务已全部完成！可以继续跟阿狸自由探索和聊天～",
+            "created_at": "2026-12-19 21:42:39"
+        }
+    ]
+}
